@@ -1,6 +1,6 @@
-Contributing to SweatSmart
+Contributing to HidroAlly
 
-Thank you for your interest in contributing to **SweatSmart**, the first hyperhidrosis-focused self-care and support app.
+Thank you for your interest in contributing to **HidroAlly**, a hyperhidrosis-focused tracking and support app developed by **Giftovate Therapeutics Ltd**.
 
 How You Can Contribute
 
@@ -15,7 +15,7 @@ Even if you’re not a developer, there are many ways to support this project:
 Guidelines
 
  1. Be Respectful
-SweatSmart is a community-driven app for people with hyperhidrosis. All contributions must be inclusive, supportive, and professional.
+HidroAlly is an app for people with hyperhidrosis. All contributions must be inclusive, supportive, and professional.
 
  2. Use GitHub Issues
 Please create a GitHub Issue to report a bug, suggest a feature, or ask a question before submitting any code changes.
@@ -35,8 +35,6 @@ By contributing, you agree that your contributions will be licensed under the **
 
 Contact
 
-For questions, email:  
-Gifty Aruwajoye – sweatsmart@beyondsweat.life
-Or visit: [https://beyondsweat.life](https://beyondsweat.life)
+For questions, visit [Giftovate Therapeutics](https://www.giftovate.world) or open a GitHub Issue.
 
 > Let’s go beyond sweat. Thank you for supporting this mission!

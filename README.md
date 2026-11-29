@@ -1,7 +1,7 @@
-💧 SweatSmart – Hyperhidrosis Management App
+# 💧 HidroAlly – Hyperhidrosis Tracking & Support App
 ![License: CC BY-NC-ND 4.0](https://img.shields.io/badge/License-CC%20BY--NC--ND%204.0-lightgrey.svg)
 
-SweatSmart is the first hyperhidrosis-focused tracking and support app developed by Gifty Aruwajoye, a self-taught AI developer and the founder of the Beyond Sweat Foundation — a non-profit organization dedicated to raising awareness, fostering community, and supporting people living with hyperhidrosis. It helps users log episodes, analyze patterns, manage triggers, and connect with a supportive community — all in one place.
+HidroAlly is a hyperhidrosis-focused tracking and support app developed by [Giftovate Therapeutics Ltd](https://www.giftovate.world), founded by Gifty Aruwajoye, a self-taught AI developer. It helps people living with excessive sweating log episodes, analyze patterns, manage triggers, and receive climate-aware alerts and self-management support. HidroAlly is part of Giftovate Therapeutics' vision to connect digital symptom tracking with accessible hyperhidrosis care.
 
  Key Features
 
@@ -20,7 +20,7 @@ SweatSmart is the first hyperhidrosis-focused tracking and support app developed
 
  Current Platform
 
-SweatSmart is available as a:
+HidroAlly is available as a:
 - Progressive Web App (PWA) hosted on Vercel
 - Wrapped Android APK (for beta testing)
 
@@ -33,7 +33,7 @@ SweatSmart is available as a:
 
   Feedback
 
-We’re in beta! Help us improve SweatSmart:
+We’re in beta! Help us improve HidroAlly:
 [Submit Feedback](https://forms.gle/TgddDjPs3neG7ACRA)
 
  Join Our Support Community
@@ -43,16 +43,16 @@ We’ve created a dedicated WhatsApp hub for hyperhidrosis warriors:
 
  Privacy and Data
 
-Your data is yours. SweatSmart never shares personal info without your consent.
+Your data is yours. HidroAlly never shares personal info without your consent.
 - [Privacy Policy](https://beyondsweat.life#privacy)
 - [Terms of Use](https://beyondsweat.life#terms)
 - Contact: +2348112289385
 
 
 
-About the Founder
+About Giftovate Therapeutics
 
-SweatSmart is developed by Gifty Aruwajoye, founder of the [Beyond Sweat Foundation](https://beyondsweat.life), a non-profit dedicated to raising awareness and support for people living with hyperhidrosis.
+HidroAlly is developed and managed by [Giftovate Therapeutics Ltd](https://www.giftovate.world), founded by Gifty Aruwajoye. Giftovate Therapeutics is building an integrated digital-to-physical care ecosystem for hyperhidrosis in Africa, bringing together symptom data, climate-aware support, dermatological partnerships, and accessible care pathways.
 
 
 > "Together, we go beyond sweat."

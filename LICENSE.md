@@ -1,6 +1,6 @@
 LICENSE
 
-SweatSmart – Hyperhidrosis Management App
+HidroAlly – Hyperhidrosis Management App
 
 Copyright © 2025 Gifty Aruwajoye
 
@@ -17,7 +17,7 @@ Terms:
 
 Attribution
 You must give appropriate credit, provide a link to the license, and indicate if changes were made.  
-**Credit example**: "Developed by Gifty Aruwajoye – SweatSmart (https://github.com/Ebuny5/sweatsmart)"
+**Credit example**: "HidroAlly – developed by Giftovate Therapeutics Ltd, founded by Gifty Aruwajoye (https://github.com/Ebuny5/hidroally)"
 
 ❌ NonCommercial
 You may not use the material for commercial purposes without express permission from the author.
@@ -30,9 +30,8 @@ Additional Notes
 
 - This project is a passion project created to support people living with hyperhidrosis.
 - For any custom use, commercial collaboration, or partnership interest, please contact:  
-📧 sweatsmart@beyondsweat.life
 📞 +2348112289385  
-🌐 [https://beyondsweat.life](https://beyondsweat.life)
+🌐 [Giftovate Therapeutics](https://www.giftovate.world)
 
 
 License Details
