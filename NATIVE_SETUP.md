@@ -12,8 +12,6 @@ Add these lines **inside the `<manifest>` tag**, before `<application>`:
 <uses-permission android:name="android.permission.POST_NOTIFICATIONS"/>
 
 <!-- Exact alarms — required for 6-hour reminders to fire when app is closed -->
-<uses-permission android:name="android.permission.SCHEDULE_EXACT_ALARM"/>
-<uses-permission android:name="android.permission.USE_EXACT_ALARM"/>
 
 <!-- Wake device for reminders -->
 <uses-permission android:name="android.permission.WAKE_LOCK"/>
@@ -30,11 +28,9 @@ Add these lines **inside the `<manifest>` tag**, before `<application>`:
 ## Important Notes
 
 ### Android 13+ (API 33+)
-`SCHEDULE_EXACT_ALARM` requires the user to grant special permission from **Settings → Apps → HidroAlly → Alarms & reminders**.
 The app will show a prompt guiding users to enable this.
 
 ### Android 12 (API 31–32)
-`SCHEDULE_EXACT_ALARM` is automatically granted for apps targeting SDK 31.
 
 ### Battery Optimization
 For notifications to reliably fire when the app is closed:
