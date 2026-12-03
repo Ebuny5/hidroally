@@ -22,6 +22,7 @@ export type Database = {
           updated_at: string
           user_id: string
         }
+        ComputedFields: never
         Insert: {
           created_at?: string
           id?: string
@@ -47,6 +48,7 @@ export type Database = {
           role: string
           user_id: string
         }
+        ComputedFields: never
         Insert: {
           content: string
           conversation_id: string
@@ -83,8 +85,9 @@ export type Database = {
           title: string
           triggers: string[]
           user_id: string
-          weather_data: Json
+          weather_data: NonNullable<Json>
         }
+        ComputedFields: never
         Insert: {
           body: string
           created_at?: string | null
@@ -94,7 +97,7 @@ export type Database = {
           title: string
           triggers: string[]
           user_id: string
-          weather_data: Json
+          weather_data: NonNullable<Json>
         }
         Update: {
           body?: string
@@ -105,7 +108,7 @@ export type Database = {
           title?: string
           triggers?: string[]
           user_id?: string
-          weather_data?: Json
+          weather_data?: NonNullable<Json>
         }
         Relationships: []
       }
@@ -119,6 +122,7 @@ export type Database = {
           immediate_relief: string
           region_key: string
         }
+        ComputedFields: never
         Insert: {
           advanced_treatment: string
           contraindications?: string | null
@@ -149,6 +153,7 @@ export type Database = {
           tracking_milestone: string
           treatment_continuity: string
         }
+        ComputedFields: never
         Insert: {
           barrier_recovery: string
           clinical_analysis: string
@@ -176,6 +181,7 @@ export type Database = {
           referral_guidance: string
           severity_label: string
         }
+        ComputedFields: never
         Insert: {
           clinical_burden: string
           hdss_score: number
@@ -199,6 +205,7 @@ export type Database = {
           lifestyle_strategy: string
           pathology_explanation: string
         }
+        ComputedFields: never
         Insert: {
           category_key: string
           category_name: string
@@ -230,6 +237,7 @@ export type Database = {
           updated_at: string
           user_id: string
         }
+        ComputedFields: never
         Insert: {
           body_areas: string[]
           created_at?: string
@@ -268,6 +276,7 @@ export type Database = {
           title: string | null
           tokens_count: number | null
         }
+        ComputedFields: never
         Insert: {
           category: string
           content: string
@@ -301,6 +310,7 @@ export type Database = {
           subscribed_at: string
           user_id: string | null
         }
+        ComputedFields: never
         Insert: {
           email: string
           id?: string
@@ -328,6 +338,7 @@ export type Database = {
           subscription_id: string | null
           user_id: string | null
         }
+        ComputedFields: never
         Insert: {
           created_date?: string
           id?: string
@@ -368,6 +379,7 @@ export type Database = {
           user_id: string
           uv_threshold: number | null
         }
+        ComputedFields: never
         Insert: {
           created_at?: string | null
           enabled?: boolean | null
@@ -414,6 +426,7 @@ export type Database = {
           updated_at: string
           user_id: string
         }
+        ComputedFields: never
         Insert: {
           age?: number | null
           avatar?: string | null
@@ -472,6 +485,7 @@ export type Database = {
           user_id: string | null
           uv_threshold: number | null
         }
+        ComputedFields: never
         Insert: {
           app_version?: string | null
           auth?: string | null
@@ -520,25 +534,26 @@ export type Database = {
         Row: {
           cache_key: string
           created_at: string
-          doctors: Json
+          doctors: NonNullable<Json>
           id: string
-          meta: Json
+          meta: NonNullable<Json>
           scope: string
         }
+        ComputedFields: never
         Insert: {
           cache_key: string
           created_at?: string
-          doctors: Json
+          doctors: NonNullable<Json>
           id?: string
-          meta: Json
+          meta: NonNullable<Json>
           scope: string
         }
         Update: {
           cache_key?: string
           created_at?: string
-          doctors?: Json
+          doctors?: NonNullable<Json>
           id?: string
-          meta?: Json
+          meta?: NonNullable<Json>
           scope?: string
         }
         Relationships: []
@@ -551,6 +566,7 @@ export type Database = {
           search_date: string
           user_id: string
         }
+        ComputedFields: never
         Insert: {
           created_at?: string
           id?: string
@@ -579,6 +595,7 @@ export type Database = {
           user_id: string | null
           verified_visit: boolean | null
         }
+        ComputedFields: never
         Insert: {
           comment?: string | null
           compassion?: number | null
@@ -641,6 +658,7 @@ export type Database = {
           verified_at: string | null
           website: string | null
         }
+        ComputedFields: never
         Insert: {
           accepts_warrior_report?: boolean | null
           address: string
@@ -718,6 +736,7 @@ export type Database = {
           user_id: string
           wearable_simulator_uses: number | null
         }
+        ComputedFields: never
         Insert: {
           app_opens?: number | null
           climate_alert_checks?: number | null
@@ -758,6 +777,7 @@ export type Database = {
           role: Database["public"]["Enums"]["app_role"]
           user_id: string
         }
+        ComputedFields: never
         Insert: {
           id?: string
           role: Database["public"]["Enums"]["app_role"]
@@ -783,6 +803,7 @@ export type Database = {
           website_url: string | null
           youtube_url: string | null
         }
+        ComputedFields: never
         Insert: {
           created_at?: string
           daily_reminders?: boolean | null
@@ -817,6 +838,7 @@ export type Database = {
           updated_at: string
           user_id: string
         }
+        ComputedFields: never
         Insert: {
           created_at?: string
           sent_at?: string | null
@@ -838,7 +860,7 @@ export type Database = {
       [_ in never]: never
     }
     Functions: {
-      delete_user: { Args: never; Returns: undefined }
+      delete_user: { Args: Record<PropertyKey, never>; Returns: undefined }
       get_clinical_episode_insights: {
         Args: {
           p_body_areas: string[]
@@ -849,7 +871,10 @@ export type Database = {
         }
         Returns: Json
       }
-      get_tracking_consistency: { Args: never; Returns: number }
+      get_tracking_consistency: {
+        Args: Record<PropertyKey, never>
+        Returns: number
+      }
       has_role: {
         Args: {
           _role: Database["public"]["Enums"]["app_role"]
@@ -861,7 +886,7 @@ export type Database = {
         Args: { p_date: string; p_user_id: string }
         Returns: undefined
       }
-      keep_alive: { Args: never; Returns: undefined }
+      keep_alive: { Args: Record<PropertyKey, never>; Returns: undefined }
       log_engagement_action: { Args: { action: string }; Returns: undefined }
       register_native_device: {
         Args: {
