@@ -7,7 +7,8 @@
  * release can be announced without shipping a new native build.
  */
 
-export const APP_VERSION_MANIFEST_URL = 'https://www.hidroally.space/app-version.json';
+// Served by the published site; the custom domain is not live yet.
+export const APP_VERSION_MANIFEST_URL = 'https://hidroally.lovable.app/app-version.json';
 export const PLAY_STORE_ID = 'guru.sweatsmart.twa';
 
 export type AppUpdateInfo = {
@@ -56,12 +57,36 @@ export async function checkForAppUpdate(): Promise<AppUpdateInfo | null> {
     const appInfo = await App.getInfo();
     const currentVersion = appInfo?.version || '0.0.0';
 
-    const response = await fetch(`${APP_VERSION_MANIFEST_URL}?t=${Date.now()}`, {
-      cache: 'no-store',
+    // Native HTTP: the site sends no CORS headers, so a WebView fetch would be blocked.
+    const { CapacitorHttp } = await import('@capacitor/core');
+    const response = await CapacitorHttp.get({
+      url: `${APP_VERSION_MANIFEST_URL}?t=${Date.now()}`,
+      headers: { 'Cache-Control': 'no-cache' },
     });
-    if (!response.ok) return null;
+    if (response.status < 200 || response.status >= 300) return null;
 
-    const manifest = await response.json();
+    const manifest =
+      typeof response.data === 'string' ? JSON.parse(response.data) : response.data;
+    // Prefer the Play versionCode (build number): CI sets versionName to 11.0.<code>,
+    // so comparing build numbers is the reliable signal for a newer store release.
+    const currentBuild = parseInt(String(appInfo?.build || '0'), 10) || 0;
+    const latestBuild = parseInt(String(manifest?.latestBuild || '0'), 10) || 0;
+    const minBuild = parseInt(String(manifest?.minSupportedBuild || '0'), 10) || 0;
+    if (latestBuild > 0 && currentBuild > 0) {
+      if (currentBuild >= latestBuild) return null;
+      const storeUrlByBuild =
+        (platform === 'ios' ? manifest?.iosStoreUrl : manifest?.storeUrl) ||
+        manifest?.storeUrl ||
+        playStoreUrl();
+      return {
+        currentVersion: String(currentBuild),
+        latestVersion: String(latestBuild),
+        forceUpdate: minBuild > 0 && currentBuild < minBuild,
+        notes: typeof manifest?.notes === 'string' ? manifest.notes : undefined,
+        storeUrl: storeUrlByBuild,
+      };
+    }
+
     const latestVersion = String(manifest?.latestVersion || manifest?.version || '');
     if (!latestVersion || !isVersionOlder(currentVersion, latestVersion)) return null;
 

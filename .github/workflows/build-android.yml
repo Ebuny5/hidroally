@@ -84,6 +84,12 @@ jobs:
             sed -i "0,/dependencies {/s//dependencies {\n    implementation 'com.google.android.play:app-update:2.1.0'/" "$GRADLE"
           fi
 
+      # HidroAlly shield launcher icon (native/android/res) replaces Capacitor's default
+      - name: Install HidroAlly launcher icons
+        run: |
+          cp -R native/android/res/. android/app/src/main/res/
+          ls android/app/src/main/res/mipmap-xxxhdpi
+
       # Each Play upload needs a higher versionCode
       - name: Set versionCode / versionName
         run: |
