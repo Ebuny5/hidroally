@@ -602,6 +602,56 @@ body {
   animation: leafTurn 0.85s cubic-bezier(0.25, 0.8, 0.25, 1) forwards;
   backface-visibility: hidden;
 }
+/* Playbook: the cover swings open on its spine, and each page lifts and turns like a real sheet. */
+.care-cover-firstpage {
+  background: linear-gradient(90deg, var(--care-tone-117) 0%, var(--care-tone-116) 10%, var(--care-tone-116) 100%);
+  border: 1px solid var(--care-tone-117);
+}
+.care-cover-opening {
+  transform-origin: left center;
+  animation: careCoverOpen 0.65s cubic-bezier(0.4, 0.1, 0.3, 1) forwards;
+  backface-visibility: hidden;
+}
+@keyframes careCoverOpen {
+  0% { transform: perspective(1600px) rotateY(0deg); }
+  100% { transform: perspective(1600px) rotateY(-96deg); }
+}
+.care-book-reveal { animation: careBookReveal 0.35s ease-out both; }
+@keyframes careBookReveal {
+  0% { opacity: 0; transform: scale(0.97); }
+  100% { opacity: 1; transform: scale(1); }
+}
+.care-page-leaf {
+  position: absolute;
+  inset: 0;
+  overflow: hidden;
+  pointer-events: none;
+  background: var(--care-tone-116);
+  transform-origin: left center;
+  backface-visibility: hidden;
+  will-change: transform;
+  z-index: 2;
+}
+.care-page-leaf::after {
+  content: "";
+  position: absolute;
+  inset: 0;
+  background: linear-gradient(90deg, transparent 0%, transparent 55%, var(--care-tone-153) 100%);
+  opacity: 0;
+}
+.care-page-leaf-next { animation: careLeafNext 0.7s cubic-bezier(0.45, 0.05, 0.35, 1) forwards; }
+.care-page-leaf-next::after { animation: careLeafShade 0.7s ease-in forwards; }
+.care-page-leaf-prev { animation: careLeafNext 0.7s cubic-bezier(0.45, 0.05, 0.35, 1) reverse forwards; }
+.care-page-leaf-prev::after { animation: careLeafShade 0.7s ease-in reverse forwards; }
+@keyframes careLeafNext {
+  0% { transform: perspective(1800px) rotateY(0deg); box-shadow: 0 0 0 var(--care-tone-153); }
+  40% { box-shadow: 18px 0 32px var(--care-tone-153); }
+  100% { transform: perspective(1800px) rotateY(-94deg); box-shadow: 30px 0 40px var(--care-tone-153); }
+}
+@keyframes careLeafShade {
+  0% { opacity: 0; }
+  100% { opacity: 1; }
+}
 .book-text-body {
   font-size: 15px;
   line-height: 1.65;

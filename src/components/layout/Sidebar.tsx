@@ -52,7 +52,7 @@ const menuItems = [
   {
     path: "/insights",
     icon: TrendingUp,
-    label: "Insights",
+    label: "Care Guide",
     activeGradient: "from-amber-400 to-orange-500",
     activeBg: "bg-amber-50",
     activeText: "text-amber-700",

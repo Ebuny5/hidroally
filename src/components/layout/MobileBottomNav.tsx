@@ -52,7 +52,7 @@ const primaryItems = [
   {
     path: "/insights",
     icon: TrendingUp,
-    label: "Insight",
+    label: "Care Guide",
     activeColor: "text-purple-700 font-bold",
     activeBg: "bg-purple-100/70",
     dotColor: "bg-purple-600",

@@ -48,29 +48,181 @@ const declaredFrom = (d?: string | null): UserProfileInput["declaredType"] =>
 function MedicalTextbook({ guide }: { guide: any }) {
   const [isOpen, setIsOpen] = useState(false);
   const [page, setPage] = useState(0); // 0 to 4
-  const [animating, setAnimating] = useState(false);
+  // The sheet that is mid-turn: the page being lifted away (next) or laid back down (prev).
+  const [turn, setTurn] = useState<{ sheet: number; dir: "next" | "prev" } | null>(null);
+  const [opening, setOpening] = useState(false);
+  const animating = turn !== null;
+  const prefersStill = () =>
+    typeof window !== "undefined" && !!window.matchMedia?.("(prefers-reduced-motion: reduce)").matches;
+
+  const openBook = () => {
+    if (opening) return;
+    if (prefersStill()) { setIsOpen(true); return; }
+    setOpening(true);
+    setTimeout(() => { setIsOpen(true); setOpening(false); }, 650);
+  };
 
   const changePage = (nextPage: number) => {
     if (nextPage === page || animating) return;
-    setAnimating(true);
-    setTimeout(() => {
+    if (prefersStill()) { setPage(nextPage); return; }
+    if (nextPage > page) {
+      setTurn({ sheet: page, dir: "next" });
       setPage(nextPage);
-      setAnimating(false);
-    }, 850);
+      setTimeout(() => setTurn(null), 700);
+    } else {
+      setTurn({ sheet: nextPage, dir: "prev" });
+      setTimeout(() => { setPage(nextPage); setTurn(null); }, 700);
+    }
   };
 
   const tabs = ["Palms", "Face", "Feet & Soles", "Chest", "Checklist"];
+
+  const renderPage = (p: number) => (
+    <>
+              {p === 0 && (
+                <div className="space-y-5">
+                  <div className="border-b border-[var(--care-tone-88)] pb-4">
+                    <span className="text-xs uppercase tracking-normal font-bold text-[color:var(--care-amber-800)]">Zone 1 · Palms & Hands</span>
+                    <h3 className="text-2xl sm:text-3xl font-bold text-[var(--care-blueGray-900)] mt-1" style={{ fontFamily: DISPLAY, fontSize: 28 }}>Palmar Hyperhidrosis Options</h3>
+                    <p className="text-base text-[color:var(--care-coolGray-700)] mt-1 book-text-body">Review these clinical treatment tiers with your dermatologist during your consultation.</p>
+                  </div>
+                  <div className="space-y-4">
+                    {guide.areas.find((a: any) => /palm/i.test(a.cluster) || /hand/i.test(a.cluster))?.options.map((o: any, i: number) => (
+                      <div key={o.name} className="p-5 rounded-2xl bg-[var(--care-tone-121)] border border-[var(--care-tone-122)] shadow-sm">
+                        <div className="flex items-start gap-4">
+                          <span className="w-7 h-7 rounded-full bg-[var(--care-amber-900)] text-[color:var(--care-paper)] text-xs font-bold flex items-center justify-center shrink-0 mt-0.5 shadow-sm">{i + 1}</span>
+                          <div className="flex-1 min-w-0">
+                            <p className="font-bold text-[var(--care-blueGray-900)] text-lg">{o.name}</p>
+                            <p className="book-text-body mt-1 text-[var(--care-blueGray-800)]">{plain(o.plain)}</p>
+                            <p className="text-[14px] font-bold text-[var(--care-amber-800)] mt-2 italic bg-[var(--care-tone-90)] p-2.5 rounded-xl border border-[var(--care-tone-91)] inline-block">
+                              Ask your doctor: {o.ask}
+                            </p>
+                          </div>
+                        </div>
+                      </div>
+                    )) || <p className="book-text-body text-[color:var(--care-coolGray-700)]">Standard palmar protocols apply. Discuss prescription antiperspirants, iontophoresis, and botulinum toxin with your specialist.</p>}
+                  </div>
+                </div>
+              )}
+
+              {p === 1 && (
+                <div className="space-y-5">
+                  <div className="border-b border-[var(--care-tone-88)] pb-4">
+                    <span className="text-xs uppercase tracking-normal font-bold text-[color:var(--care-amber-800)]">Zone 2 · Face & Cranial</span>
+                    <h3 className="text-2xl sm:text-3xl font-bold text-[var(--care-blueGray-900)] mt-1" style={{ fontFamily: DISPLAY, fontSize: 28 }}>Facial & Cranial Protocols</h3>
+                    <p className="text-base text-[color:var(--care-coolGray-700)] mt-1 book-text-body">Specialized considerations for facial sweating and sensitive skin zones.</p>
+                  </div>
+                  <div className="space-y-4">
+                    {guide.areas.find((a: any) => /face/i.test(a.cluster))?.options.map((o: any, i: number) => (
+                      <div key={o.name} className="p-5 rounded-2xl bg-[var(--care-tone-121)] border border-[var(--care-tone-122)] shadow-sm">
+                        <div className="flex items-start gap-4">
+                          <span className="w-7 h-7 rounded-full bg-[var(--care-amber-900)] text-[color:var(--care-paper)] text-xs font-bold flex items-center justify-center shrink-0 mt-0.5 shadow-sm">{i + 1}</span>
+                          <div className="flex-1 min-w-0">
+                            <p className="font-bold text-[var(--care-blueGray-900)] text-lg">{o.name}</p>
+                            <p className="book-text-body mt-1 text-[var(--care-blueGray-800)]">{plain(o.plain)}</p>
+                            <p className="text-[14px] font-bold text-[var(--care-amber-800)] mt-2 italic bg-[var(--care-tone-90)] p-2.5 rounded-xl border border-[var(--care-tone-91)] inline-block">
+                              Ask your doctor: {o.ask}
+                            </p>
+                          </div>
+                        </div>
+                      </div>
+                    )) || <p className="book-text-body text-[color:var(--care-coolGray-700)]">Discuss topical glycopyrrolate wipes or systemic options suitable for facial hyperhidrosis.</p>}
+                  </div>
+                </div>
+              )}
+
+              {p === 2 && (
+                <div className="space-y-5">
+                  <div className="border-b border-[var(--care-tone-88)] pb-4">
+                    <span className="text-xs uppercase tracking-normal font-bold text-[color:var(--care-amber-800)]">Zone 3 · Feet & Soles</span>
+                    <h3 className="text-2xl sm:text-3xl font-bold text-[var(--care-blueGray-900)] mt-1" style={{ fontFamily: DISPLAY, fontSize: 28 }}>Plantar (Feet) Management</h3>
+                    <p className="text-base text-[color:var(--care-coolGray-700)] mt-1 book-text-body">Protocols for soles, footwear compatibility, and iontophoresis success.</p>
+                  </div>
+                  <div className="space-y-4">
+                    {guide.areas.find((a: any) => /feet/i.test(a.cluster) || /sole/i.test(a.cluster))?.options.map((o: any, i: number) => (
+                      <div key={o.name} className="p-5 rounded-2xl bg-[var(--care-tone-121)] border border-[var(--care-tone-122)] shadow-sm">
+                        <div className="flex items-start gap-4">
+                          <span className="w-7 h-7 rounded-full bg-[var(--care-amber-900)] text-[color:var(--care-paper)] text-xs font-bold flex items-center justify-center shrink-0 mt-0.5 shadow-sm">{i + 1}</span>
+                          <div className="flex-1 min-w-0">
+                            <p className="font-bold text-[var(--care-blueGray-900)] text-lg">{o.name}</p>
+                            <p className="book-text-body mt-1 text-[var(--care-blueGray-800)]">{plain(o.plain)}</p>
+                            <p className="text-[14px] font-bold text-[var(--care-amber-800)] mt-2 italic bg-[var(--care-tone-90)] p-2.5 rounded-xl border border-[var(--care-tone-91)] inline-block">
+                              Ask your doctor: {o.ask}
+                            </p>
+                          </div>
+                        </div>
+                      </div>
+                    )) || <p className="book-text-body text-[color:var(--care-coolGray-700)]">Plantar hyperhidrosis often responds well to high-strength aluminum chloride or specialized foot iontophoresis trays.</p>}
+                  </div>
+                </div>
+              )}
+
+              {p === 3 && (
+                <div className="space-y-5">
+                  <div className="border-b border-[var(--care-tone-88)] pb-4">
+                    <span className="text-xs uppercase tracking-normal font-bold text-[color:var(--care-amber-800)]">Zone 4 · Chest & Trunk</span>
+                    <h3 className="text-2xl sm:text-3xl font-bold text-[var(--care-blueGray-900)] mt-1" style={{ fontFamily: DISPLAY, fontSize: 28 }}>Truncal & Chest Care</h3>
+                    <p className="text-base text-[color:var(--care-coolGray-700)] mt-1 book-text-body">Underlying cause checks and specialized topical care protocols.</p>
+                  </div>
+                  <div className="space-y-4">
+                    {guide.areas.find((a: any) => /chest/i.test(a.cluster) || /trunk/i.test(a.cluster))?.options.map((o: any, i: number) => (
+                      <div key={o.name} className="p-5 rounded-2xl bg-[var(--care-tone-121)] border border-[var(--care-tone-122)] shadow-sm">
+                        <div className="flex items-start gap-4">
+                          <span className="w-7 h-7 rounded-full bg-[var(--care-amber-900)] text-[color:var(--care-paper)] text-xs font-bold flex items-center justify-center shrink-0 mt-0.5 shadow-sm">{i + 1}</span>
+                          <div className="flex-1 min-w-0">
+                            <p className="font-bold text-[var(--care-blueGray-900)] text-lg">{o.name}</p>
+                            <p className="book-text-body mt-1 text-[var(--care-blueGray-800)]">{plain(o.plain)}</p>
+                            <p className="text-[14px] font-bold text-[var(--care-amber-800)] mt-2 italic bg-[var(--care-tone-90)] p-2.5 rounded-xl border border-[var(--care-tone-91)] inline-block">
+                              Ask your doctor: {o.ask}
+                            </p>
+                          </div>
+                        </div>
+                      </div>
+                    )) || <p className="book-text-body text-[color:var(--care-coolGray-700)]">Ensure any secondary causes of truncal sweating are evaluated by your physician.</p>}
+                  </div>
+                </div>
+              )}
+
+              {p === 4 && (
+                <div className="space-y-5">
+                  <div className="border-b border-[var(--care-tone-88)] pb-4">
+                    <span className="text-xs uppercase tracking-normal font-bold text-[color:var(--care-amber-800)]">Pre-Visit Checklist</span>
+                    <h3 className="text-2xl sm:text-3xl font-bold text-[var(--care-blueGray-900)] mt-1" style={{ fontFamily: DISPLAY, fontSize: 28 }}>Tell Your Dermatologist</h3>
+                    <p className="text-base text-[color:var(--care-coolGray-700)] mt-1 book-text-body">Crucial medical history and safety checklist for your dermatologist visit.</p>
+                  </div>
+                  <div className="space-y-4">
+                    <div className="p-5 rounded-2xl bg-[var(--care-tone-90)] border border-[var(--care-amber-200)] shadow-sm">
+                      <ul className="space-y-3 pl-5 list-disc book-text-body text-[var(--care-blueGray-800)] font-medium">
+                        {TELL_YOUR_DERMATOLOGIST.map((x, i) => (
+                          <li key={i}>{x}</li>
+                        ))}
+                      </ul>
+                    </div>
+                    {guide.areas.filter((a: any) => !/palm|hand|face|feet|sole|chest|trunk/i.test(a.cluster)).map((a: any) => (
+                      <section key={a.cluster} className="py-4 border-t border-border">
+                        <h4 className="text-xl font-bold">{a.title}</h4><p>{a.intro}</p>
+                        {a.options.map((o: any) => <div key={o.name} className="mt-4"><p className="font-bold">{o.name}</p><p>{plain(o.plain)}</p><p className="mt-2 italic">Ask your doctor: {o.ask}</p></div>)}
+                      </section>
+                    ))}
+                    <p className="text-xs text-[color:var(--care-coolGray-500)] italic mt-6">{GUIDE_SOURCES}</p>
+                  </div>
+                </div>
+              )}
+    </>
+  );
 
   return (
     <div className="book-perspective w-full max-w-4xl mx-auto my-8" style={{ fontFamily: BODY }}>
 
 
       {!isOpen ? (
+        <div className="relative w-full max-w-md mx-auto">
+          <div aria-hidden="true" className="care-cover-firstpage absolute inset-0 rounded-2xl" />
         <Button variant="care"
           aria-label="Open Treatment Discussion Playbook"
           aria-expanded={isOpen}
-          onClick={() => setIsOpen(true)}
-          className="relative rounded-2xl overflow-hidden shadow-[var(--care-tone-114)] cursor-pointer transition-transform hover:scale-[1.01] block w-full p-0 max-w-md mx-auto border border-[var(--care-tone-81)] group"
+          onClick={openBook}
+          className={`relative rounded-2xl overflow-hidden shadow-[var(--care-tone-114)] cursor-pointer transition-transform hover:scale-[1.01] block w-full p-0 border border-[var(--care-tone-81)] group ${opening ? "care-cover-opening" : ""}`}
         >
           <img
             src={playbookCover}
@@ -79,14 +231,15 @@ function MedicalTextbook({ guide }: { guide: any }) {
             height={1200}
             className="w-full h-auto aspect-[3/4] object-cover rounded-2xl shadow-2xl"
           />
-          <div className="absolute inset-x-0 bottom-6 flex justify-center pointer-events-none">
+          <div className={`absolute inset-x-0 bottom-6 flex justify-center pointer-events-none ${opening ? "opacity-0" : ""}`}>
             <span className="px-5 py-2.5 rounded-full bg-[var(--care-amber-500)] text-[color:var(--care-amber-950)] font-bold text-sm shadow-xl animate-bounce border border-[var(--care-amber-300)]">
               📖 Tap Cover to Open Guide
             </span>
           </div>
         </Button>
+        </div>
       ) : (
-        <div className="hardcover-shell relative">
+        <div className="hardcover-shell relative care-book-reveal">
           <div className="relative rounded-2xl bg-[var(--care-tone-116)] border border-[var(--care-tone-117)] shadow-2xl overflow-hidden stacked-pages">
 
             <div className="bg-[var(--care-tone-118)] border-b border-[var(--care-tone-117)] px-4 sm:px-6 py-3.5 flex flex-wrap items-center justify-between gap-3">
@@ -121,134 +274,14 @@ function MedicalTextbook({ guide }: { guide: any }) {
               </div>
             </div>
 
-            <div className={`p-6 sm:p-10 min-h-[460px] ${animating ? "page-turning-effect" : ""}`}>
-              {page === 0 && (
-                <div className="space-y-5">
-                  <div className="border-b border-[var(--care-tone-88)] pb-4">
-                    <span className="text-xs uppercase tracking-normal font-bold text-[color:var(--care-amber-800)]">Zone 1 · Palms & Hands</span>
-                    <h3 className="text-2xl sm:text-3xl font-bold text-[var(--care-blueGray-900)] mt-1" style={{ fontFamily: DISPLAY, fontSize: 28 }}>Palmar Hyperhidrosis Options</h3>
-                    <p className="text-base text-[color:var(--care-coolGray-700)] mt-1 book-text-body">Review these clinical treatment tiers with your dermatologist during your consultation.</p>
-                  </div>
-                  <div className="space-y-4">
-                    {guide.areas.find((a: any) => /palm/i.test(a.cluster) || /hand/i.test(a.cluster))?.options.map((o: any, i: number) => (
-                      <div key={o.name} className="p-5 rounded-2xl bg-[var(--care-tone-121)] border border-[var(--care-tone-122)] shadow-sm">
-                        <div className="flex items-start gap-4">
-                          <span className="w-7 h-7 rounded-full bg-[var(--care-amber-900)] text-[color:var(--care-paper)] text-xs font-bold flex items-center justify-center shrink-0 mt-0.5 shadow-sm">{i + 1}</span>
-                          <div className="flex-1 min-w-0">
-                            <p className="font-bold text-[var(--care-blueGray-900)] text-lg">{o.name}</p>
-                            <p className="book-text-body mt-1 text-[var(--care-blueGray-800)]">{plain(o.plain)}</p>
-                            <p className="text-[14px] font-bold text-[var(--care-amber-800)] mt-2 italic bg-[var(--care-tone-90)] p-2.5 rounded-xl border border-[var(--care-tone-91)] inline-block">
-                              Ask your doctor: {o.ask}
-                            </p>
-                          </div>
-                        </div>
-                      </div>
-                    )) || <p className="book-text-body text-[color:var(--care-coolGray-700)]">Standard palmar protocols apply. Discuss prescription antiperspirants, iontophoresis, and botulinum toxin with your specialist.</p>}
-                  </div>
-                </div>
-              )}
-
-              {page === 1 && (
-                <div className="space-y-5">
-                  <div className="border-b border-[var(--care-tone-88)] pb-4">
-                    <span className="text-xs uppercase tracking-normal font-bold text-[color:var(--care-amber-800)]">Zone 2 · Face & Cranial</span>
-                    <h3 className="text-2xl sm:text-3xl font-bold text-[var(--care-blueGray-900)] mt-1" style={{ fontFamily: DISPLAY, fontSize: 28 }}>Facial & Cranial Protocols</h3>
-                    <p className="text-base text-[color:var(--care-coolGray-700)] mt-1 book-text-body">Specialized considerations for facial sweating and sensitive skin zones.</p>
-                  </div>
-                  <div className="space-y-4">
-                    {guide.areas.find((a: any) => /face/i.test(a.cluster))?.options.map((o: any, i: number) => (
-                      <div key={o.name} className="p-5 rounded-2xl bg-[var(--care-tone-121)] border border-[var(--care-tone-122)] shadow-sm">
-                        <div className="flex items-start gap-4">
-                          <span className="w-7 h-7 rounded-full bg-[var(--care-amber-900)] text-[color:var(--care-paper)] text-xs font-bold flex items-center justify-center shrink-0 mt-0.5 shadow-sm">{i + 1}</span>
-                          <div className="flex-1 min-w-0">
-                            <p className="font-bold text-[var(--care-blueGray-900)] text-lg">{o.name}</p>
-                            <p className="book-text-body mt-1 text-[var(--care-blueGray-800)]">{plain(o.plain)}</p>
-                            <p className="text-[14px] font-bold text-[var(--care-amber-800)] mt-2 italic bg-[var(--care-tone-90)] p-2.5 rounded-xl border border-[var(--care-tone-91)] inline-block">
-                              Ask your doctor: {o.ask}
-                            </p>
-                          </div>
-                        </div>
-                      </div>
-                    )) || <p className="book-text-body text-[color:var(--care-coolGray-700)]">Discuss topical glycopyrrolate wipes or systemic options suitable for facial hyperhidrosis.</p>}
-                  </div>
-                </div>
-              )}
-
-              {page === 2 && (
-                <div className="space-y-5">
-                  <div className="border-b border-[var(--care-tone-88)] pb-4">
-                    <span className="text-xs uppercase tracking-normal font-bold text-[color:var(--care-amber-800)]">Zone 3 · Feet & Soles</span>
-                    <h3 className="text-2xl sm:text-3xl font-bold text-[var(--care-blueGray-900)] mt-1" style={{ fontFamily: DISPLAY, fontSize: 28 }}>Plantar (Feet) Management</h3>
-                    <p className="text-base text-[color:var(--care-coolGray-700)] mt-1 book-text-body">Protocols for soles, footwear compatibility, and iontophoresis success.</p>
-                  </div>
-                  <div className="space-y-4">
-                    {guide.areas.find((a: any) => /feet/i.test(a.cluster) || /sole/i.test(a.cluster))?.options.map((o: any, i: number) => (
-                      <div key={o.name} className="p-5 rounded-2xl bg-[var(--care-tone-121)] border border-[var(--care-tone-122)] shadow-sm">
-                        <div className="flex items-start gap-4">
-                          <span className="w-7 h-7 rounded-full bg-[var(--care-amber-900)] text-[color:var(--care-paper)] text-xs font-bold flex items-center justify-center shrink-0 mt-0.5 shadow-sm">{i + 1}</span>
-                          <div className="flex-1 min-w-0">
-                            <p className="font-bold text-[var(--care-blueGray-900)] text-lg">{o.name}</p>
-                            <p className="book-text-body mt-1 text-[var(--care-blueGray-800)]">{plain(o.plain)}</p>
-                            <p className="text-[14px] font-bold text-[var(--care-amber-800)] mt-2 italic bg-[var(--care-tone-90)] p-2.5 rounded-xl border border-[var(--care-tone-91)] inline-block">
-                              Ask your doctor: {o.ask}
-                            </p>
-                          </div>
-                        </div>
-                      </div>
-                    )) || <p className="book-text-body text-[color:var(--care-coolGray-700)]">Plantar hyperhidrosis often responds well to high-strength aluminum chloride or specialized foot iontophoresis trays.</p>}
-                  </div>
-                </div>
-              )}
-
-              {page === 3 && (
-                <div className="space-y-5">
-                  <div className="border-b border-[var(--care-tone-88)] pb-4">
-                    <span className="text-xs uppercase tracking-normal font-bold text-[color:var(--care-amber-800)]">Zone 4 · Chest & Trunk</span>
-                    <h3 className="text-2xl sm:text-3xl font-bold text-[var(--care-blueGray-900)] mt-1" style={{ fontFamily: DISPLAY, fontSize: 28 }}>Truncal & Chest Care</h3>
-                    <p className="text-base text-[color:var(--care-coolGray-700)] mt-1 book-text-body">Underlying cause checks and specialized topical care protocols.</p>
-                  </div>
-                  <div className="space-y-4">
-                    {guide.areas.find((a: any) => /chest/i.test(a.cluster) || /trunk/i.test(a.cluster))?.options.map((o: any, i: number) => (
-                      <div key={o.name} className="p-5 rounded-2xl bg-[var(--care-tone-121)] border border-[var(--care-tone-122)] shadow-sm">
-                        <div className="flex items-start gap-4">
-                          <span className="w-7 h-7 rounded-full bg-[var(--care-amber-900)] text-[color:var(--care-paper)] text-xs font-bold flex items-center justify-center shrink-0 mt-0.5 shadow-sm">{i + 1}</span>
-                          <div className="flex-1 min-w-0">
-                            <p className="font-bold text-[var(--care-blueGray-900)] text-lg">{o.name}</p>
-                            <p className="book-text-body mt-1 text-[var(--care-blueGray-800)]">{plain(o.plain)}</p>
-                            <p className="text-[14px] font-bold text-[var(--care-amber-800)] mt-2 italic bg-[var(--care-tone-90)] p-2.5 rounded-xl border border-[var(--care-tone-91)] inline-block">
-                              Ask your doctor: {o.ask}
-                            </p>
-                          </div>
-                        </div>
-                      </div>
-                    )) || <p className="book-text-body text-[color:var(--care-coolGray-700)]">Ensure any secondary causes of truncal sweating are evaluated by your physician.</p>}
-                  </div>
-                </div>
-              )}
-
-              {page === 4 && (
-                <div className="space-y-5">
-                  <div className="border-b border-[var(--care-tone-88)] pb-4">
-                    <span className="text-xs uppercase tracking-normal font-bold text-[color:var(--care-amber-800)]">Pre-Visit Checklist</span>
-                    <h3 className="text-2xl sm:text-3xl font-bold text-[var(--care-blueGray-900)] mt-1" style={{ fontFamily: DISPLAY, fontSize: 28 }}>Tell Your Dermatologist</h3>
-                    <p className="text-base text-[color:var(--care-coolGray-700)] mt-1 book-text-body">Crucial medical history and safety checklist for your dermatologist visit.</p>
-                  </div>
-                  <div className="space-y-4">
-                    <div className="p-5 rounded-2xl bg-[var(--care-tone-90)] border border-[var(--care-amber-200)] shadow-sm">
-                      <ul className="space-y-3 pl-5 list-disc book-text-body text-[var(--care-blueGray-800)] font-medium">
-                        {TELL_YOUR_DERMATOLOGIST.map((x, i) => (
-                          <li key={i}>{x}</li>
-                        ))}
-                      </ul>
-                    </div>
-                    {guide.areas.filter((a: any) => !/palm|hand|face|feet|sole|chest|trunk/i.test(a.cluster)).map((a: any) => (
-                      <section key={a.cluster} className="py-4 border-t border-border">
-                        <h4 className="text-xl font-bold">{a.title}</h4><p>{a.intro}</p>
-                        {a.options.map((o: any) => <div key={o.name} className="mt-4"><p className="font-bold">{o.name}</p><p>{plain(o.plain)}</p><p className="mt-2 italic">Ask your doctor: {o.ask}</p></div>)}
-                      </section>
-                    ))}
-                    <p className="text-xs text-[color:var(--care-coolGray-500)] italic mt-6">{GUIDE_SOURCES}</p>
-                  </div>
+            <div className="relative">
+              <div className="p-6 sm:p-10 min-h-[460px]">{renderPage(page)}</div>
+              {turn && (
+                <div
+                  aria-hidden="true"
+                  className={`care-page-leaf p-6 sm:p-10 ${turn.dir === "next" ? "care-page-leaf-next" : "care-page-leaf-prev"}`}
+                >
+                  {renderPage(turn.sheet)}
                 </div>
               )}
             </div>

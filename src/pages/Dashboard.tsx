@@ -254,7 +254,7 @@ function GroupedChart({
       <ResponsiveContainer width="100%" height="100%">
         <ComposedChart
           data={data}
-          margin={{ top: 14, right: 0, left: 0, bottom: 24 }}
+          margin={{ top: 14, right: 6, left: 6, bottom: 40 }}
           barCategoryGap={period === "days" ? "14%" : "8%"}
           barGap={period === "days" ? 2 : 0}
           onClick={(e) => {
@@ -269,13 +269,13 @@ function GroupedChart({
             stroke={MUTED}
             tick={{ fontSize: 10, fill: MUTED }}
             tickLine={false}
-            tickMargin={6}
+            tickMargin={8}
             interval={period === "months" ? "preserveStartEnd" : 0}
-            label={{ value: "Episode days and date", position: "insideBottom", offset: -16, fill: INK, fontSize: 12, fontWeight: 600 }}
+            label={{ value: "Episode days and date", position: "insideBottom", offset: -26, fill: INK, fontSize: 12, fontWeight: 600 }}
           />
           <YAxis
             yAxisId="left"
-            width={32}
+            width={46}
             stroke={MUTED}
             tick={{ fontSize: 11, fill: MUTED }}
             tickLine={false}
@@ -283,19 +283,19 @@ function GroupedChart({
             domain={[0, leftTop]}
             ticks={leftTicks}
             allowDecimals={false}
-            label={{ value: "Count", angle: -90, position: "insideLeft", offset: 8, style: { textAnchor: "middle" }, fill: INK, fontSize: 11, fontWeight: 600 }}
+            label={{ value: "Count", angle: -90, position: "insideLeft", offset: 2, style: { textAnchor: "middle" }, fill: INK, fontSize: 11, fontWeight: 600 }}
           />
           <YAxis
             yAxisId="right"
             orientation="right"
-            width={32}
+            width={40}
             stroke="var(--care-violet-600)"
             tick={{ fontSize: 11, fill: "var(--care-violet-600)" }}
             domain={[0, 4]}
             ticks={[1, 2, 3, 4]}
             tickLine={false}
             tickMargin={4}
-            label={{ value: "Severity", angle: 90, position: "insideRight", offset: 8, style: { textAnchor: "middle" }, fill: "var(--care-violet-600)", fontSize: 11, fontWeight: 600 }}
+            label={{ value: "Severity", angle: 90, position: "insideRight", offset: 2, style: { textAnchor: "middle" }, fill: "var(--care-violet-600)", fontSize: 11, fontWeight: 600 }}
           />
           <Tooltip content={<ChartTooltip target={hoverTarget} />} />
           <Bar
