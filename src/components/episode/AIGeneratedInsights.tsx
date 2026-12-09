@@ -187,7 +187,7 @@ Disclaimer: These insights are AI-generated for educational and tracking support
       y += disc.length * 4 + 10;
 
       addSection('Clinical Analysis', insights.clinicalAnalysis);
-      addSection(insights.isDryDay ? 'Barrier Care & Skin Protocol' : 'Immediate Relief Strategies', insights.immediateRelief);
+      addSection(insights.isDryDay ? 'Dry Day Guidance' : 'Immediate Relief Strategies', insights.immediateRelief);
       addSection(insights.isDryDay ? 'Environmental & Routine Replication' : 'Lifestyle Modifications', insights.lifestyleModifications);
       addSection('HidroAlly Care & Specialist Guidance', insights.medicalAttention);
 
@@ -328,7 +328,7 @@ Disclaimer: These insights are AI-generated for educational and tracking support
           <div className="flex items-start justify-between gap-3">
             <div className="flex items-start gap-2 min-w-0">
               <Heart className="h-5 w-5 report-label shrink-0 mt-1" />
-              <CardTitle className="report-label">{insights.isDryDay ? 'Barrier Care & Skin Protocol' : 'Immediate Relief Strategies'}</CardTitle>
+              <CardTitle className="report-label">{insights.isDryDay ? 'Dry Day Guidance' : 'Immediate Relief Strategies'}</CardTitle>
             </div>
             <ListenButton
               text={listify('Immediate relief strategies', insights.immediateRelief)}
@@ -336,7 +336,7 @@ Disclaimer: These insights are AI-generated for educational and tracking support
               label="immediate relief strategies"
             />
           </div>
-          <CardDescription>{insights.isDryDay ? 'Techniques for skin recovery and barrier protection' : 'Here are immediate, location-specific actions you can take right now:'}</CardDescription>
+          <CardDescription>{insights.isDryDay ? 'Based on the conditions and context you recorded' : 'Here are immediate, location-specific actions you can take right now:'}</CardDescription>
         </CardHeader>
         <CardContent>
           <div className="space-y-5">

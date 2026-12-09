@@ -12,6 +12,7 @@
  *   await saveInsightState(userId, result.newState);
  */
 import { AREA_RELIEF, CUSTOM_AREA_RELIEF } from "./areaRelief";
+import { buildDryDayGuidance } from "./dryDayGuidance";
 import {
   AREA_FALLBACK, GLOSSARY, HDSS_LONG, HDSS_SHORT, TREATMENTS, TRIGGERS,
 } from "./strategyLibrary";
@@ -31,6 +32,7 @@ export interface EpisodeInput {
   notes?: string;
   userName?: string;
   isDryDay?: boolean;
+  dryDayFactors?: string[];
   datetime?: string | Date;               // when the episode happened (default: now)
   episodeId?: string;                     // id of the row just saved, so it isn't double counted
   episodesList?: any[];                   // the user's episodes (rows from Supabase)
@@ -505,19 +507,9 @@ function buildDryDay(input: EpisodeInput, st: InsightState): InsightResult {
   const last30 = sorted.filter(e => new Date(e.datetime).getTime() >= now - 30 * 864e5);
   const dry7 = last7.filter(e => e.is_dry_day).length || 1; const dry30 = last30.filter(e => e.is_dry_day).length || 1;
   const long = streak >= 3;
-  const header = long ? `Sustained Remission: ${streak} Consecutive Dry Days` : "Dry Baseline Reset: 1 Asymptomatic Day Logged";
-  const analysis = long
-    ? "Consecutive dry days confirm effective pore occlusion (temporary plugging of sweat glands) and stabilized baseline nervous system activity. Your current routine is successfully maintaining quiet sweat glands. Whether through antiperspirants, treatments, or climate management, this reflects good symptom control."
-    : "Today demonstrates that your eccrine glands (your body's primary sweat glands) remained quiet under current conditions. Your nervous system stayed safely below your sweating threshold today.";
-  const relief = long ? [
-    "Maintenance Schedule Titration: If you have maintained four or more dry days, discuss tapering active topical application to a 2 to 3 night weekly maintenance routine to protect your skin barrier.",
-    "Skin Barrier Protection: On non-treatment nights, apply a gentle moisturizer to treated areas to repair your acid mantle (the natural protective oil film on your skin surface).",
-    "Document Treatment Success: Keeping track of consecutive dry days gives your doctor clear evidence that your management plan is working."] : [
-    "Maintain Consistent Routine: Continue your current skincare and treatment routine tonight so temporary pore seals remain intact.",
-    "Stay Hydrated: Keep drinking water regularly to support your body's natural temperature regulation.",
-    "Skin Barrier Recovery: Apply gentle, non-irritating lotion to treated zones during dry periods to preserve your skin barrier."];
-  const life = ["Note Successful Conditions: Pay attention to your environment today (indoor temperature, clothing choices, stress levels) and replicate these conditions on warmer days."];
-  const care = "No active flare-up or red flags logged today. Keep logging dry days alongside flare-ups to demonstrate progress at your next doctor visit.";
+  const header = long ? `${streak} Consecutive Dry Entries Logged` : "1 Dry Entry Logged";
+  const { analysis, relief, life } = buildDryDayGuidance(input.notes, input.dryDayFactors);
+  const care = "A dry entry records your reported symptoms; it does not rule out medical concerns. Keep logging dry periods alongside sweating episodes and discuss persistent or changing symptoms with your clinician.";
   const footer = { text: "Want a deeper look at your progress? Continue the conversation in the HidroAlly chat.", button: "Continue in HidroAlly Chat" };
   const greeting = input.userName ? `Hi ${input.userName}` : "Hi there";
   return {

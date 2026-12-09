@@ -14,3 +14,5 @@
 - Imported care-page colors and animations use shared global CSS tokens and the care Button variant — preserves the uploaded designs without bypassing the design system.
 - Images the pages render are bundled from src/assets as real files, not CDN asset pointers — hidroally.space and the Android bundle are served outside Lovable, where /__l5e asset URLs do not resolve.
 - Care-page calendar days use the care-calendar-day class (56px tall, shared width) — seven weekday columns must fit a 360px phone without sideways scrolling.
+- Episode saves refresh shared history before advice; history filters accept empty searches and distinguish dry entries from severity ratings — prevents newly saved dry periods disappearing.
+- Dry-day guidance uses reported factors and notes without inferring treatments or physiological confirmation — a dry period does not establish its cause.

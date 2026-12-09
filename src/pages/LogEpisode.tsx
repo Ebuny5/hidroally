@@ -497,7 +497,7 @@ const LogEpisode = () => {
   const { user } = useAuth();
   const { profile } = useProfile();
   const { trackAction } = useEngagement();
-  const { episodes } = useEpisodes();
+  const { episodes, refetch } = useEpisodes();
   const searchParams = new URLSearchParams(location.search);
   const isNow = searchParams.get("now") === "true";
 
@@ -713,6 +713,10 @@ const LogEpisode = () => {
 
       if (error) throw error;
 
+      // Refresh shared history after every successful save, before generating advice.
+      await refetch();
+      window.dispatchEvent(new CustomEvent("episodes:changed", { detail: { savedId: data?.[0]?.id } }));
+
       if (data && data[0]) {
         setLastSavedEpisodeId(data[0].id);
         localStorage.setItem(CURRENT_HDSS_KEY, finalSeverity.toString());
@@ -786,6 +790,7 @@ const LogEpisode = () => {
             bodyAreas: finalBodyAreas as string[],
             triggers: triggerData,
             notes: finalNotes,
+            dryDayFactors,
             isDryDay,
             datetime: datetime.toISOString(),
             episodeId: savedEpId,
@@ -875,7 +880,7 @@ const LogEpisode = () => {
     } finally {
       setIsSubmitting(false);
     }
-  }, [user, date, time, severity, bodyAreas, triggers, notes, isDryDay, dryDayFactors, episodes, navigate, toast, trackAction]);
+  }, [user, date, time, severity, bodyAreas, triggers, notes, isDryDay, dryDayFactors, episodes, refetch, navigate, toast, trackAction]);
 
   // Voice logging hook
   const {

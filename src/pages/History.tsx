@@ -12,6 +12,7 @@ import { format } from "date-fns";
 import { SeverityLevel } from "@/types";
 import { useEpisodes } from "@/hooks/useEpisodes";
 import { canonArea } from "@/features/insights/insightsAnalytics";
+import { matchesHistoryFilters } from "@/features/insights/historyFilters";
 import {
   AlertDialog,
   AlertDialogAction,
@@ -54,15 +55,7 @@ const History = () => {
   };
 
   const filteredAndSortedEpisodes = episodes
-    .filter(episode => {
-      const matchesSearch = episode.notes?.toLowerCase().includes(searchTerm.toLowerCase()) ||
-                          episode.bodyAreas.some(area => area.toLowerCase().includes(searchTerm.toLowerCase())) ||
-                          episode.triggers.some(trigger => (trigger?.label || '').toLowerCase().includes(searchTerm.toLowerCase()));
-      
-      const matchesSeverity = severityFilter === "all" || episode.severityLevel.toString() === severityFilter;
-      
-      return matchesSearch && matchesSeverity;
-    })
+    .filter(episode => matchesHistoryFilters(episode, searchTerm, severityFilter))
     .sort((a, b) => {
       switch (sortBy) {
         case "oldest":
@@ -150,6 +143,7 @@ const History = () => {
                   </SelectTrigger>
                   <SelectContent>
                     <SelectItem value="all">All Severities</SelectItem>
+                    <SelectItem value="dry">Dry Days</SelectItem>
                     <SelectItem value="1">Mild (1)</SelectItem>
                     <SelectItem value="2">Moderate (2)</SelectItem>
                     <SelectItem value="3">Medium (3)</SelectItem>
@@ -207,7 +201,7 @@ const History = () => {
                         <div className="flex items-center gap-2 flex-wrap">
                           {episode.is_dry_day ? (
                             <Badge className="bg-green-100 text-green-800 border-green-200 text-xs shadow-sm">
-                              ✨ Dry Day / Treatment
+                              ✨ Dry Day
                             </Badge>
                           ) : (
                             <Badge className={`${getSeverityColor(episode.severityLevel)} text-xs`}>
