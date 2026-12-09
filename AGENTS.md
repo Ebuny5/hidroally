@@ -12,3 +12,5 @@
 
 - Analytics and Insights share read-only guest preview fixtures; signed-in histories always take precedence and samples are never saved — prevents synthetic data from becoming patient records.
 - Imported care-page colors and animations use shared global CSS tokens and the care Button variant — preserves the uploaded designs without bypassing the design system.
+- Images the pages render are bundled from src/assets as real files, not CDN asset pointers — hidroally.space and the Android bundle are served outside Lovable, where /__l5e asset URLs do not resolve.
+- Care-page calendar days use the care-calendar-day class (56px tall, shared width) — seven weekday columns must fit a 360px phone without sideways scrolling.

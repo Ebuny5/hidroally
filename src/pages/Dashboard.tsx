@@ -254,9 +254,9 @@ function GroupedChart({
       <ResponsiveContainer width="100%" height="100%">
         <ComposedChart
           data={data}
-          margin={{ top: 14, right: 2, left: 2, bottom: 24 }}
-          barCategoryGap={period === "days" ? "14%" : "18%"}
-          barGap={2}
+          margin={{ top: 14, right: 0, left: 0, bottom: 24 }}
+          barCategoryGap={period === "days" ? "14%" : "8%"}
+          barGap={period === "days" ? 2 : 0}
           onClick={(e) => {
             if (Date.now() - lastDotTapRef.current < 250) return;
             if (e && e.activeTooltipIndex !== undefined && hoverTarget === "bars") {
@@ -275,7 +275,7 @@ function GroupedChart({
           />
           <YAxis
             yAxisId="left"
-            width={38}
+            width={32}
             stroke={MUTED}
             tick={{ fontSize: 11, fill: MUTED }}
             tickLine={false}
@@ -288,7 +288,7 @@ function GroupedChart({
           <YAxis
             yAxisId="right"
             orientation="right"
-            width={38}
+            width={32}
             stroke="var(--care-violet-600)"
             tick={{ fontSize: 11, fill: "var(--care-violet-600)" }}
             domain={[0, 4]}
@@ -303,7 +303,7 @@ function GroupedChart({
             dataKey="HDSS 1"
             fill={GRADE_COLOR[0]}
             stackId="ep"
-            maxBarSize={28}
+            maxBarSize={period === "days" ? 28 : 22}
             style={{ cursor: "pointer" }}
             onMouseEnter={() => setHoverTarget("bars")}
             onClick={(_d, idx) => { setHoverTarget("bars"); onBarSelect(idx); }}
@@ -313,7 +313,7 @@ function GroupedChart({
             dataKey="HDSS 2"
             fill={GRADE_COLOR[1]}
             stackId="ep"
-            maxBarSize={28}
+            maxBarSize={period === "days" ? 28 : 22}
             style={{ cursor: "pointer" }}
             onMouseEnter={() => setHoverTarget("bars")}
             onClick={(_d, idx) => { setHoverTarget("bars"); onBarSelect(idx); }}
@@ -323,7 +323,7 @@ function GroupedChart({
             dataKey="HDSS 3"
             fill={GRADE_COLOR[2]}
             stackId="ep"
-            maxBarSize={28}
+            maxBarSize={period === "days" ? 28 : 22}
             style={{ cursor: "pointer" }}
             onMouseEnter={() => setHoverTarget("bars")}
             onClick={(_d, idx) => { setHoverTarget("bars"); onBarSelect(idx); }}
@@ -333,7 +333,7 @@ function GroupedChart({
             dataKey="HDSS 4"
             fill={GRADE_COLOR[3]}
             stackId="ep"
-            maxBarSize={28}
+            maxBarSize={period === "days" ? 28 : 22}
             radius={[6, 6, 0, 0]}
             style={{ cursor: "pointer" }}
             onMouseEnter={() => setHoverTarget("bars")}
@@ -344,7 +344,7 @@ function GroupedChart({
             dataKey="Dry Days"
             fill={DRY_COLOR}
             stackId={period === "days" ? "ep" : "dry"}
-            maxBarSize={28}
+            maxBarSize={period === "days" ? 28 : 22}
             radius={[6, 6, 0, 0]}
             style={{ cursor: "pointer" }}
             onMouseEnter={() => setHoverTarget("bars")}
@@ -367,45 +367,42 @@ function GroupedChart({
 }
 
 function Calendar({ cal, onPick }: { cal: CalCell[][]; onPick: (c: CalCell) => void }) {
-  // Flatten to show recent active days in an intuitive interactive monthly grid view
-  const allCells = useMemo(() => {
-    const flat: CalCell[] = [];
-    cal.forEach(col => col.forEach(c => flat.push(c)));
-    return flat.filter(c => c.kind !== "future").slice(-35); // Last 35 logged/past days
-  }, [cal]);
+  // The last five Monday-first weeks, so every weekday column fits a phone screen.
+  const weeks = useMemo(() => cal.slice(-5), [cal]);
 
   return (
     <div className="space-y-3">
-      <div className="overflow-x-auto"><div className="grid min-w-[560px] grid-cols-7 gap-6">
-        {Array.from({ length: 7 }, (_, i) => ["Sun", "Mon", "Tue", "Wed", "Thu", "Fri", "Sat"][(allCells[0]?.date.getDay() ?? 1) + i >= 7 ? ((allCells[0]?.date.getDay() ?? 1) + i) % 7 : (allCells[0]?.date.getDay() ?? 1) + i]).map((d, i) => (
-          <div key={i} className="text-center text-xs font-semibold py-1" style={{ color: MUTED }}>{d}</div>
+      <div className="grid grid-cols-7 gap-1.5 sm:gap-2.5 max-w-md mx-auto">
+        {["Mon", "Tue", "Wed", "Thu", "Fri", "Sat", "Sun"].map((d) => (
+          <div key={d} className="text-center text-xs font-semibold py-1" style={{ color: MUTED }}>{d}</div>
         ))}
-        {allCells.map((c) => {
+        {weeks.map((week) => week.map((c) => {
           const isDry = c.kind === "dry";
           const isEp = c.kind === "episode";
+          const isFuture = c.kind === "future";
           const gradeCol = isEp ? GRADE_COLOR[(c.grade || 1) - 1] : isDry ? DRY_COLOR : "var(--care-blueGray-200)";
-          const dateStr = `${c.date.getDate()} ${MONTHS[c.date.getMonth()]}`;
           return (
             <Button variant="care"
               key={c.key}
               aria-label={c.key}
+              disabled={isFuture}
               onClick={() => onPick(c)}
-              className="group relative aspect-square rounded-2xl p-1.5 flex flex-col items-center justify-between transition-all hover:scale-105 border border-[var(--care-tone-9)] shadow-sm"
+              className="care-calendar-day w-full rounded-full px-0 py-1.5 flex flex-col items-center justify-center gap-1 transition-transform hover:scale-105 border shadow-sm disabled:opacity-40"
               style={{
-                background: isEp ? `linear-gradient(135deg, color-mix(in srgb, ${gradeCol} 13%, transparent), color-mix(in srgb, ${gradeCol} 27%, transparent))` : isDry ? "linear-gradient(135deg, var(--care-green-100), var(--care-green-200))" : "var(--care-blueGray-50)",
-                borderColor: isEp ? gradeCol : isDry ? DRY_COLOR : "var(--care-blueGray-200)"
+                background: isEp ? `color-mix(in srgb, ${gradeCol} 22%, var(--care-paper))` : isDry ? "var(--care-green-100)" : "var(--care-blueGray-50)",
+                borderColor: isEp ? gradeCol : isDry ? DRY_COLOR : "var(--care-blueGray-200)",
+                borderWidth: isEp || isDry ? 1.5 : 1,
               }}
             >
-              <span className="text-[11px] font-bold" style={{ color: INK }}>{c.date.getDate()}</span>
-              {isEp && <span className="w-3 h-3 rounded-full shadow-xs" style={{ background: gradeCol }} title={`HDSS ${c.grade}`} />}
-              {isDry && <span className="w-3 h-3 rounded-full bg-[var(--care-emerald-600)] shadow-xs" title="Dry day" />}
+              <span className="text-[13px] font-bold leading-none" style={{ color: INK }}>{c.date.getDate()}</span>
+              {isEp && <span className="w-3.5 h-3.5 rounded-full" style={{ background: gradeCol }} title={`HDSS ${c.grade}`} />}
+              {isDry && <span className="w-3.5 h-3.5 rounded-full bg-[var(--care-emerald-600)]" title="Dry day" />}
               {!isEp && !isDry && <span className="w-2 h-2 rounded-full bg-[var(--care-blueGray-300)]" />}
             </Button>
           );
-        })}
+        }))}
       </div>
-      </div>
-      <p className="text-xs text-center" style={{ color: MUTED }}>Recent tracking history.</p>
+      <p className="text-xs text-center" style={{ color: MUTED }}>Showing recent tracking history. Tap any date cell to inspect exact logs.</p>
     </div>
   );
 }

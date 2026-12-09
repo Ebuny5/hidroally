@@ -1,4 +1,4 @@
-import playbookCover from "@/assets/treatment-discussion-playbook.jpeg.asset.json";
+import playbookCover from "@/assets/treatment-discussion-playbook.jpg";
 /**
  * Insights.tsx (Care Guide)
  * Redesigned with uppercase styled Cormorant Garamond headers, deep purple hero banner,
@@ -73,9 +73,11 @@ function MedicalTextbook({ guide }: { guide: any }) {
           className="relative rounded-2xl overflow-hidden shadow-[var(--care-tone-114)] cursor-pointer transition-transform hover:scale-[1.01] block w-full p-0 max-w-md mx-auto border border-[var(--care-tone-81)] group"
         >
           <img
-            src={playbookCover.url}
+            src={playbookCover}
             alt="Treatment Discussion Playbook Cover"
-            className="w-full h-auto object-cover rounded-2xl shadow-2xl"
+            width={900}
+            height={1200}
+            className="w-full h-auto aspect-[3/4] object-cover rounded-2xl shadow-2xl"
           />
           <div className="absolute inset-x-0 bottom-6 flex justify-center pointer-events-none">
             <span className="px-5 py-2.5 rounded-full bg-[var(--care-amber-500)] text-[color:var(--care-amber-950)] font-bold text-sm shadow-xl animate-bounce border border-[var(--care-amber-300)]">

@@ -616,6 +616,8 @@ body {
 
 .care-page { letter-spacing: 0; overflow-wrap: anywhere; }
 .care-page button { min-height: 56px; min-width: 56px; white-space: normal; height: auto; }
+/* Seven weekday columns must fit a 360px phone, so calendar days keep the 56px height but share the width. */
+.care-page button.care-calendar-day { min-width: 0; height: 56px; }
 .care-page h1, .care-page h2, .care-page h3, .care-page h4 { letter-spacing: 0; }
 .care-page .hardcover-shell { padding: 12px; }
 @media (min-width: 640px) { .care-page .hardcover-shell { padding: 22px; } }
