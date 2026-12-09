@@ -3,49 +3,72 @@
  * Same shared calculation as Insights (buildInsightsViewModel). HDSS is always a
  * whole grade. Areas are shown exactly as the patient logged them (no grouping).
  */
-import { Fragment, useEffect, useMemo, useState } from "react";
+import { Fragment, useEffect, useMemo, useRef, useState } from "react";
 import { useNavigate } from "react-router-dom";
 import { BookOpen, ChevronRight, PlusCircle, Sparkles, X } from "lucide-react";
+import { Button } from "@/components/ui/button";
 import AppLayout from "@/components/layout/AppLayout";
 import { useEpisodes } from "@/hooks/useEpisodes";
 import { useAuth } from "@/contexts/AuthContext";
 import { useProfile } from "@/hooks/useProfile";
 import { useEngagement } from "@/hooks/useEngagement";
 import { buildInsightsViewModel } from "@/features/insights/insightsAnalytics";
+import { hdssRound } from "@/features/insights/insightEngine";
 import {
   buildBuckets, buildCalendar, consistency, describeRow, summaryItems, timeGrid, TIME_ROWS, GRADE_COLOR, GRADE_NAME, DRY_COLOR,
   type Bucket, type CalCell, type Period,
 } from "@/features/insights/analyticsSeries";
+import { Bar, Line, ComposedChart, AreaChart, Area, XAxis, YAxis, Tooltip, ResponsiveContainer, PieChart, Pie, Cell, RadarChart, PolarGrid, PolarAngleAxis, PolarRadiusAxis, Radar } from "recharts";
+import { buildSamplePreviewEpisodes, selectEpisodeRows } from "@/features/insights/samplePreviewData";
 
 const DISPLAY = "'Fraunces', Georgia, serif";
 const BODY = "'DM Sans', system-ui, sans-serif";
-const INK = "#0b3b3a", MUTED = "#3f6f6c";
-const PIE = ["#e11d48", "#7c3aed", "#0d9488", "#0284c7", "#db2777", "#ea580c", "#4d7c0f", "#64748b"];
-const TONE: Record<string, string> = { teal: "#0f766e", violet: "#7c3aed", pink: "#db2777", green: "#15803d", amber: "#b45309" };
+const INK = "var(--care-lagoon-ink)", MUTED = "var(--care-lagoon-muted)";
+const PIE = ["var(--care-rose-600)", "var(--care-violet-600)", "var(--care-teal-600)", "var(--care-lightBlue-600)", "var(--care-pink-600)", "var(--care-orange-600)", "var(--care-lime-700)", "var(--care-blueGray-500)"];
+const TONE: Record<string, string> = { teal: "var(--care-teal-700)", violet: "var(--care-violet-600)", pink: "var(--care-pink-600)", green: "var(--care-green-700)", amber: "var(--care-amber-700)" };
 const MONTHS = ["Jan", "Feb", "Mar", "Apr", "May", "Jun", "Jul", "Aug", "Sep", "Oct", "Nov", "Dec"];
 const WEEKDAYS = ["Monday", "Tuesday", "Wednesday", "Thursday", "Friday", "Saturday", "Sunday"];
-const PAGE_BG = [
-  "radial-gradient(60% 38% at 12% 6%, #ffd6e7 0%, transparent 70%)", "radial-gradient(50% 36% at 95% 18%, #cdf5ec 0%, transparent 70%)",
-  "radial-gradient(60% 40% at 85% 70%, #e4d9ff 0%, transparent 70%)", "radial-gradient(55% 38% at 8% 88%, #fff0c2 0%, transparent 70%)",
-  "linear-gradient(180deg,#f8fcff 0%,#f3fbf7 100%)",
-].join(",");
+const PAGE_BG = "radial-gradient(50% 30% at 50% 0%, var(--care-tone-47) 0%, transparent 70%), var(--care-page)";
 const pct = (x: number) => `${Math.round(x * 100)}%`;
 const cap = (s: string) => s.charAt(0).toUpperCase() + s.slice(1);
 const plural = (n: number, w: string) => `${n} ${w}${n === 1 ? "" : "s"}`;
-const gradeInk = (g: number) => (g <= 2 ? INK : "#fff");
+const gradeInk = (g: number) => (g <= 2 ? INK : "var(--care-paper)");
 const declaredFrom = (d?: string | null) => (/primary/i.test(d || "") ? "primary" : /secondary/i.test(d || "") ? "secondary" : "unsure") as "primary" | "secondary" | "unsure";
 
-const Flower = ({ className, a, b }: { className?: string; a: string; b: string }) => (
-  <svg viewBox="0 0 120 120" className={className} aria-hidden="true">
-    {[0, 60, 120, 180, 240, 300].map(r => <ellipse key={r} cx="60" cy="30" rx="15" ry="28" fill={a} transform={`rotate(${r} 60 60)`} />)}
-    <circle cx="60" cy="60" r="12" fill={b} />
-  </svg>
-);
-const Panel = ({ children, className = "" }: { children: React.ReactNode; className?: string }) => (
-  <section className={`rounded-[28px] bg-white/75 backdrop-blur-md border border-white shadow-[0_8px_30px_rgba(15,118,110,.10)] p-5 ${className}`}>{children}</section>
-);
+function Panel({ children, className = "", style = {} }: { children: React.ReactNode; className?: string; style?: React.CSSProperties }) {
+  const [isVisible, setIsVisible] = useState(false);
+  const ref = useRef<HTMLElement>(null);
+
+  useEffect(() => {
+    const el = ref.current;
+    if (!el) return;
+    const obs = new IntersectionObserver(([entry]) => {
+      if (entry.isIntersecting) {
+        setIsVisible(true);
+        obs.disconnect();
+      }
+    }, { threshold: 0.1 });
+    obs.observe(el);
+    return () => obs.disconnect();
+  }, []);
+
+  return (
+    <section
+      ref={ref}
+      className={`rounded-[22px] backdrop-blur-md shadow-[var(--care-tone-35)] p-5 sm:p-6 transition-all duration-700 ease-out ${className}`}
+      style={{
+        ...style,
+        opacity: isVisible ? 1 : 0,
+        transform: isVisible ? "translateY(0)" : "translateY(24px)",
+      }}
+    >
+      {children}
+    </section>
+  );
+}
+
 const Title = ({ children, sub }: { children: React.ReactNode; sub?: string }) => (
-  <div className="mb-3">
+  <div className="mb-4 text-center">
     <h3 className="text-xl font-semibold leading-snug" style={{ fontFamily: DISPLAY, color: INK }}>{children}</h3>
     {sub && <p className="text-sm mt-0.5" style={{ color: MUTED }}>{sub}</p>}
   </div>
@@ -60,14 +83,14 @@ const Tile = ({ bg, fg, label, value, sub }: { bg: string; fg: string; label: st
 
 function Popup({ title, onClose, children }: { title: string; onClose: () => void; children: React.ReactNode }) {
   return (
-    <div className="fixed inset-0 z-50 flex items-center justify-center p-5" style={{ background: "rgba(11,59,58,.40)" }} onClick={onClose}>
-      <div className="w-full max-w-sm max-h-[80vh] overflow-y-auto rounded-[28px] bg-white p-5 shadow-2xl" style={{ fontFamily: BODY, color: INK }} onClick={e => e.stopPropagation()}>
+    <div className="fixed inset-0 z-50 flex items-center justify-center p-5" style={{ background: "var(--care-tone-49)" }} onClick={onClose}>
+      <div className="w-full max-w-sm max-h-[80vh] overflow-y-auto rounded-[28px] bg-[var(--care-paper)] p-5 shadow-2xl" style={{ fontFamily: BODY, color: INK }} onClick={e => e.stopPropagation()}>
         <div className="flex items-start justify-between gap-3 mb-2">
           <h4 className="text-xl font-semibold leading-snug" style={{ fontFamily: DISPLAY }}>{title}</h4>
-          <button onClick={onClose} aria-label="Close" className="p-1.5 rounded-full bg-teal-50 shrink-0"><X className="h-4 w-4" /></button>
+          <Button variant="care" onClick={onClose} aria-label="Close" className="p-1.5 rounded-full bg-[var(--care-teal-50)] shrink-0"><X className="h-4 w-4" /></Button>
         </div>
         <div className="text-[15px] leading-relaxed space-y-2.5">{children}</div>
-        <button onClick={onClose} className="mt-4 w-full py-3 rounded-2xl text-white font-semibold" style={{ background: "#0f766e" }}>Got it</button>
+        <Button variant="care" onClick={onClose} className="mt-4 w-full py-3 rounded-2xl text-[color:var(--care-paper)] font-semibold" style={{ background: "var(--care-teal-700)" }}>Got it</Button>
       </div>
     </div>
   );
@@ -77,102 +100,590 @@ function Popup({ title, onClose, children }: { title: string; onClose: () => voi
 function EntryCard({ row }: { row: any }) {
   const d = describeRow(row);
   return (
-    <li className="rounded-2xl border border-teal-100 bg-white p-3.5 space-y-2.5 list-none">
+    <li className="rounded-2xl border border-[var(--care-teal-100)] bg-[var(--care-paper)] p-3.5 space-y-2.5 list-none">
       <div className="flex items-center justify-between gap-2">
         <span className="font-semibold text-[15px]">{d.when}</span>
         {d.dry
-          ? <span className="text-xs font-semibold px-2.5 py-1 rounded-full text-white" style={{ background: DRY_COLOR }}>Dry day</span>
+          ? <span className="text-xs font-semibold px-2.5 py-1 rounded-full text-[color:var(--care-paper)]" style={{ background: DRY_COLOR }}>Dry day</span>
           : <span className="text-xs font-semibold px-2.5 py-1 rounded-full" style={{ background: GRADE_COLOR[d.grade - 1], color: gradeInk(d.grade) }}>HDSS {d.grade}</span>}
       </div>
       {!d.dry && d.areas.length > 0 && (
         <div><p className="text-xs font-semibold" style={{ color: TONE.teal }}>Affected areas</p>
-          <div className="flex flex-wrap gap-1.5 mt-1">{d.areas.map(a => <span key={a} className="text-[13px] px-2.5 py-1 rounded-full bg-teal-50 font-medium" style={{ color: "#115e59" }}>{a}</span>)}</div></div>)}
+          <div className="flex flex-wrap gap-1.5 mt-1">{d.areas.map(a => <span key={a} className="text-[13px] px-2.5 py-1 rounded-full bg-[var(--care-teal-50)] font-medium" style={{ color: "var(--care-teal-800)" }}>{a}</span>)}</div></div>)}
       {!d.dry && d.triggers.length > 0 && (
         <div><p className="text-xs font-semibold" style={{ color: TONE.violet }}>Triggers</p>
-          <div className="flex flex-wrap gap-1.5 mt-1">{d.triggers.map(t => <span key={t} className="text-[13px] px-2.5 py-1 rounded-full bg-violet-50 font-medium" style={{ color: "#5b21b6" }}>{t}</span>)}</div></div>)}
+          <div className="flex flex-wrap gap-1.5 mt-1">{d.triggers.map(t => <span key={t} className="text-[13px] px-2.5 py-1 rounded-full bg-[var(--care-violet-50)] font-medium" style={{ color: "var(--care-violet-800)" }}>{t}</span>)}</div></div>)}
     </li>
   );
 }
 
-// ── Chart: episodes (stacked by whole HDSS grade) and dry days (green bar), side by side ──
-function GroupedChart({ buckets, sel, onEp, onDry, onSlot }: { buckets: Bucket[]; sel: number | null; onEp: (i: number) => void; onDry: (i: number) => void; onSlot: (i: number) => void }) {
-  const W = 360, H = 214, L = 30, R = 6, T = 10, B = 44, n = buckets.length;
-  const top = Math.max(2, ...buckets.map(b => Math.max(b.count, b.dry)));
-  const y = (v: number) => T + (H - T - B) * (1 - v / top);
-  const slot = (W - L - R) / n, bw = Math.min(13, slot * 0.36);
-  const ticks = Array.from(new Set([0, Math.ceil(top / 2), top]));
-  return (
-    <svg viewBox={`0 0 ${W} ${H}`} className="w-full" role="img" aria-label="Episodes by severity and dry days for each period. Tap a bar for details.">
-      {ticks.map(t => (<g key={t}><line x1={L} x2={W - R} y1={y(t)} y2={y(t)} stroke="#0f766e" strokeOpacity=".12" /><text x={L - 6} y={y(t) + 4} fontSize="12" textAnchor="end" fill={MUTED}>{t}</text></g>))}
-      {buckets.map((b, i) => {
-        const cx = L + slot * (i + 0.5); let cum = 0;
-        return (
-          <g key={b.key}>
-            {sel === i && <rect x={cx - slot / 2} y={T - 4} width={slot} height={H - T - B + 8} rx="8" fill="#0f766e" opacity=".10" />}
-            <rect x={cx - slot / 2} y={0} width={slot} height={H} fill="transparent" onClick={() => onSlot(i)} style={{ cursor: "pointer" }} />
-            {b.byGrade.map((c, g) => { if (!c) return null; const y1 = y(cum + c), y0 = y(cum); cum += c;
-              return <rect key={g} x={cx - bw - 1} y={y1} width={bw} height={y0 - y1} fill={GRADE_COLOR[g]} stroke="#fff" strokeWidth=".8" onClick={() => onEp(i)} style={{ cursor: "pointer" }} />; })}
-            {b.dry > 0 && <rect x={cx + 1} y={y(b.dry)} width={bw} height={y(0) - y(b.dry)} rx="2" fill={DRY_COLOR} onClick={() => onDry(i)} style={{ cursor: "pointer" }} />}
-            <text x={cx} y={H - B + 17} fontSize="12" textAnchor="middle" fill={INK} fontWeight="600" pointerEvents="none">{b.label}</text>
-            <text x={cx} y={H - B + 31} fontSize="12" textAnchor="middle" fill={MUTED} pointerEvents="none">{b.sub}</text>
-          </g>
-        );
-      })}
-    </svg>
-  );
-}
+const HDSS_SHORT_MEANING: Record<number, string> = {
+  1: "Noticeable, never interferes with daily activities",
+  2: "Tolerable, sometimes interferes with daily activities",
+  3: "Barely tolerable, frequently interferes with daily activities",
+  4: "Intolerable, always interferes with daily activities",
+};
 
-function Calendar({ cal, onPick }: { cal: CalCell[][]; onPick: (c: CalCell) => void }) {
-  const cellBg = (c: CalCell) => (c.kind === "episode" ? GRADE_COLOR[(c.grade || 1) - 1] : c.kind === "dry" ? DRY_COLOR : "#e3eeed");
-  const monthHeaders = useMemo(() => {
-    let lastCol = -10;
-    return cal.map((col, w) => {
-      const d = col[0].date;
-      const prev = w > 0 ? cal[w - 1][0].date : null;
-      const isNewMonth = !prev || prev.getMonth() !== d.getMonth();
-      if (isNewMonth && (w - lastCol >= 3 || w === 0)) {
-        lastCol = w;
-        return MONTHS[d.getMonth()];
-      }
-      return null;
-    });
-  }, [cal]);
+function ChartTooltip({ active, payload, target }: { active?: boolean; payload?: any[]; target: "bars" | "severity" }) {
+  if (!active || !payload || payload.length === 0) return null;
+  const row = payload[0]?.payload;
+  if (!row) return null;
 
+  if (target === "severity") {
+    const avg = row["Avg Severity"];
+    if (avg == null) return null;
+    return (
+      <div className="rounded-2xl bg-[var(--care-paper)] border border-[var(--care-purple-200)] shadow-xl px-3.5 py-2.5 text-xs" style={{ color: INK }}>
+        <p className="font-semibold text-[color:var(--care-purple-900)] mb-1">{cap(row.full || row.name)}</p>
+        <div className="flex items-center gap-2 font-semibold text-[color:var(--care-purple-700)]">
+          <span className="w-2.5 h-2.5 rounded-full bg-[var(--care-purple-600)] shrink-0" />
+          <span>Average Severity: HDSS {avg}</span>
+        </div>
+        <p className="text-[11px] text-[color:var(--care-purple-600)] mt-0.5">{GRADE_NAME[avg - 1]}</p>
+      </div>
+    );
+  }
+
+  const barItems = payload.filter((p) => p.dataKey !== "Avg Severity" && Number(p.value) > 0);
   return (
-    <div className="grid gap-[3px]" style={{ gridTemplateColumns: `16px repeat(${cal.length}, minmax(0, 1fr))` }}>
-      {cal.map((col, w) => {
-        const label = monthHeaders[w];
-        return (
-          <span key={"m" + w} className="relative block h-4 min-w-0" style={{ gridColumn: w + 2, gridRow: 1 }}>
-            {label && <span className="absolute left-0 top-0 text-xs leading-none whitespace-nowrap" style={{ color: MUTED }}>{label}</span>}
-          </span>
-        );
-      })}
-      {["M", "", "W", "", "F", "", "S"].map((l, i) => <span key={"d" + i} className="text-xs self-center" style={{ color: MUTED, gridColumn: 1, gridRow: i + 2 }}>{l}</span>)}
-      {cal.map((col, w) => col.map((c, d) => (
-        <button key={c.key} onClick={() => c.kind !== "future" && onPick(c)} aria-label={c.key}
-          className={`aspect-square ${c.kind === "dry" ? "rounded-full" : "rounded-[3px]"}`}
-          style={{ gridColumn: w + 2, gridRow: d + 2, background: c.kind === "future" ? "transparent" : cellBg(c) }} />)))}
+    <div className="rounded-2xl bg-[var(--care-paper)] border border-[var(--care-teal-100)] shadow-xl px-3.5 py-2.5 text-xs" style={{ color: INK }}>
+      <p className="font-semibold mb-1">{cap(row.full || row.name)}</p>
+      {barItems.length > 0 ? (
+        <div className="space-y-1">
+          {barItems.map((it) => (
+            <div key={it.dataKey} className="flex items-center justify-between gap-4 font-medium">
+              <span className="flex items-center gap-1.5">
+                <span className="w-2.5 h-2.5 rounded-sm shrink-0" style={{ background: it.color }} />
+                {it.name}
+              </span>
+              <span className="font-bold tabular-nums">{it.value}</span>
+            </div>
+          ))}
+        </div>
+      ) : (
+        <p style={{ color: MUTED }}>No entries logged</p>
+      )}
     </div>
   );
 }
 
-function Donut({ items, onPick }: { items: { label: string; count: number; color: string }[]; onPick: (i: number) => void }) {
-  const sum = items.reduce((s, x) => s + x.count, 0) || 1, R = 84, r = 50, c = 100;
-  let a0 = -Math.PI / 2;
-  const pt = (rad: number, a: number) => `${c + rad * Math.cos(a)} ${c + rad * Math.sin(a)}`;
+// Recharts Composed Chart: Stacked Severity Bars + Connected Average Severity Line
+function GroupedChart({
+  buckets,
+  period,
+  sel,
+  selKind,
+  onBarSelect,
+  onSeveritySelect,
+}: {
+  buckets: Bucket[];
+  period: Period;
+  sel: number | null;
+  selKind: "bars" | "severity";
+  onBarSelect: (i: number) => void;
+  onSeveritySelect: (i: number) => void;
+}) {
+  const [hoverTarget, setHoverTarget] = useState<"bars" | "severity">("bars");
+  const lastDotTapRef = useRef<number>(0);
+
+  const data = buckets.map((b, i) => {
+    const totalEps = (b.byGrade[0] || 0) + (b.byGrade[1] || 0) + (b.byGrade[2] || 0) + (b.byGrade[3] || 0);
+    const weightedSum = (b.byGrade[0] || 0) * 1 + (b.byGrade[1] || 0) * 2 + (b.byGrade[2] || 0) * 3 + (b.byGrade[3] || 0) * 4;
+    const avgSeverity = totalEps > 0 ? hdssRound(weightedSum / totalEps) : null;
+    return {
+      name: b.label,
+      sub: b.sub,
+      full: b.full,
+      index: i,
+      "HDSS 1": b.byGrade[0] || 0,
+      "HDSS 2": b.byGrade[1] || 0,
+      "HDSS 3": b.byGrade[2] || 0,
+      "HDSS 4": b.byGrade[3] || 0,
+      "Dry Days": b.dry || 0,
+      "Avg Severity": avgSeverity,
+    };
+  });
+
+  const maxLeft = Math.max(
+    1,
+    ...data.map((d) => {
+      const epSum = d["HDSS 1"] + d["HDSS 2"] + d["HDSS 3"] + d["HDSS 4"];
+      return period === "days" ? epSum + d["Dry Days"] : Math.max(epSum, d["Dry Days"]);
+    }),
+  );
+  const leftTop = maxLeft === 1 ? 2 : maxLeft;
+  const leftTicks = Array.from({ length: leftTop + 1 }, (_, i) => i);
+
+  const renderSeverityDot = (isActive: boolean) => (props: any) => {
+    const { cx, cy, payload, value, index } = props;
+    if (value == null || cx == null || cy == null) return <g key={`empty-dot-${index}`} />;
+    const idx = payload?.index ?? index;
+    const isSelected = selKind === "severity" && sel === idx;
+    const handleDotTap = (e: any) => {
+      e?.stopPropagation?.();
+      lastDotTapRef.current = Date.now();
+      setHoverTarget("severity");
+      onSeveritySelect(idx);
+    };
+    return (
+      <g
+        key={`sev-dot-${isActive ? "active-" : ""}${idx}`}
+        style={{ cursor: "pointer" }}
+        onMouseEnter={() => setHoverTarget("severity")}
+        onPointerDown={() => {
+          lastDotTapRef.current = Date.now();
+          setHoverTarget("severity");
+        }}
+        onClick={handleDotTap}
+      >
+        <circle cx={cx} cy={cy} r={16} fill="transparent" />
+        <circle
+          cx={cx}
+          cy={cy}
+          r={isSelected || isActive ? 7 : 5.5}
+          fill="var(--care-violet-600)"
+          stroke="var(--care-paper)"
+          strokeWidth={2}
+        />
+      </g>
+    );
+  };
+
   return (
-    <svg viewBox="0 0 200 200" className="w-[200px] block mx-auto" role="img" aria-label="Affected areas as a pie chart. Tap a slice for details.">
-      {items.length === 1
-        ? <circle cx={c} cy={c} r={(R + r) / 2} fill="none" stroke={items[0].color} strokeWidth={R - r} onClick={() => onPick(0)} style={{ cursor: "pointer" }} />
-        : items.map((it, i) => {
-          const a1 = a0 + (it.count / sum) * Math.PI * 2, large = a1 - a0 > Math.PI ? 1 : 0;
-          const d = `M ${pt(R, a0)} A ${R} ${R} 0 ${large} 1 ${pt(R, a1)} L ${pt(r, a1)} A ${r} ${r} 0 ${large} 0 ${pt(r, a0)} Z`; a0 = a1;
-          return <path key={it.label} d={d} fill={it.color} stroke="#fff" strokeWidth="2" onClick={() => onPick(i)} style={{ cursor: "pointer" }} />;
+    <div className="w-full h-[300px] sm:h-[320px]">
+      <ResponsiveContainer width="100%" height="100%">
+        <ComposedChart
+          data={data}
+          margin={{ top: 14, right: 2, left: 2, bottom: 24 }}
+          barCategoryGap={period === "days" ? "14%" : "18%"}
+          barGap={2}
+          onClick={(e) => {
+            if (Date.now() - lastDotTapRef.current < 250) return;
+            if (e && e.activeTooltipIndex !== undefined && hoverTarget === "bars") {
+              onBarSelect(e.activeTooltipIndex);
+            }
+          }}
+        >
+          <XAxis
+            dataKey="name"
+            stroke={MUTED}
+            tick={{ fontSize: 10, fill: MUTED }}
+            tickLine={false}
+            tickMargin={6}
+            interval={period === "months" ? "preserveStartEnd" : 0}
+            label={{ value: "Episode days and date", position: "insideBottom", offset: -16, fill: INK, fontSize: 12, fontWeight: 600 }}
+          />
+          <YAxis
+            yAxisId="left"
+            width={38}
+            stroke={MUTED}
+            tick={{ fontSize: 11, fill: MUTED }}
+            tickLine={false}
+            tickMargin={4}
+            domain={[0, leftTop]}
+            ticks={leftTicks}
+            allowDecimals={false}
+            label={{ value: "Count", angle: -90, position: "insideLeft", offset: 8, style: { textAnchor: "middle" }, fill: INK, fontSize: 11, fontWeight: 600 }}
+          />
+          <YAxis
+            yAxisId="right"
+            orientation="right"
+            width={38}
+            stroke="var(--care-violet-600)"
+            tick={{ fontSize: 11, fill: "var(--care-violet-600)" }}
+            domain={[0, 4]}
+            ticks={[1, 2, 3, 4]}
+            tickLine={false}
+            tickMargin={4}
+            label={{ value: "Severity", angle: 90, position: "insideRight", offset: 8, style: { textAnchor: "middle" }, fill: "var(--care-violet-600)", fontSize: 11, fontWeight: 600 }}
+          />
+          <Tooltip content={<ChartTooltip target={hoverTarget} />} />
+          <Bar
+            yAxisId="left"
+            dataKey="HDSS 1"
+            fill={GRADE_COLOR[0]}
+            stackId="ep"
+            maxBarSize={28}
+            style={{ cursor: "pointer" }}
+            onMouseEnter={() => setHoverTarget("bars")}
+            onClick={(_d, idx) => { setHoverTarget("bars"); onBarSelect(idx); }}
+          />
+          <Bar
+            yAxisId="left"
+            dataKey="HDSS 2"
+            fill={GRADE_COLOR[1]}
+            stackId="ep"
+            maxBarSize={28}
+            style={{ cursor: "pointer" }}
+            onMouseEnter={() => setHoverTarget("bars")}
+            onClick={(_d, idx) => { setHoverTarget("bars"); onBarSelect(idx); }}
+          />
+          <Bar
+            yAxisId="left"
+            dataKey="HDSS 3"
+            fill={GRADE_COLOR[2]}
+            stackId="ep"
+            maxBarSize={28}
+            style={{ cursor: "pointer" }}
+            onMouseEnter={() => setHoverTarget("bars")}
+            onClick={(_d, idx) => { setHoverTarget("bars"); onBarSelect(idx); }}
+          />
+          <Bar
+            yAxisId="left"
+            dataKey="HDSS 4"
+            fill={GRADE_COLOR[3]}
+            stackId="ep"
+            maxBarSize={28}
+            radius={[6, 6, 0, 0]}
+            style={{ cursor: "pointer" }}
+            onMouseEnter={() => setHoverTarget("bars")}
+            onClick={(_d, idx) => { setHoverTarget("bars"); onBarSelect(idx); }}
+          />
+          <Bar
+            yAxisId="left"
+            dataKey="Dry Days"
+            fill={DRY_COLOR}
+            stackId={period === "days" ? "ep" : "dry"}
+            maxBarSize={28}
+            radius={[6, 6, 0, 0]}
+            style={{ cursor: "pointer" }}
+            onMouseEnter={() => setHoverTarget("bars")}
+            onClick={(_d, idx) => { setHoverTarget("bars"); onBarSelect(idx); }}
+          />
+          <Line
+            yAxisId="right"
+            type="monotone"
+            dataKey="Avg Severity"
+            stroke="var(--care-violet-600)"
+            strokeWidth={3}
+            connectNulls
+            dot={renderSeverityDot(false)}
+            activeDot={renderSeverityDot(true)}
+          />
+        </ComposedChart>
+      </ResponsiveContainer>
+    </div>
+  );
+}
+
+function Calendar({ cal, onPick }: { cal: CalCell[][]; onPick: (c: CalCell) => void }) {
+  // Flatten to show recent active days in an intuitive interactive monthly grid view
+  const allCells = useMemo(() => {
+    const flat: CalCell[] = [];
+    cal.forEach(col => col.forEach(c => flat.push(c)));
+    return flat.filter(c => c.kind !== "future").slice(-35); // Last 35 logged/past days
+  }, [cal]);
+
+  return (
+    <div className="space-y-3">
+      <div className="overflow-x-auto"><div className="grid min-w-[560px] grid-cols-7 gap-6">
+        {Array.from({ length: 7 }, (_, i) => ["Sun", "Mon", "Tue", "Wed", "Thu", "Fri", "Sat"][(allCells[0]?.date.getDay() ?? 1) + i >= 7 ? ((allCells[0]?.date.getDay() ?? 1) + i) % 7 : (allCells[0]?.date.getDay() ?? 1) + i]).map((d, i) => (
+          <div key={i} className="text-center text-xs font-semibold py-1" style={{ color: MUTED }}>{d}</div>
+        ))}
+        {allCells.map((c) => {
+          const isDry = c.kind === "dry";
+          const isEp = c.kind === "episode";
+          const gradeCol = isEp ? GRADE_COLOR[(c.grade || 1) - 1] : isDry ? DRY_COLOR : "var(--care-blueGray-200)";
+          const dateStr = `${c.date.getDate()} ${MONTHS[c.date.getMonth()]}`;
+          return (
+            <Button variant="care"
+              key={c.key}
+              aria-label={c.key}
+              onClick={() => onPick(c)}
+              className="group relative aspect-square rounded-2xl p-1.5 flex flex-col items-center justify-between transition-all hover:scale-105 border border-[var(--care-tone-9)] shadow-sm"
+              style={{
+                background: isEp ? `linear-gradient(135deg, color-mix(in srgb, ${gradeCol} 13%, transparent), color-mix(in srgb, ${gradeCol} 27%, transparent))` : isDry ? "linear-gradient(135deg, var(--care-green-100), var(--care-green-200))" : "var(--care-blueGray-50)",
+                borderColor: isEp ? gradeCol : isDry ? DRY_COLOR : "var(--care-blueGray-200)"
+              }}
+            >
+              <span className="text-[11px] font-bold" style={{ color: INK }}>{c.date.getDate()}</span>
+              {isEp && <span className="w-3 h-3 rounded-full shadow-xs" style={{ background: gradeCol }} title={`HDSS ${c.grade}`} />}
+              {isDry && <span className="w-3 h-3 rounded-full bg-[var(--care-emerald-600)] shadow-xs" title="Dry day" />}
+              {!isEp && !isDry && <span className="w-2 h-2 rounded-full bg-[var(--care-blueGray-300)]" />}
+            </Button>
+          );
         })}
-      <text x={c} y={c - 2} textAnchor="middle" fontSize="26" fontWeight="600" fill={INK} style={{ fontFamily: DISPLAY }}>{items.length}</text>
-      <text x={c} y={c + 16} textAnchor="middle" fontSize="12" fill={MUTED}>area{items.length === 1 ? "" : "s"}</text>
-    </svg>
+      </div>
+      </div>
+      <p className="text-xs text-center" style={{ color: MUTED }}>Recent tracking history.</p>
+    </div>
+  );
+}
+
+// ── Recharts Solid Pie Chart for affected areas ──
+function Donut({ items, onPick }: { items: { label: string; count: number; color: string }[]; onPick: (i: number) => void }) {
+  const [isVisible, setIsVisible] = useState(false);
+  const ref = useRef<HTMLDivElement>(null);
+
+  useEffect(() => {
+    const el = ref.current;
+    if (!el) return;
+    const obs = new IntersectionObserver(([entry]) => {
+      if (entry.isIntersecting) {
+        setIsVisible(true);
+        obs.disconnect();
+      }
+    }, { threshold: 0.25 });
+    obs.observe(el);
+    return () => obs.disconnect();
+  }, []);
+
+  const data = items.map((it, i) => ({ name: it.label, value: it.count, color: it.color, index: i }));
+  return (
+    <div ref={ref} className={`w-full h-[280px] flex items-center justify-center ${isVisible ? "radial-sweep-chart" : "opacity-0"}`}>
+      <ResponsiveContainer width="100%" height="100%">
+        <PieChart>
+          <Pie
+            data={data}
+            dataKey="value"
+            nameKey="name"
+            cx="50%"
+            cy="50%"
+            innerRadius={0}
+            outerRadius={115}
+            paddingAngle={2}
+            onClick={(entry) => {
+              if (entry && entry.index !== undefined) {
+                onPick(entry.index);
+              }
+            }}
+            style={{ cursor: "pointer" }}
+          >
+            {data.map((entry, index) => (
+              <Cell key={`cell-${index}`} fill={entry.color} stroke="var(--care-paper)" strokeWidth={2} />
+            ))}
+          </Pie>
+          <Tooltip contentStyle={{ background: "var(--care-paper)", borderRadius: "16px", border: "1px solid var(--care-teal-100)", boxShadow: "0 12px 32px var(--care-tone-54)", padding: "10px 14px" }} />
+        </PieChart>
+      </ResponsiveContainer>
+    </div>
+  );
+}
+
+const TRIGGER_COLORS = ["var(--care-amber-500)", "var(--care-tone-55)", "var(--care-tone-56)", "var(--care-tone-57)", "var(--care-tone-58)"];
+
+function RadarTooltip({ active, payload }: { active?: boolean; payload?: any[] }) {
+  if (!active || !payload || payload.length === 0) return null;
+  const d = payload[0]?.payload;
+  if (!d) return null;
+  return (
+    <div className="rounded-2xl bg-[var(--care-paper)] border border-[var(--care-amber-200)] shadow-xl px-3.5 py-2.5 text-xs" style={{ color: INK }}>
+      <p className="font-semibold text-[color:var(--care-blueGray-900)] mb-1">{d.subject}</p>
+      <div className="flex items-center gap-2 font-bold text-[color:var(--care-amber-700)]">
+        <span className="w-2.5 h-2.5 rounded-full bg-[var(--care-amber-500)] shrink-0" />
+        <span>Frequency: {d.value}% ({plural(d.count, "episode")})</span>
+      </div>
+      <p className="text-[11px] text-[color:var(--care-blueGray-500)] mt-0.5">Typical severity: HDSS {d.typical || 1}</p>
+    </div>
+  );
+}
+
+
+const renderPolarTick = ({ payload, x, y, textAnchor }: any) => {
+  const labelText = payload.value;
+  let line1 = labelText;
+  let line2 = "";
+  if (labelText === "Crowded Space") {
+    line1 = "Crowded";
+    line2 = "Space";
+  } else if (labelText === "Temperature Shift") {
+    line1 = "Temperature";
+    line2 = "Shift";
+  } else if (labelText === "High Humidity") {
+    line1 = "High";
+    line2 = "Humidity";
+  }
+  return (
+    <g transform={`translate(${x},${y})`}>
+      <text textAnchor={textAnchor} fill="var(--care-blueGray-900)" fontSize={13} fontWeight={700} fontFamily="'Plus Jakarta Sans', 'Inter', sans-serif">
+        {line2 ? (
+          <>
+            <tspan x={0} dy={-4}>{line1}</tspan>
+            <tspan x={0} dy={15}>{line2}</tspan>
+          </>
+        ) : (
+          <tspan x={0} dy={4}>{line1}</tspan>
+        )}
+      </text>
+    </g>
+  );
+};
+
+const renderRadarDot = (props: any) => {
+  const { cx, cy, index } = props;
+  if (cx == null || cy == null) return <g key={`empty-dot-${index}`} />;
+  const col = TRIGGER_COLORS[index % TRIGGER_COLORS.length];
+  return (
+    <g key={`radar-dot-${index}`}>
+      <circle cx={cx} cy={cy} r={6.5} fill={col} stroke="var(--care-paper)" strokeWidth={2} />
+    </g>
+  );
+};
+
+// ── Recharts Radar (Spider) Chart for Triggers ──
+function TriggerRadar({ triggers, onPick }: { triggers: any[]; onPick: (t: any) => void }) {
+  const [isVisible, setIsVisible] = useState(false);
+  const containerRef = useRef<HTMLDivElement>(null);
+
+  useEffect(() => {
+    const el = containerRef.current;
+    if (!el) return;
+    const observer = new IntersectionObserver(([entry]) => {
+      if (entry.isIntersecting) {
+        setIsVisible(true);
+        observer.disconnect();
+      }
+    }, { threshold: 0.15 });
+    observer.observe(el);
+    return () => observer.disconnect();
+  }, []);
+
+  const data = triggers.slice(0, 5).map(t => {
+    let lbl = t.label;
+    if (/^high\s+umidity$/i.test(lbl) || lbl === "High umidity") lbl = "High Humidity";
+    return {
+      subject: lbl,
+      value: Math.round(t.share * 100),
+      count: t.count,
+      typical: t.typical,
+      trigger: t,
+    };
+  });
+
+  return (
+    <div ref={containerRef} className="space-y-4 px-1 sm:px-3 mt-2 mb-3">
+
+      <svg style={{ height: 0, width: 0, position: "absolute" }}>
+        <defs>
+          <linearGradient id="radarGrad" x1="0%" y1="0%" x2="100%" y2="100%">
+            <stop offset="0%" stopColor="var(--care-amber-500)" stopOpacity={0.55} />
+            <stop offset="100%" stopColor="var(--care-tone-55)" stopOpacity={0.55} />
+          </linearGradient>
+        </defs>
+      </svg>
+      <div
+        className={`w-full h-[340px] sm:h-[400px] ${isVisible ? "radial-sweep-chart" : "opacity-0"}`}
+      >
+        <ResponsiveContainer width="100%" height="100%">
+          <RadarChart cx="50%" cy="50%" outerRadius="58%" data={data} margin={{ top: 16, right: 20, bottom: 16, left: 20 }}>
+            <PolarGrid stroke="var(--care-blueGray-300)" strokeWidth={1.2} />
+            <PolarAngleAxis dataKey="subject" tick={renderPolarTick} />
+            <PolarRadiusAxis angle={30} domain={[0, 100]} tickCount={5} stroke="var(--care-blueGray-400)" tick={{ fontSize: 10, fontFamily: "'Plus Jakarta Sans', sans-serif" }} />
+            <Radar
+              name="Triggers"
+              dataKey="value"
+              stroke="var(--care-amber-600)"
+              strokeWidth={3.5}
+              fill="url(#radarGrad)"
+              dot={renderRadarDot}
+              className="radar-polygon"
+            />
+            <Tooltip content={<RadarTooltip />} />
+          </RadarChart>
+        </ResponsiveContainer>
+      </div>
+      <div className="grid grid-cols-2 sm:grid-cols-3 gap-2.5 pt-1">
+        {triggers.slice(0, 5).map((t, idx) => {
+          const col = TRIGGER_COLORS[idx % TRIGGER_COLORS.length];
+          const sharePct = Math.round(t.share * 100);
+          let lbl = t.label;
+          if (/^high\s+umidity$/i.test(lbl) || lbl === "High umidity") lbl = "High Humidity";
+          return (
+            <Button variant="care"
+              key={t.id}
+              onClick={() => onPick(t)}
+              className="text-left p-3 rounded-xl border border-[var(--care-teal-100)] bg-[var(--care-tone-17)] hover:bg-[var(--care-tone-18)] transition-all shadow-xs flex items-center gap-2.5 cursor-pointer"
+            >
+              <span className="w-3.5 h-3.5 rounded-full shrink-0 shadow-xs" style={{ background: col }} />
+              <div className="min-w-0 flex-1">
+                <p className="text-xs font-bold whitespace-normal leading-tight" style={{ color: INK, fontFamily: "'Plus Jakarta Sans', sans-serif" }}>{lbl}</p>
+                <p className="text-[11px] mt-0.5" style={{ color: MUTED }}>{plural(t.count, "episode")} · {sharePct}%</p>
+              </div>
+            </Button>
+          );
+        })}
+      </div>
+    </div>
+  );
+}
+
+// ── Recharts Multi-layered Smooth Area Chart for Time of Day & Weekdays ──
+function TimeAreaChart({ grid }: { grid: any }) {
+  const [isVisible, setIsVisible] = useState(false);
+  const ref = useRef<HTMLDivElement>(null);
+
+  useEffect(() => {
+    const el = ref.current;
+    if (!el) return;
+    const obs = new IntersectionObserver(([entry]) => {
+      if (entry.isIntersecting) {
+        setIsVisible(true);
+        obs.disconnect();
+      }
+    }, { threshold: 0.25 });
+    obs.observe(el);
+    return () => obs.disconnect();
+  }, []);
+
+  const weekdays = ["Mon", "Tue", "Wed", "Thu", "Fri", "Sat", "Sun"];
+  const data = weekdays.map((dayName, ci) => ({
+    day: dayName,
+    "Morning": grid.grid[0][ci],
+    "Afternoon": grid.grid[1][ci],
+    "Evening": grid.grid[2][ci],
+    "Night": grid.grid[3][ci],
+  }));
+
+  const TIME_COLORS = [
+    { key: "Morning", color: "var(--care-lightBlue-600)", label: "Morning" },
+    { key: "Afternoon", color: "var(--care-amber-500)", label: "Afternoon" },
+    { key: "Evening", color: "var(--care-violet-600)", label: "Evening" },
+    { key: "Night", color: "var(--care-pink-600)", label: "Night" },
+  ];
+
+  return (
+    <div ref={ref} className="space-y-3">
+      <svg style={{ height: 0, width: 0, position: "absolute" }}>
+        <defs>
+          {TIME_COLORS.map(t => (
+            <linearGradient key={t.key} id={`areaGrad-${t.key}`} x1="0" y1="0" x2="0" y2="1">
+              <stop offset="5%" stopColor={t.color} stopOpacity={0.5} />
+              <stop offset="95%" stopColor={t.color} stopOpacity={0.02} />
+            </linearGradient>
+          ))}
+        </defs>
+      </svg>
+      <div className={`w-full h-[250px] ${isVisible ? "area-curtain-reveal" : "opacity-0"}`}>
+        <ResponsiveContainer width="100%" height="100%">
+          <AreaChart data={data} margin={{ top: 10, right: 10, left: -20, bottom: 0 }}>
+            <XAxis dataKey="day" stroke={MUTED} tick={{ fontSize: 11, fill: MUTED }} tickLine={false} />
+            <YAxis stroke={MUTED} tick={{ fontSize: 11, fill: MUTED }} tickLine={false} allowDecimals={false} />
+            <Tooltip
+              contentStyle={{ background: "var(--care-paper)", borderRadius: "16px", border: "1px solid var(--care-blueGray-200)", boxShadow: "0 10px 25px var(--care-tone-61)", padding: "10px 14px" }}
+            />
+            {TIME_COLORS.map(t => (
+              <Area
+                key={t.key}
+                type="monotone"
+                dataKey={t.key}
+                stroke={t.color}
+                strokeWidth={2.5}
+                fillOpacity={1}
+                fill={`url(#areaGrad-${t.key})`}
+              />
+            ))}
+          </AreaChart>
+        </ResponsiveContainer>
+      </div>
+      <div className="flex flex-wrap items-center justify-center gap-2 pt-1">
+        {TIME_COLORS.map(t => (
+          <div key={t.key} className="flex items-center gap-1.5 text-xs font-semibold px-2.5 py-1 rounded-full bg-[var(--care-tone-19)] border border-[var(--care-blueGray-200)]">
+            <span className="w-3 h-3 rounded-full" style={{ background: t.color }} />
+            <span style={{ color: INK }}>{t.label}</span>
+          </div>
+        ))}
+      </div>
+    </div>
   );
 }
 
@@ -184,9 +695,13 @@ const Dashboard = () => {
   const { profile } = useProfile();
   const { episodes: rawEpisodes, loading: isLoading, error, refetch } = useEpisodes();
   const { trackAction } = useEngagement();
-  const [period, setPeriod] = useState<Period>("weeks");
+  const [period, setPeriod] = useState<Period>("days");
   const [sel, setSel] = useState<number | null>(null);
+  const [selKind, setSelKind] = useState<"bars" | "severity">("bars");
   const [pop, setPop] = useState<Pop>(null);
+  const [samplePreview, setSamplePreview] = useState(() =>
+    typeof window !== "undefined" && new URLSearchParams(window.location.search).get("preview") === "1"
+  );
 
   useEffect(() => { trackAction("sweat_journey_views"); }, [trackAction]);
   useEffect(() => { if (user) { const t = setTimeout(() => { refetch(); }, 500); return () => clearTimeout(t); } }, [user?.id, refetch]);
@@ -197,7 +712,7 @@ const Dashboard = () => {
     document.head.appendChild(l);
   }, []);
 
-  const rows = useMemo(() => (rawEpisodes || []).map((e: any) => ({ ...e, datetime: new Date(e.datetime), severityLevel: Number(e.severityLevel) })), [rawEpisodes]);
+  const rows = useMemo(() => selectEpisodeRows(rawEpisodes, Boolean(user), samplePreview), [rawEpisodes, user, samplePreview]);
   const diagnosis = (profile as any)?.diagnosis_type ?? (profile as any)?.diagnosis;
   const vm = useMemo(() => buildInsightsViewModel(rows, { declaredType: declaredFrom(diagnosis) }), [rows, diagnosis]);
   const buckets = useMemo(() => buildBuckets(rows, period), [rows, period]);
@@ -209,30 +724,35 @@ const Dashboard = () => {
   const firstName = String((profile as any)?.display_name || user?.email?.split("@")[0] || "Warrior").split(" ")[0];
   const shell = (children: React.ReactNode) => (
     <AppLayout>
-      <div className="relative isolate w-full" style={{ fontFamily: BODY, color: INK }}>
-        <div className="absolute inset-0 -z-10 overflow-hidden" style={{ background: PAGE_BG }}>
-          <Flower className="absolute -top-10 -right-12 w-56 opacity-30" a="#fbcfe8" b="#fde68a" />
-          <Flower className="absolute top-[45%] -left-16 w-52 opacity-25" a="#99f6e4" b="#fde68a" />
-          <Flower className="absolute bottom-10 -right-14 w-60 opacity-25" a="#ddd6fe" b="#fbcfe8" />
-        </div>
-        <div className="max-w-xl mx-auto px-4 pb-28 pt-4">{children}</div>
+      <div className="care-page relative isolate w-full min-h-screen" style={{ fontFamily: BODY, color: INK, background: PAGE_BG }}>
+        <div className="max-w-[1320px] mx-auto px-4 sm:px-8 py-6 pb-28">{!user && samplePreview && <p className="mb-6 text-sm font-semibold text-muted-foreground" role="status">Sample preview · Not your personal health records</p>}{children}</div>
         {pop && <Popup title={pop.title} onClose={() => setPop(null)}>{pop.body}</Popup>}
       </div>
     </AppLayout>
   );
 
-  if (isLoading) return shell(<div className="space-y-4 pt-6">{[1, 2, 3].map(i => <div key={i} className="h-40 rounded-[28px] bg-white/60 animate-pulse" />)}</div>);
+  if (isLoading) return shell(<div className="space-y-4 pt-6">{[1, 2, 3].map(i => <div key={i} className="h-40 rounded-[22px] bg-[var(--care-tone-21)] animate-pulse" />)}</div>);
   if (error) return shell(
     <div className="text-center pt-16 space-y-4"><div className="text-5xl">⚠️</div>
       <h2 className="text-2xl font-semibold" style={{ fontFamily: DISPLAY }}>Unable to load your analytics</h2>
       <p className="text-base" style={{ color: MUTED }}>{String(error)}</p>
-      <button onClick={refetch} className="px-6 py-3.5 rounded-2xl text-white font-semibold" style={{ background: "#0f766e" }}>Try again</button></div>);
+      <Button variant="care" onClick={refetch} className="px-6 py-3.5 rounded-2xl text-[color:var(--care-paper)] font-semibold" style={{ background: "var(--care-teal-700)" }}>Try again</Button></div>);
   if (rows.length === 0) return shell(
-    <div className="text-center pt-12 space-y-5">
+    <div className="text-center pt-12 space-y-4">
       <div className="text-6xl">🌸</div>
       <h1 className="text-3xl font-semibold" style={{ fontFamily: DISPLAY }}>Welcome, {firstName}</h1>
       <p className="text-base max-w-sm mx-auto" style={{ color: MUTED }}>Log your first episode or dry day and your charts, triggers and patterns will appear here.</p>
-      <button onClick={() => navigate("/log-episode")} className="w-full py-4 rounded-2xl text-white font-semibold flex items-center justify-center gap-2" style={{ background: "#0f766e" }}><PlusCircle className="h-5 w-5" />Log your first episode</button>
+      <Button variant="care" onClick={() => navigate("/log-episode")} className="w-full py-4 rounded-2xl text-[color:var(--care-paper)] font-semibold flex items-center justify-center gap-2" style={{ background: "var(--care-teal-700)" }}><PlusCircle className="h-5 w-5" />Log your first episode</Button>
+      {!user && (
+        <div className="pt-2 space-y-2">
+          <Button variant="care" onClick={() => setSamplePreview(true)} className="w-full py-3.5 rounded-2xl font-semibold border border-[var(--care-teal-200)] bg-[var(--care-tone-19)] text-[color:var(--care-teal-900)]">
+            Preview sample analytics charts
+          </Button>
+          <Button variant="care" onClick={() => navigate("/login")} className="w-full py-2.5 text-sm font-medium text-[color:var(--care-teal-800)] underline">
+            Sign in to view your own logs
+          </Button>
+        </div>
+      )}
     </div>);
 
   // ── popups ──
@@ -240,7 +760,7 @@ const Dashboard = () => {
     setPop({ title: cap(b.full), body: (<>
       <p><b>{plural(b.count, "episode")}</b> logged{b.typical ? `, typically HDSS ${b.typical}` : ""}.</p>
       {b.byGrade.map((c, g) => c > 0 && (
-        <div key={g} className="flex items-center justify-between rounded-xl px-3 py-2 bg-teal-50">
+        <div key={g} className="flex items-center justify-between rounded-xl px-3 py-2 bg-[var(--care-teal-50)]">
           <span className="flex items-center gap-2"><span className="w-3.5 h-3.5 rounded-sm" style={{ background: GRADE_COLOR[g] }} />HDSS {g + 1} · {GRADE_NAME[g]}</span><b>{c}</b>
         </div>))}
     </>) }); };
@@ -275,121 +795,169 @@ const Dashboard = () => {
   const items = summaryItems(buckets, period);
 
   return shell(
-    <div className="space-y-4">
-      <div className="px-1">
-        <p className="text-xs font-semibold" style={{ color: "#0f766e" }}>Analytics</p>
-        <h1 className="text-[30px] leading-tight font-semibold" style={{ fontFamily: DISPLAY }}>{firstName}'s patterns</h1>
-        <p className="text-base" style={{ color: MUTED }}>Based on {vm.n} episodes and {vm.dry.total} dry days.</p>
-      </div>
-
-      <div className="grid grid-cols-2 gap-3">
-        <Tile bg="linear-gradient(145deg,#0f766e,#14b8a6)" fg="#fff" label="Episodes" value={String(vm.n)} sub={vm.trend.kind === "unknown" ? "Logged so far" : vm.trend.text} />
-        <Tile bg="linear-gradient(145deg,#db2777,#f472b6)" fg="#fff" label="Typical severity" value={vm.typical ? `HDSS ${vm.typical}` : "-"} sub={range ?? (vm.typical ? GRADE_NAME[vm.typical - 1] : "Log severity to see it")} />
-        <Tile bg="linear-gradient(145deg,#16a34a,#4ade80)" fg="#fff" label="Dry days" value={String(vm.dry.total)} sub={vm.dry.streak > 0 ? `${vm.dry.streak}-day streak` : "No current streak"} />
-        <Tile bg="linear-gradient(145deg,#6d28d9,#8b5cf6)" fg="#fff" label="Logging consistency" value={`${cons.pct}%`} sub={`Logged on ${cons.logged} of the last ${cons.days} days`} />
-      </div>
-
-      <Panel>
-        <Title sub="Episodes by severity, with dry days in green. Tap any bar for details.">Your progression</Title>
-        <div className="flex bg-teal-50 rounded-2xl p-1 gap-1 mb-3">
-          {PERIODS.map(([p, label]) => (
-            <button key={p} onClick={() => setPeriod(p)} className="flex-1 py-2.5 rounded-xl text-[15px] font-semibold transition-all" style={period === p ? { background: "#0f766e", color: "#fff" } : { color: MUTED }}>{label}</button>))}
+    <div className="space-y-6">
+      {/* Executive Health Summary Banner (Full Width - Centered) */}
+      <div className="col-span-full rounded-[26px] p-6 text-[color:var(--care-paper)] shadow-xl relative overflow-hidden text-center flex flex-col items-center justify-center" style={{ background: "linear-gradient(135deg, var(--care-indigo-950) 0%, var(--care-blue-900) 55%, var(--care-teal-700) 100%)" }}>
+        <div className="relative z-10 mb-4 flex flex-col items-center text-center">
+          <span className="text-xs font-semibold tracking-normal uppercase px-3 py-1 rounded-full text-[var(--care-amber-300)] border border-[var(--care-tone-26)]" style={{ background: "var(--care-tone-65)" }}>Clinical Analytics</span>
+          <h2 className="text-2xl font-bold mt-2 text-[color:var(--care-paper)]" style={{ fontFamily: DISPLAY }}>{firstName}&apos;s Health Overview</h2>
+          <p className="text-sm text-[var(--care-blueGray-300)] mt-0.5">Based on {vm.n} logged episodes and {vm.dry.total} dry days.</p>
         </div>
-        <GroupedChart buckets={buckets} sel={sel} onEp={openEp} onDry={openDry} onSlot={i => setSel(sel === i ? null : i)} />
-        <div className="flex flex-wrap gap-2 mt-2">
-          {GRADE_NAME.map((n, i) => (<span key={n} className="inline-flex items-center gap-1.5 text-xs font-medium px-2.5 py-1 rounded-full bg-white/80 border border-teal-100"><span className="w-3 h-3 rounded-sm" style={{ background: GRADE_COLOR[i] }} />HDSS {i + 1} {n}</span>))}
-          <span className="inline-flex items-center gap-1.5 text-xs font-medium px-2.5 py-1 rounded-full bg-white/80 border border-teal-100"><span className="w-3 h-3 rounded-sm" style={{ background: DRY_COLOR }} />Dry days</span>
-        </div>
-
-        {selB && (
-          <div className="mt-4 rounded-2xl bg-teal-50/70 p-3.5">
-            <div className="flex items-start justify-between gap-2 mb-2">
-              <div><p className="font-semibold text-lg" style={{ fontFamily: DISPLAY }}>{cap(selB.full)}</p>
-                <p className="text-sm" style={{ color: MUTED }}>{plural(selB.count, "episode")}{selB.typical ? `, typically HDSS ${selB.typical}` : ""}{selB.dry ? ` · ${plural(selB.dry, "dry day")}` : ""}</p></div>
-              <button onClick={() => setSel(null)} aria-label="Close" className="p-1.5 rounded-full bg-white shrink-0"><X className="h-4 w-4" /></button>
-            </div>
-            <ul className="space-y-2.5 p-0">
-              {selB.rows.slice(0, 8).map((r, i) => <EntryCard key={i} row={r} />)}
-              {selB.rows.length === 0 && <li className="text-[15px] list-none" style={{ color: MUTED }}>No entries in this period.</li>}
-            </ul>
-            {selB.rows.length > 8 && <p className="text-sm mt-2" style={{ color: MUTED }}>Showing the first 8 of {selB.rows.length} entries.</p>}
-          </div>)}
-
-        <div className="mt-4 rounded-2xl bg-white/90 border border-teal-100 p-4">
-          <p className="flex items-center gap-2 text-xs font-semibold mb-2" style={{ color: "#0f766e" }}><Sparkles className="h-4 w-4" />Summary</p>
-          <dl className="space-y-2">
-            {items.map(it => (
-              <div key={it.label}><dt className="text-xs font-semibold" style={{ color: TONE[it.tone] }}>{it.label}</dt><dd className="text-[16px] font-semibold leading-snug">{it.value}</dd></div>))}
-          </dl>
-        </div>
-      </Panel>
-
-      <Panel>
-        <Title sub="Each square is one day. Tap a square to see what happened.">Your calendar</Title>
-        <Calendar cal={cal} onPick={openCal} />
-        <div className="flex flex-wrap gap-x-3 gap-y-1.5 mt-3 text-xs" style={{ color: MUTED }}>
-          {GRADE_NAME.map((n, i) => <span key={n} className="inline-flex items-center gap-1.5"><span className="w-3 h-3 rounded-[3px]" style={{ background: GRADE_COLOR[i] }} />HDSS {i + 1}</span>)}
-          <span className="inline-flex items-center gap-1.5"><span className="w-3 h-3 rounded-full" style={{ background: DRY_COLOR }} />Dry day</span>
-          <span className="inline-flex items-center gap-1.5"><span className="w-3 h-3 rounded-[3px] bg-[#e3eeed]" />No entry</span>
-        </div>
-        <p className="text-xs mt-2" style={{ color: MUTED }}>A coloured square shows the worst HDSS grade you logged that day.</p>
-      </Panel>
-
-      <Panel>
-        <Title sub={vm.leader ? `${vm.leader.label} is your most consistent trigger. Tap a trigger for details.` : "No single trigger clearly leads yet. Tap a trigger for details."}>Your triggers</Title>
-        <ul className="space-y-4 p-0">
-          {vm.triggers.slice(0, 6).map(t => (
-            <li key={t.id} className="list-none">
-              <button className="w-full text-left" onClick={() => openTrigger(t)}>
-                <div className="flex items-baseline justify-between gap-2 text-[15px] font-medium"><span>{t.label}</span><span className="text-sm font-semibold shrink-0">{plural(t.count, "episode")}</span></div>
-                <div className="h-3 rounded-full bg-teal-100 mt-1.5 overflow-hidden"><div className="h-full rounded-full" style={{ width: `${(t.count / maxTrig) * 100}%`, background: GRADE_COLOR[t.typical - 1] }} /></div>
-                <p className="text-xs mt-1" style={{ color: MUTED }}>{pct(t.share)} of your episodes · typically HDSS {t.typical}</p>
-              </button>
-            </li>))}
-        </ul>
-        {vm.n < 10 && <p className="text-sm mt-3" style={{ color: MUTED }}>Log {10 - vm.n} more episodes to unlock deeper trigger insights.</p>}
-      </Panel>
-
-      <Panel>
-        <Title sub="How often each area appears in your logs, as you logged it. Tap a slice for details.">Affected areas</Title>
-        <Donut items={pieItems} onPick={openArea} />
-        <ul className="mt-3 space-y-1.5 p-0">
-          {pieItems.map((it, i) => (
-            <li key={it.label} className="list-none"><button onClick={() => openArea(i)} className="w-full flex items-center gap-3 text-left py-1">
-              <span className="w-3.5 h-3.5 rounded-full shrink-0" style={{ background: it.color }} />
-              <span className="flex-1 text-[15px] font-medium">{it.label}</span>
-              <span className="text-sm font-semibold">{plural(it.count, "episode")}</span>
-            </button></li>))}
-        </ul>
-        <p className="text-xs mt-2" style={{ color: MUTED }}>An episode can involve several areas, so the counts add up to more than your episode total.</p>
-      </Panel>
-
-      <Panel>
-        <Title sub={grid.timed >= 10 ? "Episodes by time of day and weekday. Tap a square." : `Unlocks at 10 episodes with a time (you have ${grid.timed})`}>When it happened</Title>
-        {grid.timed >= 10 ? (
-          <div className="grid gap-1.5" style={{ gridTemplateColumns: "76px repeat(7, 1fr)" }}>
-            <span />{["M", "T", "W", "T", "F", "S", "S"].map((d, i) => <span key={i} className="text-xs text-center font-semibold" style={{ color: MUTED }}>{d}</span>)}
-            {TIME_ROWS.map((r, ri) => (
-              <Fragment key={r}>
-                <span className="text-xs self-center" style={{ color: MUTED }}>{r}</span>
-                {grid.grid[ri].map((c, ci) => (
-                  <button key={ri + "-" + ci} onClick={() => openCell(ri, ci)} className="h-9 rounded-lg flex items-center justify-center text-sm font-semibold"
-                    style={{ background: c ? `rgba(13,148,136,${0.15 + 0.8 * (c / grid.max)})` : "#e9f2f1", color: c / grid.max > 0.55 ? "#fff" : INK }}>{c || ""}</button>))}
-              </Fragment>))}
+        <div className="w-full grid grid-cols-2 sm:grid-cols-4 gap-3 pt-3 border-t border-[var(--care-tone-27)] relative z-10">
+          <div className="rounded-2xl p-3 text-center" style={{ background: "var(--care-tone-66)", border: "1px solid var(--care-tone-67)" }}>
+            <p className="text-[11px] uppercase tracking-normal text-[var(--care-blueGray-300)] font-medium">Episodes</p>
+            <p className="text-2xl font-bold mt-1 text-[color:var(--care-paper)]" style={{ fontFamily: DISPLAY }}>{vm.n}</p>
+            <p className="text-[11px] text-[var(--care-blueGray-300)] mt-0.5 whitespace-normal">{vm.trend.kind === "unknown" ? "Logged so far" : vm.trend.text}</p>
           </div>
-        ) : <div className="h-20 rounded-2xl bg-teal-50 flex items-center justify-center text-[15px]" style={{ color: MUTED }}>Log the time of your episodes to see this.</div>}
+          <div className="rounded-2xl p-3 text-center" style={{ background: "var(--care-tone-66)", border: "1px solid var(--care-tone-67)" }}>
+            <p className="text-[11px] uppercase tracking-normal text-[var(--care-blueGray-300)] font-medium">Typical Severity</p>
+            <p className="text-2xl font-bold mt-1 text-[color:var(--care-paper)]" style={{ fontFamily: DISPLAY }}>{vm.typical ? `HDSS ${vm.typical}` : "-"}</p>
+            <p className="text-[11px] text-[var(--care-blueGray-300)] mt-0.5 whitespace-normal">{range ?? (vm.typical ? GRADE_NAME[vm.typical - 1] : "Not rated")}</p>
+          </div>
+          <div className="rounded-2xl p-3 text-center" style={{ background: "var(--care-tone-66)", border: "1px solid var(--care-tone-67)" }}>
+            <p className="text-[11px] uppercase tracking-normal text-[var(--care-blueGray-300)] font-medium">Dry Days</p>
+            <p className="text-2xl font-bold mt-1 text-[color:var(--care-paper)]" style={{ fontFamily: DISPLAY }}>{vm.dry.total}</p>
+            <p className="text-[11px] text-[var(--care-blueGray-300)] mt-0.5 whitespace-normal">{vm.dry.streak > 0 ? `${vm.dry.streak}-day streak` : "No streak"}</p>
+          </div>
+          <div className="rounded-2xl p-3 text-center" style={{ background: "var(--care-tone-66)", border: "1px solid var(--care-tone-67)" }}>
+            <p className="text-[11px] uppercase tracking-normal text-[var(--care-blueGray-300)] font-medium">Consistency</p>
+            <p className="text-2xl font-bold mt-1 text-[color:var(--care-paper)]" style={{ fontFamily: DISPLAY }}>{cons.pct}%</p>
+            <p className="text-[11px] text-[var(--care-blueGray-300)] mt-0.5 whitespace-normal">{cons.logged}/{cons.days} active days</p>
+          </div>
+        </div>
+      </div>
+
+      {/* Desktop 2-Column Grid */}
+      <div className="grid grid-cols-1 lg:grid-cols-2 gap-6">
+        {/* Row 1 Left: Your progression */}
+        <Panel style={{ background: "var(--care-tone-68)", border: "1px solid var(--care-tone-69)" }}>
+          <Title sub="Tap a bar for episode or dry day logs, or tap a purple dot for average severity.">Your progression</Title>
+          <div className="flex bg-[var(--care-tone-28)] rounded-2xl p-1 gap-1 mb-3">
+            {PERIODS.map(([p, label]) => (
+              <Button variant="care" key={p} onClick={() => setPeriod(p)} className="flex-1 py-2.5 rounded-xl text-[15px] font-semibold transition-all" style={period === p ? { background: "var(--care-teal-700)", color: "var(--care-paper)" } : { color: MUTED }}>{label}</Button>))}
+          </div>
+          <GroupedChart
+            buckets={buckets}
+            period={period}
+            sel={sel}
+            selKind={selKind}
+            onBarSelect={(i) => {
+              if (sel === i && selKind === "bars") setSel(null);
+              else { setSel(i); setSelKind("bars"); }
+            }}
+            onSeveritySelect={(i) => {
+              if (sel === i && selKind === "severity") setSel(null);
+              else { setSel(i); setSelKind("severity"); }
+            }}
+          />
+          <div className="flex flex-wrap gap-2 mt-3">
+            {GRADE_NAME.map((n, i) => (<span key={n} className="inline-flex items-center gap-1.5 text-xs font-medium px-2.5 py-1 rounded-full bg-[var(--care-tone-19)] border border-[var(--care-teal-100)]"><span className="w-3 h-3 rounded-sm" style={{ background: GRADE_COLOR[i] }} />HDSS {i + 1} {n}</span>))}
+            <span className="inline-flex items-center gap-1.5 text-xs font-medium px-2.5 py-1 rounded-full bg-[var(--care-tone-19)] border border-[var(--care-teal-100)]"><span className="w-3 h-3 rounded-sm" style={{ background: DRY_COLOR }} />Dry days</span>
+            <span className="inline-flex items-center gap-1.5 text-xs font-medium px-2.5 py-1 rounded-full bg-[var(--care-tone-30)] border border-[var(--care-purple-200)] text-[color:var(--care-purple-900)]"><span className="w-3 h-3 rounded-full bg-[var(--care-purple-600)]" />Avg severity line</span>
+          </div>
+
+          {selB && selKind === "severity" && (
+            <div className="mt-4 rounded-2xl bg-[var(--care-tone-30)] border border-[var(--care-purple-200)] p-4">
+              <div className="flex items-start justify-between gap-2 mb-2">
+                <div>
+                  <p className="text-xs font-semibold uppercase tracking-normal text-[color:var(--care-purple-700)]">Average severity reading</p>
+                  <p className="font-semibold text-lg" style={{ fontFamily: DISPLAY }}>{cap(selB.full)}</p>
+                </div>
+                <Button variant="care" onClick={() => setSel(null)} aria-label="Close" className="p-1.5 rounded-full bg-[var(--care-paper)] shrink-0"><X className="h-4 w-4" /></Button>
+              </div>
+              {selB.typical ? (
+                <div className="space-y-2">
+                  <div className="flex items-center gap-3">
+                    <span className="text-xs font-bold px-3 py-1 rounded-full" style={{ background: GRADE_COLOR[selB.typical - 1], color: gradeInk(selB.typical) }}>
+                      HDSS {selB.typical} · {GRADE_NAME[selB.typical - 1]}
+                    </span>
+                  </div>
+                  <p className="text-sm text-[color:var(--care-purple-950)]">{HDSS_SHORT_MEANING[selB.typical]}.</p>
+                  <p className="text-xs text-[color:var(--care-purple-800)]">Whole-number HDSS average across {plural(selB.count, "episode")} in this period.</p>
+                </div>
+              ) : (
+                <p className="text-sm text-[color:var(--care-purple-900)]">No episodes with severity logged in this period.</p>
+              )}
+            </div>
+          )}
+
+          {selB && selKind === "bars" && (
+            <div className="mt-4 rounded-2xl bg-[var(--care-tone-28)] p-3.5">
+              <div className="flex items-start justify-between gap-2 mb-2">
+                <div><p className="font-semibold text-lg" style={{ fontFamily: DISPLAY }}>{cap(selB.full)}</p>
+                  <p className="text-sm" style={{ color: MUTED }}>{plural(selB.count, "episode")}{selB.dry ? ` · ${plural(selB.dry, "dry day")}` : ""}</p></div>
+                <Button variant="care" onClick={() => setSel(null)} aria-label="Close" className="p-1.5 rounded-full bg-[var(--care-paper)] shrink-0"><X className="h-4 w-4" /></Button>
+              </div>
+              <ul className="space-y-2.5 p-0">
+                {selB.rows.slice(0, 8).map((r, i) => <EntryCard key={i} row={r} />)}
+                {selB.rows.length === 0 && <li className="text-[15px] list-none" style={{ color: MUTED }}>No entries in this period.</li>}
+              </ul>
+              {selB.rows.length > 8 && <p className="text-sm mt-2" style={{ color: MUTED }}>Showing the first 8 of {selB.rows.length} entries.</p>}
+            </div>)}
+
+          <div className="mt-4 rounded-2xl bg-[var(--care-tone-19)] border border-[var(--care-teal-100)] p-4">
+            <p className="flex items-center gap-2 text-xs font-semibold mb-2" style={{ color: "var(--care-teal-700)" }}><Sparkles className="h-4 w-4" />Summary</p>
+            <dl className="space-y-2">
+              {items.map(it => (
+                <div key={it.label}><dt className="text-xs font-semibold" style={{ color: TONE[it.tone] }}>{it.label}</dt><dd className="text-[16px] font-semibold leading-snug">{it.value}</dd></div>))}
+            </dl>
+          </div>
+        </Panel>
+
+        {/* Row 1 Right: Your calendar */}
+        <Panel style={{ background: "var(--care-tone-70)", border: "1px solid var(--care-tone-71)" }}>
+          <Title sub="Interactive calendar view of your recent tracking history. Tap any date to inspect logs.">Your calendar</Title>
+          <Calendar cal={cal} onPick={openCal} />
+          <div className="flex flex-wrap gap-x-3 gap-y-1.5 mt-4 text-xs" style={{ color: MUTED }}>
+            {GRADE_NAME.map((n, i) => <span key={n} className="inline-flex items-center gap-1.5"><span className="w-3 h-3 rounded-[3px]" style={{ background: GRADE_COLOR[i] }} />HDSS {i + 1}</span>)}
+            <span className="inline-flex items-center gap-1.5"><span className="w-3 h-3 rounded-full" style={{ background: DRY_COLOR }} />Dry day</span>
+          </div>
+        </Panel>
+
+        {/* Row 2 Left: Your triggers */}
+        <Panel style={{ background: "var(--care-tone-72)", border: "1px solid var(--care-tone-73)" }}>
+          <Title sub={vm.leader ? `${vm.leader.label} is your most consistent trigger. Tap a vertex or pill for details.` : "No single trigger clearly leads yet. Tap for details."}>Your triggers</Title>
+          <TriggerRadar triggers={vm.triggers} onPick={openTrigger} />
+          {vm.n < 10 && <p className="text-sm mt-3" style={{ color: MUTED }}>Log {10 - vm.n} more episodes to unlock deeper trigger insights.</p>}
+        </Panel>
+
+        {/* Row 2 Right: Affected areas */}
+        <Panel style={{ background: "var(--care-tone-74)", border: "1px solid var(--care-tone-75)" }}>
+          <Title sub="How often each area appears in your logs. Tap a slice for details.">Affected areas</Title>
+          <Donut items={pieItems} onPick={openArea} />
+          <ul className="mt-3 space-y-1.5 p-0">
+            {pieItems.map((it, i) => (
+              <li key={it.label} className="list-none"><Button variant="care" onClick={() => openArea(i)} className="w-full flex items-center gap-3 text-left py-1">
+                <span className="w-3.5 h-3.5 rounded-full shrink-0" style={{ background: it.color }} />
+                <span className="flex-1 text-[15px] font-medium">{it.label}</span>
+                <span className="text-sm font-semibold">{plural(it.count, "episode")}</span>
+              </Button></li>))}
+          </ul>
+          <p className="text-xs mt-2" style={{ color: MUTED }}>An episode can involve several areas, so the counts add up to more than your episode total.</p>
+        </Panel>
+      </div>
+
+      {/* Row 3 Full Width: When it happened */}
+      <Panel className="col-span-full" style={{ background: "var(--care-tone-76)", border: "1px solid var(--care-tone-77)" }}>
+        <Title sub={grid.timed >= 10 ? "Smooth multi-layered trends across days of the week by time of day." : `Unlocks at 10 episodes with a time (you have ${grid.timed})`}>When it happened</Title>
+        {grid.timed >= 10 ? (
+          <TimeAreaChart grid={grid} />
+        ) : <div className="h-20 rounded-2xl bg-[var(--care-tone-34)] flex items-center justify-center text-[15px]" style={{ color: MUTED }}>Log the time of your episodes to see this.</div>}
       </Panel>
 
-      <button onClick={() => navigate("/insights")} className="w-full rounded-[28px] p-4 flex items-center gap-3 text-left text-white shadow-lg" style={{ background: "linear-gradient(135deg,#0f766e,#0891b2)" }}>
-        <BookOpen className="h-6 w-6 shrink-0" />
-        <div className="flex-1"><p className="font-semibold text-base">See your full insights</p><p className="text-sm opacity-90">What each trigger means, care for each area and a doctor report.</p></div>
-        <ChevronRight className="h-5 w-5" />
-      </button>
-      <button onClick={() => navigate("/hidro-ally?from=dashboard_cta")} className="w-full rounded-[28px] p-4 flex items-center gap-3 text-left shadow-lg" style={{ background: "linear-gradient(135deg,#fde68a,#fbcfe8)", color: INK }}>
-        <Sparkles className="h-6 w-6 shrink-0" />
-        <div className="flex-1"><p className="font-semibold text-base">Ask HidroAlly</p><p className="text-sm">Not sure what a chart means? Ask your companion.</p></div>
-        <ChevronRight className="h-5 w-5" />
-      </button>
+      {/* Bottom Action Banners (2-column row) */}
+      <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
+        <Button variant="care" onClick={() => navigate("/insights")} className="w-full rounded-[22px] p-4 flex items-center gap-3 text-left text-[color:var(--care-paper)] shadow-lg" style={{ background: "linear-gradient(135deg,var(--care-teal-700),var(--care-cyan-600))" }}>
+          <BookOpen className="h-6 w-6 shrink-0" />
+          <div className="flex-1"><p className="font-semibold text-base">Open your Care Guide</p><p className="text-sm opacity-90">Personalized clinical pattern reading and daily care guidance.</p></div>
+          <ChevronRight className="h-5 w-5" />
+        </Button>
+        <Button variant="care" onClick={() => navigate("/hidro-ally?from=dashboard_cta")} className="w-full rounded-[22px] p-4 flex items-center gap-3 text-left shadow-lg" style={{ background: "linear-gradient(135deg,var(--care-amber-200),var(--care-pink-200))", color: INK }}>
+          <Sparkles className="h-6 w-6 shrink-0" />
+          <div className="flex-1"><p className="font-semibold text-base">Ask HidroAlly</p><p className="text-sm">Not sure what a chart means? Ask your companion.</p></div>
+          <ChevronRight className="h-5 w-5" />
+        </Button>
+      </div>
     </div>
   );
 };

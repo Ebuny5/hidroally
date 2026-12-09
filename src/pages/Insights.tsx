@@ -1,13 +1,16 @@
+import playbookCover from "@/assets/treatment-discussion-playbook.jpeg.asset.json";
 /**
- * Insights.tsx  (src/pages/Insights.tsx)  "Lagoon" redesign
- * All numbers come from buildInsightsViewModel (shared), all trigger text from
- * strategyLibrary, all treatment text from treatmentGuide. No decimals in HDSS.
+ * Insights.tsx (Care Guide)
+ * Redesigned with uppercase styled Cormorant Garamond headers, deep purple hero banner,
+ * light ash background for pattern reading and clinical evidence cards (side-by-side 2-column grid),
+ * and dynamic log-driven personalization.
  */
-import { useEffect, useMemo, useState } from "react";
+import React, { useState, useMemo, useEffect } from "react";
 import { useNavigate } from "react-router-dom";
 import {
-  ChevronDown, ChevronLeft, ChevronRight, Clock, FileText, HeartPulse, MessageCircle, Minus, Shield, TrendingDown, TrendingUp, X, Download,
+  FileText, HeartPulse, MessageCircle, Download, Clock, Sparkles
 } from "lucide-react";
+import { Button } from "@/components/ui/button";
 import AppLayout from "@/components/layout/AppLayout";
 import { supabase } from "@/integrations/supabase/client";
 import { useAuth } from "@/contexts/AuthContext";
@@ -15,580 +18,668 @@ import { useToast } from "@/hooks/use-toast";
 import { useEngagement } from "@/hooks/useEngagement";
 import { useEpisodes } from "@/hooks/useEpisodes";
 import { TRIGGER_INDEX, type UserProfileInput } from "@/features/insights/insightEngine";
-import { loadInsightState } from "@/features/insights/insightState";
 import {
-  buildInsightsViewModel, plain, typicalText, type InsightsVM, type RankedTrigger,
+  buildInsightsViewModel, plain, type UserProfileInput as AnalyticsProfile,
 } from "@/features/insights/insightsAnalytics";
 import { downloadClinicalReport, patientFromProfile } from "@/features/insights/clinicalReportPdf";
 import { buildGuide, GUIDE_SOURCES, TELL_YOUR_DERMATOLOGIST } from "@/features/insights/treatmentGuide";
 import { AREA_CARE, AREA_CARE_DEFAULT } from "@/features/insights/areaCare";
-import { GRADE_COLOR, GRADE_NAME, DRY_COLOR, describeRow, groupByDay } from "@/features/insights/analyticsSeries";
+import { buildSamplePreviewEpisodes, selectEpisodeRows } from "@/features/insights/samplePreviewData";
 
-// ───────────────────────────── Look & feel ─────────────────────────────
 const DISPLAY = "'Fraunces', Georgia, serif";
+const EDITORIAL = "'Cormorant Garamond', Georgia, serif";
 const BODY = "'DM Sans', system-ui, sans-serif";
-const INK = "#0b3b3a";           // deep lagoon ink (used instead of black)
-const ICONS: Record<string, string> = {
-  hot_temp: "🌡️", high_humidity: "💧", temp_shift: "🔄", sun_exposure: "☀️", synthetic_fabrics: "🧶",
-  poor_airflow_no_ventilation: "🪟", crowded_space: "👥", bright_lights: "💡", loud_noises: "🔊", no_clear_trigger: "❓",
-  work_pressure: "💼", fear: "😱", stress: "⚡", anxiety: "🧠", anticipatory_sweating: "⏳", public_speaking: "🎤",
-  nervousness: "😬", embarrassment: "😳", excitement: "🎉", anger_frustration: "😤", dancing: "💃", trekking_walking: "🥾",
-  exercise_exertion: "🏋️", spicy_food: "🌶️", caffeine_coffee: "☕", hot_drinks: "🍵", alcohol: "🍷", heavy_meals: "🍲",
-  nicotine: "🚬", blood_pressure_meds: "💊", insulin_diabetes_meds: "💉", new_medication: "💊", supplements_herbal: "🌿",
-  hormonal_menopause: "🌸", fever_infection: "🤒",
-};
-const MOOD: Record<string, string> = {
-  calm: "linear-gradient(135deg,#5eead4 0%,#22d3ee 55%,#2dd4bf 100%)",
-  moderate: "linear-gradient(135deg,#2dd4bf 0%,#14b8a6 45%,#fbbf24 120%)",
-  intense: "linear-gradient(135deg,#14b8a6 0%,#fbbf24 55%,#fb7185 110%)",
-};
-const PAGE_BG = [
-  "radial-gradient(60% 38% at 12% 6%, #ffd6e7 0%, transparent 70%)",
-  "radial-gradient(50% 36% at 95% 18%, #cdf5ec 0%, transparent 70%)",
-  "radial-gradient(60% 40% at 85% 70%, #e4d9ff 0%, transparent 70%)",
-  "radial-gradient(55% 38% at 8% 88%, #fff0c2 0%, transparent 70%)",
-  "linear-gradient(180deg,#f8fcff 0%,#f3fbf7 100%)",
-].join(",");
+const INK = "var(--care-lagoon-ink)";
 
-const Flower = ({ className, a, b }: { className?: string; a: string; b: string }) => (
-  <svg viewBox="0 0 120 120" className={className} aria-hidden="true">
-    {[0, 60, 120, 180, 240, 300].map(r => (
-      <ellipse key={r} cx="60" cy="30" rx="15" ry="28" fill={a} transform={`rotate(${r} 60 60)`} />
-    ))}
-    <circle cx="60" cy="60" r="12" fill={b} />
+const Panel = ({ children, className = "", style }: { children: React.ReactNode; className?: string; style?: React.CSSProperties }) => (
+  <section className={`rounded-[28px] bg-[var(--care-tone-19)] backdrop-blur-md border border-[var(--care-paper)] shadow-[var(--care-tone-113)] p-6 sm:p-8 ${className}`} style={style}>
+    {children}
+  </section>
+);
+
+const Eyebrow = ({ children, light }: { children: React.ReactNode; light?: boolean }) => (
+  <p className="text-xs font-semibold tracking-normal uppercase text-center" style={{ color: light ? "var(--care-tone-115)" : "var(--care-teal-700)", fontFamily: BODY }}>{children}</p>
+);
+
+const declaredFrom = (d?: string | null): UserProfileInput["declaredType"] =>
+  /primary/i.test(d || "") ? "primary" : /secondary/i.test(d || "") ? "secondary" : "unsure";
+
+
+function MedicalTextbook({ guide }: { guide: any }) {
+  const [isOpen, setIsOpen] = useState(false);
+  const [page, setPage] = useState(0); // 0 to 4
+  const [animating, setAnimating] = useState(false);
+
+  const changePage = (nextPage: number) => {
+    if (nextPage === page || animating) return;
+    setAnimating(true);
+    setTimeout(() => {
+      setPage(nextPage);
+      setAnimating(false);
+    }, 850);
+  };
+
+  const tabs = ["Palms", "Face", "Feet & Soles", "Chest", "Checklist"];
+
+  return (
+    <div className="book-perspective w-full max-w-4xl mx-auto my-8" style={{ fontFamily: BODY }}>
+
+
+      {!isOpen ? (
+        <Button variant="care"
+          aria-label="Open Treatment Discussion Playbook"
+          aria-expanded={isOpen}
+          onClick={() => setIsOpen(true)}
+          className="relative rounded-2xl overflow-hidden shadow-[var(--care-tone-114)] cursor-pointer transition-transform hover:scale-[1.01] block w-full p-0 max-w-md mx-auto border border-[var(--care-tone-81)] group"
+        >
+          <img
+            src={playbookCover.url}
+            alt="Treatment Discussion Playbook Cover"
+            className="w-full h-auto object-cover rounded-2xl shadow-2xl"
+          />
+          <div className="absolute inset-x-0 bottom-6 flex justify-center pointer-events-none">
+            <span className="px-5 py-2.5 rounded-full bg-[var(--care-amber-500)] text-[color:var(--care-amber-950)] font-bold text-sm shadow-xl animate-bounce border border-[var(--care-amber-300)]">
+              📖 Tap Cover to Open Guide
+            </span>
+          </div>
+        </Button>
+      ) : (
+        <div className="hardcover-shell relative">
+          <div className="relative rounded-2xl bg-[var(--care-tone-116)] border border-[var(--care-tone-117)] shadow-2xl overflow-hidden stacked-pages">
+
+            <div className="bg-[var(--care-tone-118)] border-b border-[var(--care-tone-117)] px-4 sm:px-6 py-3.5 flex flex-wrap items-center justify-between gap-3">
+              <div className="flex items-center gap-3">
+                <span className="w-9 h-9 rounded-xl bg-[var(--care-amber-900)] text-[color:var(--care-amber-100)] flex items-center justify-center font-bold text-base shadow-sm">📖</span>
+                <div>
+                  <h4 className="font-bold text-[var(--care-blueGray-900)] text-base" style={{ fontFamily: DISPLAY, fontSize: 20 }}>Treatment Discussion Playbook</h4>
+                  <p className="text-xs text-[color:var(--care-coolGray-600)] font-medium">Chapter {page + 1} of 5 · Hardcover Edition</p>
+                </div>
+              </div>
+
+              <div className="flex w-full flex-wrap items-center gap-6 pb-1 sm:pb-0">
+                {tabs.map((tab, idx) => (
+                  <Button variant="care"
+                    key={tab}
+                    onClick={() => changePage(idx)}
+                    className={`px-3.5 py-1.5 rounded-lg text-xs font-bold transition-all shrink-0 ${
+                      page === idx
+                        ? "bg-[var(--care-amber-900)] text-[color:var(--care-amber-50)] shadow-md scale-105"
+                        : "bg-[var(--care-tone-119)] text-[color:var(--care-coolGray-700)] hover:bg-[var(--care-tone-120)]"
+                    }`}
+                  >
+                    {tab}
+                  </Button>
+                ))}
+                <Button variant="care"
+                  onClick={() => setIsOpen(false)}
+                  className="px-3.5 py-1.5 rounded-lg text-xs font-semibold bg-[var(--care-coolGray-200)] text-[color:var(--care-coolGray-700)] hover:bg-[var(--care-coolGray-300)] ml-2 shadow-sm"
+                >
+                  Close Book
+                </Button>
+              </div>
+            </div>
+
+            <div className={`p-6 sm:p-10 min-h-[460px] ${animating ? "page-turning-effect" : ""}`}>
+              {page === 0 && (
+                <div className="space-y-5">
+                  <div className="border-b border-[var(--care-tone-88)] pb-4">
+                    <span className="text-xs uppercase tracking-normal font-bold text-[color:var(--care-amber-800)]">Zone 1 · Palms & Hands</span>
+                    <h3 className="text-2xl sm:text-3xl font-bold text-[var(--care-blueGray-900)] mt-1" style={{ fontFamily: DISPLAY, fontSize: 28 }}>Palmar Hyperhidrosis Options</h3>
+                    <p className="text-base text-[color:var(--care-coolGray-700)] mt-1 book-text-body">Review these clinical treatment tiers with your dermatologist during your consultation.</p>
+                  </div>
+                  <div className="space-y-4">
+                    {guide.areas.find((a: any) => /palm/i.test(a.cluster) || /hand/i.test(a.cluster))?.options.map((o: any, i: number) => (
+                      <div key={o.name} className="p-5 rounded-2xl bg-[var(--care-tone-121)] border border-[var(--care-tone-122)] shadow-sm">
+                        <div className="flex items-start gap-4">
+                          <span className="w-7 h-7 rounded-full bg-[var(--care-amber-900)] text-[color:var(--care-paper)] text-xs font-bold flex items-center justify-center shrink-0 mt-0.5 shadow-sm">{i + 1}</span>
+                          <div className="flex-1 min-w-0">
+                            <p className="font-bold text-[var(--care-blueGray-900)] text-lg">{o.name}</p>
+                            <p className="book-text-body mt-1 text-[var(--care-blueGray-800)]">{plain(o.plain)}</p>
+                            <p className="text-[14px] font-bold text-[var(--care-amber-800)] mt-2 italic bg-[var(--care-tone-90)] p-2.5 rounded-xl border border-[var(--care-tone-91)] inline-block">
+                              Ask your doctor: {o.ask}
+                            </p>
+                          </div>
+                        </div>
+                      </div>
+                    )) || <p className="book-text-body text-[color:var(--care-coolGray-700)]">Standard palmar protocols apply. Discuss prescription antiperspirants, iontophoresis, and botulinum toxin with your specialist.</p>}
+                  </div>
+                </div>
+              )}
+
+              {page === 1 && (
+                <div className="space-y-5">
+                  <div className="border-b border-[var(--care-tone-88)] pb-4">
+                    <span className="text-xs uppercase tracking-normal font-bold text-[color:var(--care-amber-800)]">Zone 2 · Face & Cranial</span>
+                    <h3 className="text-2xl sm:text-3xl font-bold text-[var(--care-blueGray-900)] mt-1" style={{ fontFamily: DISPLAY, fontSize: 28 }}>Facial & Cranial Protocols</h3>
+                    <p className="text-base text-[color:var(--care-coolGray-700)] mt-1 book-text-body">Specialized considerations for facial sweating and sensitive skin zones.</p>
+                  </div>
+                  <div className="space-y-4">
+                    {guide.areas.find((a: any) => /face/i.test(a.cluster))?.options.map((o: any, i: number) => (
+                      <div key={o.name} className="p-5 rounded-2xl bg-[var(--care-tone-121)] border border-[var(--care-tone-122)] shadow-sm">
+                        <div className="flex items-start gap-4">
+                          <span className="w-7 h-7 rounded-full bg-[var(--care-amber-900)] text-[color:var(--care-paper)] text-xs font-bold flex items-center justify-center shrink-0 mt-0.5 shadow-sm">{i + 1}</span>
+                          <div className="flex-1 min-w-0">
+                            <p className="font-bold text-[var(--care-blueGray-900)] text-lg">{o.name}</p>
+                            <p className="book-text-body mt-1 text-[var(--care-blueGray-800)]">{plain(o.plain)}</p>
+                            <p className="text-[14px] font-bold text-[var(--care-amber-800)] mt-2 italic bg-[var(--care-tone-90)] p-2.5 rounded-xl border border-[var(--care-tone-91)] inline-block">
+                              Ask your doctor: {o.ask}
+                            </p>
+                          </div>
+                        </div>
+                      </div>
+                    )) || <p className="book-text-body text-[color:var(--care-coolGray-700)]">Discuss topical glycopyrrolate wipes or systemic options suitable for facial hyperhidrosis.</p>}
+                  </div>
+                </div>
+              )}
+
+              {page === 2 && (
+                <div className="space-y-5">
+                  <div className="border-b border-[var(--care-tone-88)] pb-4">
+                    <span className="text-xs uppercase tracking-normal font-bold text-[color:var(--care-amber-800)]">Zone 3 · Feet & Soles</span>
+                    <h3 className="text-2xl sm:text-3xl font-bold text-[var(--care-blueGray-900)] mt-1" style={{ fontFamily: DISPLAY, fontSize: 28 }}>Plantar (Feet) Management</h3>
+                    <p className="text-base text-[color:var(--care-coolGray-700)] mt-1 book-text-body">Protocols for soles, footwear compatibility, and iontophoresis success.</p>
+                  </div>
+                  <div className="space-y-4">
+                    {guide.areas.find((a: any) => /feet/i.test(a.cluster) || /sole/i.test(a.cluster))?.options.map((o: any, i: number) => (
+                      <div key={o.name} className="p-5 rounded-2xl bg-[var(--care-tone-121)] border border-[var(--care-tone-122)] shadow-sm">
+                        <div className="flex items-start gap-4">
+                          <span className="w-7 h-7 rounded-full bg-[var(--care-amber-900)] text-[color:var(--care-paper)] text-xs font-bold flex items-center justify-center shrink-0 mt-0.5 shadow-sm">{i + 1}</span>
+                          <div className="flex-1 min-w-0">
+                            <p className="font-bold text-[var(--care-blueGray-900)] text-lg">{o.name}</p>
+                            <p className="book-text-body mt-1 text-[var(--care-blueGray-800)]">{plain(o.plain)}</p>
+                            <p className="text-[14px] font-bold text-[var(--care-amber-800)] mt-2 italic bg-[var(--care-tone-90)] p-2.5 rounded-xl border border-[var(--care-tone-91)] inline-block">
+                              Ask your doctor: {o.ask}
+                            </p>
+                          </div>
+                        </div>
+                      </div>
+                    )) || <p className="book-text-body text-[color:var(--care-coolGray-700)]">Plantar hyperhidrosis often responds well to high-strength aluminum chloride or specialized foot iontophoresis trays.</p>}
+                  </div>
+                </div>
+              )}
+
+              {page === 3 && (
+                <div className="space-y-5">
+                  <div className="border-b border-[var(--care-tone-88)] pb-4">
+                    <span className="text-xs uppercase tracking-normal font-bold text-[color:var(--care-amber-800)]">Zone 4 · Chest & Trunk</span>
+                    <h3 className="text-2xl sm:text-3xl font-bold text-[var(--care-blueGray-900)] mt-1" style={{ fontFamily: DISPLAY, fontSize: 28 }}>Truncal & Chest Care</h3>
+                    <p className="text-base text-[color:var(--care-coolGray-700)] mt-1 book-text-body">Underlying cause checks and specialized topical care protocols.</p>
+                  </div>
+                  <div className="space-y-4">
+                    {guide.areas.find((a: any) => /chest/i.test(a.cluster) || /trunk/i.test(a.cluster))?.options.map((o: any, i: number) => (
+                      <div key={o.name} className="p-5 rounded-2xl bg-[var(--care-tone-121)] border border-[var(--care-tone-122)] shadow-sm">
+                        <div className="flex items-start gap-4">
+                          <span className="w-7 h-7 rounded-full bg-[var(--care-amber-900)] text-[color:var(--care-paper)] text-xs font-bold flex items-center justify-center shrink-0 mt-0.5 shadow-sm">{i + 1}</span>
+                          <div className="flex-1 min-w-0">
+                            <p className="font-bold text-[var(--care-blueGray-900)] text-lg">{o.name}</p>
+                            <p className="book-text-body mt-1 text-[var(--care-blueGray-800)]">{plain(o.plain)}</p>
+                            <p className="text-[14px] font-bold text-[var(--care-amber-800)] mt-2 italic bg-[var(--care-tone-90)] p-2.5 rounded-xl border border-[var(--care-tone-91)] inline-block">
+                              Ask your doctor: {o.ask}
+                            </p>
+                          </div>
+                        </div>
+                      </div>
+                    )) || <p className="book-text-body text-[color:var(--care-coolGray-700)]">Ensure any secondary causes of truncal sweating are evaluated by your physician.</p>}
+                  </div>
+                </div>
+              )}
+
+              {page === 4 && (
+                <div className="space-y-5">
+                  <div className="border-b border-[var(--care-tone-88)] pb-4">
+                    <span className="text-xs uppercase tracking-normal font-bold text-[color:var(--care-amber-800)]">Pre-Visit Checklist</span>
+                    <h3 className="text-2xl sm:text-3xl font-bold text-[var(--care-blueGray-900)] mt-1" style={{ fontFamily: DISPLAY, fontSize: 28 }}>Tell Your Dermatologist</h3>
+                    <p className="text-base text-[color:var(--care-coolGray-700)] mt-1 book-text-body">Crucial medical history and safety checklist for your dermatologist visit.</p>
+                  </div>
+                  <div className="space-y-4">
+                    <div className="p-5 rounded-2xl bg-[var(--care-tone-90)] border border-[var(--care-amber-200)] shadow-sm">
+                      <ul className="space-y-3 pl-5 list-disc book-text-body text-[var(--care-blueGray-800)] font-medium">
+                        {TELL_YOUR_DERMATOLOGIST.map((x, i) => (
+                          <li key={i}>{x}</li>
+                        ))}
+                      </ul>
+                    </div>
+                    {guide.areas.filter((a: any) => !/palm|hand|face|feet|sole|chest|trunk/i.test(a.cluster)).map((a: any) => (
+                      <section key={a.cluster} className="py-4 border-t border-border">
+                        <h4 className="text-xl font-bold">{a.title}</h4><p>{a.intro}</p>
+                        {a.options.map((o: any) => <div key={o.name} className="mt-4"><p className="font-bold">{o.name}</p><p>{plain(o.plain)}</p><p className="mt-2 italic">Ask your doctor: {o.ask}</p></div>)}
+                      </section>
+                    ))}
+                    <p className="text-xs text-[color:var(--care-coolGray-500)] italic mt-6">{GUIDE_SOURCES}</p>
+                  </div>
+                </div>
+              )}
+            </div>
+
+            <div className="bg-[var(--care-tone-118)] border-t border-[var(--care-tone-117)] px-4 sm:px-10 py-5 flex flex-wrap gap-6 items-center justify-between">
+              <Button variant="care"
+                onClick={() => changePage(Math.max(0, page - 1))}
+                disabled={page === 0 || animating}
+                className="px-6 py-3 rounded-2xl bg-[var(--care-paper)] border border-[var(--care-tone-117)] text-[color:var(--care-coolGray-900)] text-[15px] font-semibold disabled:opacity-40 shadow-sm hover:bg-[var(--care-coolGray-50)] transition-all active:scale-95"
+              >
+                ← Previous Page
+              </Button>
+              <span className="text-xs font-bold text-[color:var(--care-coolGray-700)] uppercase tracking-normal hidden sm:inline">
+                {tabs[page]} · Page {page + 1} of 5
+              </span>
+              <Button variant="care"
+                onClick={() => changePage(Math.min(4, page + 1))}
+                disabled={page === 4 || animating}
+                className="px-6 py-3 rounded-2xl bg-[var(--care-amber-900)] text-[color:var(--care-amber-50)] text-[15px] font-semibold disabled:opacity-40 shadow-md hover:bg-[var(--care-amber-800)] transition-all active:scale-95"
+              >
+                Next Page →
+              </Button>
+            </div>
+
+          </div>
+        </div>
+      )}
+    </div>
+  );
+}
+
+// ── Bespoke 3D-Style Emblems ──
+const HeartPrismEmblem = () => (
+  <svg width="64" height="64" viewBox="0 0 64 64" fill="none" xmlns="http://www.w3.org/2000/svg" className="shrink-0 drop-shadow-md">
+    <defs>
+      <linearGradient id="heartFramePink" x1="10" y1="5" x2="54" y2="59" gradientUnits="userSpaceOnUse">
+        <stop offset="0%" stopColor="var(--care-pink-400)" />
+        <stop offset="50%" stopColor="var(--care-pink-600)" />
+        <stop offset="100%" stopColor="var(--care-pink-800)" />
+      </linearGradient>
+      <linearGradient id="goldBezel" x1="16" y1="12" x2="48" y2="52" gradientUnits="userSpaceOnUse">
+        <stop offset="0%" stopColor="var(--care-yellow-200)" />
+        <stop offset="50%" stopColor="var(--care-amber-500)" />
+        <stop offset="100%" stopColor="var(--care-amber-700)" />
+      </linearGradient>
+      <linearGradient id="glassInnerPink" x1="20" y1="16" x2="44" y2="48" gradientUnits="userSpaceOnUse">
+        <stop offset="0%" stopColor="var(--care-rose-400)" stopOpacity="0.85" />
+        <stop offset="100%" stopColor="var(--care-rose-800)" stopOpacity="0.95" />
+      </linearGradient>
+      <linearGradient id="prismGold" x1="26" y1="22" x2="38" y2="42" gradientUnits="userSpaceOnUse">
+        <stop offset="0%" stopColor="var(--care-amber-100)" />
+        <stop offset="100%" stopColor="var(--care-amber-500)" />
+      </linearGradient>
+    </defs>
+    <path d="M32 54C32 54 54 39 54 25C54 16.5 47.5 10 39 10C33.5 10 28.5 13 32 18C35.5 13 30.5 10 25 10C16.5 10 10 16.5 10 25C10 39 32 54 32 54Z" fill="url(#heartFramePink)" stroke="var(--care-rose-900)" strokeWidth="2" />
+    <path d="M32 48C32 48 48 36 48 24C48 18 43 14 37 14C33.5 14 30.5 16 32 20C33.5 16 30.5 14 27 14C21 14 16 18 16 24C16 36 32 48 32 48Z" fill="url(#glassInnerPink)" stroke="url(#goldBezel)" strokeWidth="2.5" />
+    <polygon points="32,20 40,38 24,38" fill="url(#prismGold)" opacity="0.95" />
+    <polygon points="32,20 40,38 32,34" fill="var(--care-paper)" opacity="0.4" />
+    <circle cx="23" cy="28" r="1.5" fill="var(--care-yellow-200)" />
+    <circle cx="41" cy="29" r="1.2" fill="var(--care-yellow-200)" />
   </svg>
 );
 
-const CSS = `
-@keyframes lg-morph{0%{border-radius:46% 54% 60% 40%/46% 44% 56% 54%}50%{border-radius:58% 42% 42% 58%/54% 58% 42% 46%}100%{border-radius:46% 54% 60% 40%/46% 44% 56% 54%}}
-@keyframes lg-float{0%,100%{transform:translate(-50%,-50%) translateY(0)}50%{transform:translate(-50%,-50%) translateY(-7px)}}
-@keyframes lg-ripple{0%{opacity:.2;transform:scale(.97)}50%{opacity:.8}100%{opacity:.2;transform:scale(1.03)}}
-@keyframes lg-sway{0%,100%{transform:rotate(-4deg)}50%{transform:rotate(5deg)}}
-.lg-morph{animation:lg-morph 12s ease-in-out infinite}
-.lg-float{animation:lg-float 4s ease-in-out infinite}
-.lg-ripple{animation:lg-ripple 4s ease-in-out infinite;transform-origin:50% 50%}
-.lg-sway{animation:lg-sway 14s ease-in-out infinite}
-.lg-scroll::-webkit-scrollbar{display:none}
-@keyframes lg-in{from{opacity:0;transform:scale(.8)}to{opacity:1;transform:scale(1)}}
-@keyframes lg-out{from{opacity:1;transform:scale(1)}to{opacity:0;transform:scale(.8)}}
-.lg-in{animation:lg-in .5s ease-out both}
-.lg-out{animation:lg-out .45s ease-in both}
-@media (prefers-reduced-motion:reduce){.lg-morph,.lg-float,.lg-ripple,.lg-sway,.lg-in,.lg-out{animation:none}}
-`;
-
-// ───────────────────────────── Small pieces ─────────────────────────────
-const pct = (x: number) => `${Math.round(x * 100)}%`;
-const Eyebrow = ({ children, light }: { children: React.ReactNode; light?: boolean }) => (
-  <p className="text-xs font-semibold tracking-wide" style={{ color: light ? "rgba(255,255,255,.85)" : "#0f766e", fontFamily: BODY }}>{children}</p>
-);
-const Panel = ({ children, className = "" }: { children: React.ReactNode; className?: string }) => (
-  <section className={`rounded-[28px] bg-white/75 backdrop-blur-md border border-white shadow-[0_8px_30px_rgba(15,118,110,.10)] p-5 ${className}`}>{children}</section>
-);
-const PanelTitle = ({ children, sub }: { children: React.ReactNode; sub?: string }) => (
-  <div className="mb-3">
-    <h3 className="text-xl font-semibold leading-snug" style={{ fontFamily: DISPLAY, color: INK }}>{children}</h3>
-    {sub && <p className="text-sm mt-0.5" style={{ color: "#3f6f6c" }}>{sub}</p>}
-  </div>
+const SparkleEmblem = () => (
+  <svg width="64" height="64" viewBox="0 0 64 64" fill="none" xmlns="http://www.w3.org/2000/svg" className="shrink-0 drop-shadow-md">
+    <defs>
+      <linearGradient id="sparkleRim" x1="10" y1="8" x2="54" y2="56" gradientUnits="userSpaceOnUse">
+        <stop offset="0%" stopColor="var(--care-violet-500)" />
+        <stop offset="50%" stopColor="var(--care-violet-600)" />
+        <stop offset="100%" stopColor="var(--care-violet-800)" />
+      </linearGradient>
+      <linearGradient id="sparkleCore" x1="20" y1="20" x2="44" y2="44" gradientUnits="userSpaceOnUse">
+        <stop offset="0%" stopColor="var(--care-violet-200)" />
+        <stop offset="100%" stopColor="var(--care-violet-300)" />
+      </linearGradient>
+    </defs>
+    <circle cx="32" cy="32" r="26" fill="url(#sparkleRim)" stroke="var(--care-violet-100)" strokeWidth="2" />
+    <circle cx="32" cy="32" r="20" fill="url(#sparkleCore)" stroke="var(--care-violet-700)" strokeWidth="1.5" />
+    <path d="M32 20V44M20 32H44M24 24L40 40M40 24L24 40" stroke="var(--care-violet-800)" strokeWidth="2.5" strokeLinecap="round" />
+  </svg>
 );
 
-// ── Orb: the user's data as a picture ──
-function Orb({ vm, scanning, step }: { vm: InsightsVM; scanning: boolean; step: string }) {
-  return (
-    <div className="relative mx-auto w-[min(88vw,360px)] aspect-square">
-      <svg viewBox="0 0 360 360" className="absolute inset-0 w-full h-full" aria-hidden="true">
-        {vm.ripples.map((g, i) => (
-          <circle key={i} cx="180" cy="180" r={122 + i * 5.5} fill="none" stroke={GRADE_COLOR[Math.min(3, Math.max(0, g - 1))]}
-            strokeWidth={1 + g * 0.7} opacity={Math.max(0.2, 0.8 - i * 0.07)}
-            className={scanning ? "lg-ripple" : ""} style={{ animationDelay: `${i * 0.2}s` }} />
-        ))}
-      </svg>
-      <div className="lg-morph absolute inset-[17%] shadow-[0_20px_60px_rgba(20,184,166,.35)]" style={{ background: MOOD[vm.hero.mood] }} />
-      <div className="absolute inset-[17%] flex flex-col items-center justify-center text-center px-4" style={{ color: "#fff" }}>
-        {scanning ? (
-          <p className="text-base font-semibold leading-snug" style={{ fontFamily: BODY }}>{step}</p>
-        ) : (
-          <>
-            <span className="text-6xl font-semibold leading-none" style={{ fontFamily: DISPLAY }}>{vm.n}</span>
-            <span className="text-base font-medium mt-1" style={{ fontFamily: BODY }}>episodes read</span>
-            <span className="text-sm mt-2 px-3 py-1 rounded-full bg-white/25" style={{ fontFamily: BODY }}>
-              {vm.typical ? `Typically HDSS ${vm.typical}` : "Log severity to see it"}
-            </span>
-          </>
-        )}
-      </div>
-    </div>
-  );
-}
+const TriggerDialEmblem = () => (
+  <svg width="64" height="64" viewBox="0 0 64 64" fill="none" xmlns="http://www.w3.org/2000/svg" className="shrink-0 drop-shadow-md">
+    <defs>
+      <linearGradient id="dialRimDeepPink" x1="8" y1="8" x2="56" y2="56" gradientUnits="userSpaceOnUse">
+        <stop offset="0%" stopColor="var(--care-rose-400)" />
+        <stop offset="50%" stopColor="var(--care-rose-600)" />
+        <stop offset="100%" stopColor="var(--care-rose-900)" />
+      </linearGradient>
+      <linearGradient id="dialFace" x1="12" y1="12" x2="52" y2="52" gradientUnits="userSpaceOnUse">
+        <stop offset="0%" stopColor="var(--care-rose-50)" />
+        <stop offset="100%" stopColor="var(--care-rose-100)" />
+      </linearGradient>
+      <linearGradient id="wavePink" x1="16" y1="32" x2="48" y2="32" gradientUnits="userSpaceOnUse">
+        <stop offset="0%" stopColor="var(--care-rose-600)" />
+        <stop offset="50%" stopColor="var(--care-pink-700)" />
+        <stop offset="100%" stopColor="var(--care-pink-800)" />
+      </linearGradient>
+    </defs>
+    <circle cx="32" cy="32" r="26" fill="url(#dialRimDeepPink)" stroke="var(--care-rose-300)" strokeWidth="2" />
+    <circle cx="32" cy="32" r="21" fill="url(#dialFace)" stroke="var(--care-rose-500)" strokeWidth="1.5" />
+    <circle cx="32" cy="32" r="14" stroke="var(--care-rose-300)" strokeWidth="0.8" strokeDasharray="3 3" opacity="0.6" />
+    <path d="M16 32H24L28 20L36 44L40 28L44 32H48" stroke="url(#wavePink)" strokeWidth="3.5" strokeLinecap="round" strokeLinejoin="round" />
+    <circle cx="36" cy="44" r="2.5" fill="var(--care-pink-700)" />
+  </svg>
+);
 
-function Sparkline({ vm, onPick }: { vm: InsightsVM; onPick: (i: number) => void }) {
-  const W = 300, H = 110, L = 22, R = 8, T = 10, B = 22;
-  const x = (i: number) => L + (i * (W - L - R)) / (vm.weekly.length - 1);
-  const y = (g: number) => T + ((4 - g) * (H - T - B)) / 3;
-  const pts = vm.weekly.map((w, i) => (w.grade ? { x: x(i), y: y(w.grade), g: w.grade } : null));
-  const path = pts.reduce((d, p, i) => (p ? d + `${pts[i - 1] ? "L" : "M"}${p.x},${p.y}` : d), "");
-  return (
-    <svg viewBox={`0 0 ${W} ${H}`} className="w-full" role="img" aria-label="Typical severity grade by week">
-      {[1, 2, 3, 4].map(g => (
-        <g key={g}><line x1={L} x2={W - R} y1={y(g)} y2={y(g)} stroke="#0f766e" strokeOpacity=".12" />
-          <text x="0" y={y(g) + 4} fontSize="12" fill="#3f6f6c">{g}</text></g>
-      ))}
-      <path d={path} fill="none" stroke="#0d9488" strokeWidth="3" strokeLinecap="round" strokeLinejoin="round" />
-      {pts.map((p, i) => p && (<g key={i} onClick={() => onPick(i)} style={{ cursor: "pointer" }}><circle cx={p.x} cy={p.y} r="14" fill="transparent" /><circle cx={p.x} cy={p.y} r="6" fill={GRADE_COLOR[p.g - 1]} stroke="#fff" strokeWidth="2" /></g>))}
-      <text x={L} y={H - 4} fontSize="12" fill="#3f6f6c">{vm.weekly[0].label}</text>
-      <text x={W - R} y={H - 4} fontSize="12" fill="#3f6f6c" textAnchor="end">Now</text>
-    </svg>
-  );
-}
+const HydroShieldEmblem = () => (
+  <svg width="64" height="64" viewBox="0 0 64 64" fill="none" xmlns="http://www.w3.org/2000/svg" className="shrink-0 drop-shadow-md">
+    <defs>
+      <linearGradient id="shieldRim" x1="10" y1="8" x2="54" y2="56" gradientUnits="userSpaceOnUse">
+        <stop offset="0%" stopColor="var(--care-lightBlue-400)" />
+        <stop offset="50%" stopColor="var(--care-lightBlue-600)" />
+        <stop offset="100%" stopColor="var(--care-lightBlue-700)" />
+      </linearGradient>
+      <linearGradient id="shieldBody" x1="14" y1="12" x2="50" y2="52" gradientUnits="userSpaceOnUse">
+        <stop offset="0%" stopColor="var(--care-lightBlue-100)" />
+        <stop offset="100%" stopColor="var(--care-lightBlue-200)" />
+      </linearGradient>
+      <linearGradient id="dropGrad" x1="32" y1="20" x2="32" y2="48" gradientUnits="userSpaceOnUse">
+        <stop offset="0%" stopColor="var(--care-lightBlue-300)" />
+        <stop offset="50%" stopColor="var(--care-lightBlue-500)" />
+        <stop offset="100%" stopColor="var(--care-lightBlue-600)" />
+      </linearGradient>
+    </defs>
+    <path d="M32 8L52 16V30C52 43 43 52 32 58C21 52 12 43 12 30V16L32 8Z" fill="url(#shieldRim)" stroke="var(--care-lightBlue-100)" strokeWidth="2" />
+    <path d="M32 12L48 18.5V30C48 40.5 40 48.5 32 53.5C24 48.5 16 40.5 16 30V18.5L32 12Z" fill="url(#shieldBody)" />
+    <path d="M32 20C32 20 24 31 24 37C24 41.4 27.6 45 32 45C36.4 45 40 41.4 40 37C40 31 32 20 32 20Z" fill="url(#dropGrad)" />
+    <path d="M29 34C29 34 30 32 32 31.5" stroke="var(--care-paper)" strokeWidth="2" strokeLinecap="round" />
+  </svg>
+);
 
-
-const plural = (n: number, w: string) => `${n} ${w}${n === 1 ? "" : "s"}`;
-const cap = (t: string) => t.charAt(0).toUpperCase() + t.slice(1);
-
-function Popup({ title, onClose, children }: { title: string; onClose: () => void; children: React.ReactNode }) {
-  return (
-    <div className="fixed inset-0 z-50 flex items-center justify-center p-5" style={{ background: "rgba(11,59,58,.40)" }} onClick={onClose}>
-      <div className="w-full max-w-sm max-h-[80vh] overflow-y-auto rounded-[28px] bg-white p-5 shadow-2xl" style={{ fontFamily: BODY, color: INK }} onClick={e => e.stopPropagation()}>
-        <div className="flex items-start justify-between gap-3 mb-2">
-          <h4 className="text-xl font-semibold leading-snug" style={{ fontFamily: DISPLAY }}>{title}</h4>
-          <button onClick={onClose} aria-label="Close" className="p-1.5 rounded-full bg-teal-50 shrink-0"><X className="h-4 w-4" /></button>
-        </div>
-        <div className="text-[15px] leading-relaxed space-y-2.5">{children}</div>
-        <button onClick={onClose} className="mt-4 w-full py-3 rounded-2xl text-white font-semibold" style={{ background: "#0f766e" }}>Got it</button>
-      </div>
-    </div>
-  );
-}
-
-// ── What sets it off: one coloured shape per trigger, with the reason it ranks and 2 things to do before it strikes ──
-const SHAPES = ["50%", "30%", "14px", "50% 50% 14px 14px", "42% 58% 60% 40% / 50% 40% 60% 50%", "20% 80% 20% 80%"];
-const DRIVER_COLORS = ["#0d9488", "#7c3aed", "#db2777", "#0284c7", "#ea580c", "#4d7c0f"];
-function Drivers({ vm }: { vm: InsightsVM }) {
-  const list = vm.triggers.filter(t => t.id !== "no_clear_trigger").slice(0, 5);
-  const [open, setOpen] = useState<string | null>(list[0]?.id ?? null);
-  if (!list.length) return null;
-  return (
-    <Panel>
-      <PanelTitle sub="Your top triggers and why each one ranks where it does.">What sets it off</PanelTitle>
-      <ul className="space-y-3 p-0">
-        {list.map((t, i) => {
-          const color = DRIVER_COLORS[i % DRIVER_COLORS.length], isOpen = open === t.id, prev = list[i - 1];
-          const why = `Ranked #${i + 1} because it appeared in ${t.count} of your ${vm.n} episodes (${pct(t.share)})${prev && prev.count === t.count ? `, the same as ${prev.label}.` : "."}`;
-          return (
-            <li key={t.id} className="list-none">
-              <button onClick={() => setOpen(isOpen ? null : t.id)} className="w-full flex items-center gap-3 text-left" aria-expanded={isOpen}>
-                <span className="w-12 h-12 flex items-center justify-center text-2xl shrink-0" style={{ background: color, borderRadius: SHAPES[i % SHAPES.length] }}>{ICONS[t.id] || "💧"}</span>
-                <span className="flex-1 min-w-0"><span className="block font-semibold text-[16px] leading-snug">{t.label}</span><span className="block text-sm" style={{ color: "#3f6f6c" }}>#{i + 1} · {plural(t.count, "episode")}</span></span>
-                <ChevronDown className={`h-5 w-5 shrink-0 transition-transform ${isOpen ? "rotate-180" : ""}`} style={{ color }} />
-              </button>
-              {isOpen && (
-                <div className="mt-2 ml-[60px] rounded-2xl p-3.5 space-y-2" style={{ background: color + "14", borderLeft: `4px solid ${color}` }}>
-                  <p className="text-[15px] leading-relaxed">{why}</p>
-                </div>)}
-            </li>
-          );
-        })}
-      </ul>
-    </Panel>
-  );
-}
-
-// ── Affected areas: ONE shape at a time, most affected first. Stays 60 seconds, fades away, the next area appears. ──
-const AREA_CLIPS: { clip: string; pad?: number }[] = [
-  { clip: "polygon(50% 0%, 100% 100%, 0% 100%)", pad: 44 },            // triangle
-  { clip: "circle(50% at 50% 50%)" },                                    // circle
-  { clip: "polygon(25% 0%, 75% 0%, 100% 50%, 75% 100%, 25% 100%, 0% 50%)" }, // hexagon
-  { clip: "polygon(50% 0%, 100% 50%, 50% 100%, 0% 50%)" },              // diamond
-  { clip: "polygon(50% 0%, 100% 38%, 82% 100%, 18% 100%, 0% 38%)", pad: 10 }, // pentagon
-  { clip: "inset(0 round 36px)" },                                       // rounded square
-];
-const AREA_FILLS: [string, string][] = [["#db2777", "#f472b6"], ["#7c3aed", "#a78bfa"], ["#0d9488", "#5eead4"], ["#0284c7", "#7dd3fc"],
-  ["#ea580c", "#fdba74"], ["#4d7c0f", "#bef264"], ["#e11d48", "#fda4af"], ["#0891b2", "#67e8f9"]];
-function AreaSpotlight({ vm, onPick, paused, seconds = 60 }: { vm: InsightsVM; onPick: (i: number) => void; paused: boolean; seconds?: number }) {
-  const list = vm.areas.slice(0, 8), n = list.length;
-  const [i, setI] = useState(0), [left, setLeft] = useState(seconds), [out, setOut] = useState(false);
-  const go = (next: number) => { setOut(true); setTimeout(() => { setI(next); setLeft(seconds); setOut(false); }, 450); };
-  useEffect(() => {
-    if (n < 2 || paused || out) return;
-    const t = setInterval(() => setLeft(x => x - 1), 1000);
-    return () => clearInterval(t);
-  }, [n, paused, out, i]);
-  useEffect(() => { if (left <= 0 && n > 1 && !out) go((i + 1) % n); }, [left]); // eslint-disable-line react-hooks/exhaustive-deps
-  if (!n) return null;
-  const a = list[i], shape = AREA_CLIPS[i % AREA_CLIPS.length], [c1, c2] = AREA_FILLS[i % AREA_FILLS.length];
-  const mm = `${Math.floor(Math.max(left, 0) / 60)}:${String(Math.max(left, 0) % 60).padStart(2, "0")}`;
-  return (
-    <section className="py-2">
-      <div className="px-1 mb-1">
-        <h3 className="text-xl font-semibold leading-snug" style={{ fontFamily: DISPLAY, color: INK }}>Affected areas</h3>
-        <p className="text-sm mt-0.5" style={{ color: "#3f6f6c" }}>One area at a time, from most to least affected. Tap the shape to learn how to care for it.</p>
-      </div>
-      <div className="flex items-center justify-between px-1 mt-2 text-sm font-semibold" style={{ color: "#3f6f6c" }}>
-        <span>Area {i + 1} of {n}</span>
-        {n > 1 && <span className="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-full bg-white/70 border border-teal-100"><Clock className="h-3.5 w-3.5" />{paused ? "Paused" : mm}</span>}
-      </div>
-      <div key={i} className={`flex flex-col items-center text-center pt-4 pb-2 ${out ? "lg-out" : "lg-in"}`}>
-        <button onClick={() => onPick(i)} aria-label={`${a.label}: tap for care tips`} className="active:scale-95 transition-transform" style={{ filter: `drop-shadow(0 18px 22px ${c1}55)` }}>
-          <span className="flex items-center justify-center text-white font-semibold" style={{ width: 210, height: 210, fontSize: 64, fontFamily: DISPLAY,
-            background: `linear-gradient(145deg, ${c1}, ${c2})`, clipPath: shape.clip, paddingTop: shape.pad ?? 0 }}>{i + 1}</span>
-        </button>
-        <h4 className="text-[28px] leading-tight font-semibold mt-3" style={{ fontFamily: DISPLAY, color: c1 }}>{a.label}</h4>
-        <p className="text-base mt-0.5" style={{ color: "#245250" }}>{a.count} of {vm.n} episodes</p>
-        <p className="text-sm font-semibold mt-1" style={{ color: c1 }}>Tap the shape for care tips</p>
-      </div>
-      {n > 1 && (
-        <div className="flex justify-center gap-2.5 mt-2">
-          {list.map((x, k) => <button key={x.key} aria-label={`Show ${x.label}`} onClick={() => k !== i && go(k)} className="rounded-full transition-all"
-            style={{ width: k === i ? 22 : 10, height: 10, background: k === i ? c1 : "#b7d9d4" }} />)}
-        </div>)}
-    </section>
-  );
-}
-function AreaSheet({ vm, index, onClose }: { vm: InsightsVM; index: number; onClose: () => void }) {
-  const a = vm.areas[index], care = AREA_CARE[a.key] ?? AREA_CARE_DEFAULT;
-  const sections: [string, string[], string][] = [["Daily care", care.care, "#0d9488"], ["Before it happens", care.prevent, "#7c3aed"], ["When it happened", care.manage, "#db2777"]];
-  return (
-    <Popup title={`${a.label}: how to care for it`} onClose={onClose}>
-      <p style={{ color: "#3f6f6c" }}>Logged in {a.count} of your {vm.n} episodes (#{index + 1} most affected).</p>
-      {sections.map(([t, items, color]) => (
-        <div key={t} className="rounded-2xl p-3.5" style={{ background: color + "14", borderLeft: `4px solid ${color}` }}>
-          <p className="text-xs font-semibold mb-1" style={{ color }}>{t}</p>
-          {items.map((x, k) => <p key={k} className="mb-1"><b style={{ color }}>{k + 1}.</b> {x}</p>)}
-        </div>))}
-      {care.note && <p className="text-sm font-medium">{care.note}</p>}
-    </Popup>
-  );
-}
-
-// ── Trigger bottom sheet ──
-function TriggerSheet({ vm, index, setIndex, helped }: { vm: InsightsVM; index: number; setIndex: (i: number | null) => void; helped: string[] }) {
-  const t: RankedTrigger = vm.triggers[index];
-  const def = TRIGGER_INDEX[t.id];
-  const sheetItems = vm.triggers.length;
-  const helpedTexts = helped.filter(id => id.startsWith(t.id + ":")).map(id => def?.relief[Number(id.split(":")[1])]).filter(Boolean) as string[];
-  const Block = ({ title, children }: { title: string; children: React.ReactNode }) => (
-    <div className="rounded-2xl bg-white/80 p-4 border border-teal-100">
-      <h4 className="text-base font-semibold mb-1.5" style={{ fontFamily: DISPLAY, color: INK }}>{title}</h4>
-      <div className="text-[15px] leading-relaxed" style={{ color: "#245250" }}>{children}</div>
-    </div>
-  );
-  return (
-    <div className="fixed inset-0 z-50 flex items-end justify-center" style={{ background: "rgba(11,59,58,.35)" }} onClick={() => setIndex(null)}>
-      <div className="w-full max-w-xl max-h-[88vh] overflow-y-auto rounded-t-[32px] p-5 pb-8 space-y-3"
-        style={{ background: "linear-gradient(180deg,#f4fffb,#fff4f8)", fontFamily: BODY }} onClick={e => e.stopPropagation()}>
-        <div className="mx-auto h-1.5 w-12 rounded-full bg-teal-200" />
-        <div className="flex items-center gap-3">
-          <span className="text-4xl">{ICONS[t.id] || "💧"}</span>
-          <div className="flex-1 min-w-0">
-            <Eyebrow>Trigger {index + 1} of {sheetItems}</Eyebrow>
-            <h3 className="text-2xl font-semibold leading-tight" style={{ fontFamily: DISPLAY, color: INK }}>{t.label}</h3>
-          </div>
-          <button onClick={() => setIndex(null)} aria-label="Close" className="p-2 rounded-full bg-white shadow"><X className="h-5 w-5" /></button>
-        </div>
-
-        <div className="grid grid-cols-3 gap-2 text-center">
-          {[[`${t.count}`, "episodes"], [pct(t.share), "of your logs"], [`HDSS ${t.typical}`, "typically"]].map(([a, b]) => (
-            <div key={b} className="rounded-2xl bg-teal-600 text-white py-3">
-              <div className="text-xl font-semibold" style={{ fontFamily: DISPLAY }}>{a}</div><div className="text-xs">{b}</div>
-            </div>
-          ))}
-        </div>
-
-        {def && <Block title="What it does to your body">{plain(def.why)}</Block>}
-        <Block title="Your own pattern">
-          {t.topArea ? `It most often shows up with sweating on your ${t.topArea.toLowerCase()}. ` : ""}
-          {t.topWindow ? `You usually log it in the ${t.topWindow.toLowerCase()}.` : "Log the time of your episodes and we will show when it tends to strike."}
-        </Block>
-        {helpedTexts.length > 0 && <Block title="What has helped you">{helpedTexts.slice(0, 2).map((x, i) => <p key={i} className="mb-1">{plain(x)}</p>)}</Block>}
-        {def && <Block title="Quick relief to try">{def.relief.slice(0, 2).map((x, i) => <p key={i} className="mb-1.5">{plain(x)}</p>)}</Block>}
-        {def && <Block title="What to change for next time">{def.lifestyle.map((x, i) => <p key={i} className="mb-1.5">{plain(x)}</p>)}</Block>}
-        {def?.flag && <Block title="When to talk to a doctor">Because {def.flag}, mention this to a doctor, who can check whether something else is behind your sweating.</Block>}
-
-        <div className="flex gap-2 pt-1">
-          <button disabled={index === 0} onClick={() => setIndex(index - 1)} className="flex-1 py-3 rounded-2xl bg-white shadow text-teal-800 font-semibold disabled:opacity-40 flex items-center justify-center gap-1"><ChevronLeft className="h-4 w-4" />Previous</button>
-          <button disabled={index === sheetItems - 1} onClick={() => setIndex(index + 1)} className="flex-1 py-3 rounded-2xl bg-white shadow text-teal-800 font-semibold disabled:opacity-40 flex items-center justify-center gap-1">Next<ChevronRight className="h-4 w-4" /></button>
-        </div>
-        <button onClick={() => setIndex(null)} className="w-full py-3.5 rounded-2xl text-white font-semibold" style={{ background: "#0f766e" }}>Done</button>
-      </div>
-    </div>
-  );
-}
-
-// ── Treatment Discussion Guide ──
-function TreatmentCard({ vm }: { vm: InsightsVM }) {
-  const [open, setOpen] = useState(false);
-  const g = useMemo(() => buildGuide({ areas: vm.areas, grade: vm.typical, lean: vm.pattern.lean }), [vm]);
-  return (
-    <Panel>
-      <button className="w-full flex items-center gap-3 text-left" onClick={() => setOpen(!open)} aria-expanded={open}>
-        <span className="w-11 h-11 rounded-2xl bg-teal-600 text-white flex items-center justify-center shrink-0"><Shield className="h-5 w-5" /></span>
-        <div className="flex-1">
-          <h3 className="text-xl font-semibold leading-snug" style={{ fontFamily: DISPLAY, color: INK }}>Treatment discussion guide</h3>
-          <p className="text-sm" style={{ color: "#3f6f6c" }}>For your dermatologist visit. Not for self-treatment.</p>
-        </div>
-        <ChevronDown className={`h-5 w-5 text-teal-700 transition-transform ${open ? "rotate-180" : ""}`} />
-      </button>
-      {open && (
-        <div className="mt-4 space-y-4" style={{ color: "#245250" }}>
-          <div className="rounded-2xl bg-amber-100 p-3.5 text-[15px] leading-relaxed" style={{ color: "#6b4a00" }}>
-            These are options to <b>talk through with a dermatologist</b>. Do not start any of them on your own. Prescription treatments need a doctor's advice, and what suits you depends on your health.
-          </div>
-          <p className="text-[15px] leading-relaxed">{g.tier}</p>
-          {g.areas.map(a => (
-            <div key={a.cluster} className="rounded-2xl bg-white/80 border border-teal-100 p-4">
-              <h4 className="text-lg font-semibold" style={{ fontFamily: DISPLAY, color: INK }}>{a.title}</h4>
-              <p className="text-[15px] leading-relaxed mt-1">{a.intro}</p>
-              <ol className="mt-3 space-y-3">
-                {a.options.map((o, i) => (
-                  <li key={o.name} className="flex gap-3">
-                    <span className="w-7 h-7 rounded-full bg-teal-600 text-white text-sm font-semibold flex items-center justify-center shrink-0">{i + 1}</span>
-                    <div>
-                      <p className="font-semibold" style={{ color: INK }}>{o.name}</p>
-                      <p className="text-[15px] leading-relaxed">{plain(o.plain)}</p>
-                      <p className="text-sm mt-1 italic" style={{ color: "#0f766e" }}>Ask: {o.ask}</p>
-                    </div>
-                  </li>
-                ))}
-              </ol>
-            </div>
-          ))}
-          <div className="rounded-2xl bg-white/80 border border-teal-100 p-4">
-            <h4 className="text-lg font-semibold mb-1" style={{ fontFamily: DISPLAY, color: INK }}>Tell your dermatologist</h4>
-            <ul className="list-disc pl-5 space-y-1 text-[15px] leading-relaxed">{TELL_YOUR_DERMATOLOGIST.map(x => <li key={x}>{x}</li>)}</ul>
-          </div>
-          <p className="text-xs leading-relaxed" style={{ color: "#3f6f6c" }}>{GUIDE_SOURCES} AI-generated from your logs. This is not a prescription.</p>
-        </div>
-      )}
-    </Panel>
-  );
-}
-
-// ───────────────────────────── Page ─────────────────────────────
-const declaredFrom = (d?: string | null): UserProfileInput["declaredType"] =>
-  /primary/i.test(d || "") ? "primary" : /secondary/i.test(d || "") ? "secondary" : "unsure";
 
 const Insights = () => {
   const { user } = useAuth();
   const { toast } = useToast();
   const navigate = useNavigate();
   const { trackAction } = useEngagement();
-  const { episodes: rows, loading: episodesLoading } = useEpisodes();
+  const { episodes: rawEpisodes, loading: episodesLoading } = useEpisodes();
   const [profile, setProfile] = useState<UserProfileInput>({});
   const [profileRow, setProfileRow] = useState<any>(null);
-  const [helped, setHelped] = useState<string[]>([]);
   const [loading, setLoading] = useState(true);
-  const [step, setStep] = useState(0);
-  const [scanning, setScanning] = useState(true);
-  const [sheet, setSheet] = useState<number | null>(null);
-  const [areaSheet, setAreaSheet] = useState<number | null>(null);
-  const [pop, setPop] = useState<{ title: string; body: React.ReactNode } | null>(null);
+  const [samplePreview, setSamplePreview] = useState(() =>
+    typeof window !== "undefined" && new URLSearchParams(window.location.search).get("preview") === "1"
+  );
 
-  useEffect(() => { trackAction("growth_radar_views"); }, [trackAction]);
+  const rows = useMemo(() => selectEpisodeRows(rawEpisodes, Boolean(user), samplePreview), [rawEpisodes, user, samplePreview]);
+
   useEffect(() => {
-    if (document.getElementById("lagoon-fonts")) return;
-    const l = document.createElement("link"); l.id = "lagoon-fonts"; l.rel = "stylesheet";
-    l.href = "https://fonts.googleapis.com/css2?family=DM+Sans:wght@400;500;600;700&family=Fraunces:opsz,wght@9..144,500;9..144,600&display=swap";
-    document.head.appendChild(l);
+    if (document.getElementById("care-guide-fonts")) return;
+    const link = document.createElement("link"); link.id = "care-guide-fonts"; link.rel = "stylesheet";
+    link.href = "https://fonts.googleapis.com/css2?family=DM+Sans:wght@400;500;600;700&family=Fraunces:wght@500;600&family=Cormorant+Garamond:wght@600;700&display=swap";
+    document.head.appendChild(link);
   }, []);
+  useEffect(() => { trackAction("growth_radar_views"); }, [trackAction]);
 
   useEffect(() => {
     (async () => {
-      if (!user) { setLoading(false); setScanning(false); return; }
-      try { // profile (column names may differ: Jules to confirm)
+      if (!user) { setLoading(false); return; }
+      try {
         const q = (supabase as any).from("profiles").select("*");
         const { data } = await q.eq("user_id", user.id).maybeSingle();
         const p = data || (await (supabase as any).from("profiles").select("*").eq("id", user.id).maybeSingle()).data;
         if (p) { setProfile({ declaredType: declaredFrom(p.diagnosis_type ?? p.diagnosis ?? p.hyperhidrosis_type) }); setProfileRow(p); }
       } catch { /* optional */ }
-      try { const st = await loadInsightState(user.id); setHelped(Object.entries(st.feedback || {}).filter(([, v]) => v).map(([k]) => k)); } catch { /* optional */ }
       setLoading(false);
     })();
   }, [user]);
 
-  const vm = useMemo(() => buildInsightsViewModel(rows, profile), [rows, profile]);
-  const byDay = useMemo(() => groupByDay(rows), [rows]);
-
-  // short, truthful intro (real counts), only on first open
-  useEffect(() => {
-    if (loading) return;
-    const t1 = setTimeout(() => setStep(1), 450), t2 = setTimeout(() => setStep(2), 900), t3 = setTimeout(() => setScanning(false), 1350);
-    return () => { clearTimeout(t1); clearTimeout(t2); clearTimeout(t3); };
-  }, [loading]);
-  const steps = [`Reading ${vm.n} episodes`, "Checking triggers and times", "Building your picture"];
+  const vm = useMemo(() => buildInsightsViewModel(rows, profile as AnalyticsProfile), [rows, profile]);
+  const guide = useMemo(() => buildGuide({ areas: vm.areas, grade: vm.typical, lean: vm.pattern.lean }), [vm]);
 
   const shell = (children: React.ReactNode) => (
     <AppLayout>
-      <div className="relative isolate w-full" style={{ fontFamily: BODY, color: INK }}>
-        <style>{CSS}</style>
-        <div className="absolute inset-0 -z-10 overflow-hidden" style={{ background: PAGE_BG }}>
-          <Flower className="lg-sway absolute -top-10 -right-12 w-56 opacity-30" a="#fbcfe8" b="#fde68a" />
-          <Flower className="lg-sway absolute top-[45%] -left-16 w-52 opacity-25" a="#99f6e4" b="#fde68a" />
-          <Flower className="lg-sway absolute bottom-10 -right-14 w-60 opacity-25" a="#ddd6fe" b="#fbcfe8" />
+      <div className="care-page relative isolate w-full min-h-screen pb-28 py-8 px-4 sm:px-6 lg:px-8 max-w-5xl mx-auto" style={{ fontFamily: BODY, color: "var(--care-blueGray-800)", backgroundColor: "var(--care-page)" }}>
+
+        {/* Top Page Title Header (Styled Editorial UPPERCASE "CLINICAL CARE GUIDE" in Cormorant Garamond, no duplicates) */}
+        <div className="text-center mb-8">
+          <h1 className="text-3xl sm:text-4xl break-words font-bold tracking-normal text-[var(--care-blueGray-900)] uppercase" style={{ fontFamily: EDITORIAL }}>
+            CLINICAL CARE GUIDE
+          </h1>
+          <p className="text-[15px] sm:text-[16px] mt-2 max-w-2xl mx-auto font-medium text-[var(--care-blueGray-700)]" style={{ fontFamily: BODY }}>
+            Personalized clinical pattern reading and daily care guidance based on your logs.
+          </p>
         </div>
-        <div className="max-w-xl mx-auto px-4 pb-28 pt-4">{children}</div>
+
+        <div className="space-y-6">{!user && samplePreview && <p className="text-sm font-semibold text-muted-foreground" role="status">Sample preview · Not your personal health records</p>}{children}</div>
       </div>
     </AppLayout>
   );
 
-  if (loading || episodesLoading) return shell(<div className="py-16"><div className="mx-auto w-52 h-52 rounded-full bg-teal-100 animate-pulse" /></div>);
-  if (rows.length === 0) return shell(
-    <div className="text-center py-14 space-y-4">
-      <div className="text-6xl">🌸</div>
-      <h2 className="text-3xl font-semibold" style={{ fontFamily: DISPLAY }}>Your insights are waiting</h2>
-      <p className="text-base max-w-sm mx-auto" style={{ color: "#3f6f6c" }}>Log your first episode or dry day and HidroAlly will start finding your triggers, your timing and what helps.</p>
-      <button onClick={() => navigate("/log-episode")} className="px-6 py-3.5 rounded-2xl text-white font-semibold" style={{ background: "#0f766e" }}>Log first episode</button>
-    </div>);
+  if (loading || episodesLoading) return shell(<div className="py-20 text-center"><div className="mx-auto w-16 h-16 rounded-full bg-[var(--care-purple-100)] animate-pulse" /></div>);
 
-  const TrendIcon = vm.trend.kind === "better" ? TrendingDown : vm.trend.kind === "worse" ? TrendingUp : Minus;
-  const top3 = vm.triggers.filter(t => t.id !== "no_clear_trigger").slice(0, 3);
-  const cards: { key: string; bg: string; fg: string; eyebrow: string; title: string; big?: string; line: string; onClick?: () => void }[] = [
-    vm.leader ? {
-      key: "trigger", bg: "linear-gradient(145deg,#0f766e,#14b8a6)", fg: "#fff", eyebrow: "Your most consistent trigger",
-      title: vm.leader.label, big: pct(vm.leader.share), line: `of your episodes. ${typicalText({ typical: vm.leader.typical, range: [vm.leader.typical, vm.leader.typical] })}.`,
-      onClick: () => setSheet(vm.triggers.indexOf(vm.leader!)),
-    } : {
-      key: "trigger", bg: "linear-gradient(145deg,#0f766e,#14b8a6)", fg: "#fff", eyebrow: "Your triggers",
-      title: "No single trigger stands out yet",
-      line: top3.length ? `Most logged so far: ${top3.map(t => t.label).join(", ")}.` : "Add triggers to your logs to see them here.",
-      onClick: top3.length ? () => setSheet(vm.triggers.indexOf(top3[0])) : undefined,
-    },
-    {
-      key: "time", bg: "linear-gradient(145deg,#6d28d9,#8b5cf6)", fg: "#fff", eyebrow: "When it happened",
-      title: vm.peak ? vm.peak.label : "No time pattern yet", big: vm.peak ? pct(vm.peak.share) : undefined,
-      line: vm.peak ? "of your timed episodes. Plan cooling steps before this window." : vm.timedCount < 6 ? `${6 - vm.timedCount} more timed logs unlock this.` : "Your episodes are spread across the day.",
-    },
-    {
-      key: "trend", bg: "linear-gradient(145deg,#fde68a,#fcd34d)", fg: INK, eyebrow: "How you are doing",
-      title: vm.hero.headline, line: vm.trend.text,
-    },
-    {
-      key: "where", bg: "linear-gradient(145deg,#e11d48,#fb7185)", fg: "#fff", eyebrow: "Where it hits most",
-      title: vm.areas[0]?.label || "Log body areas", big: vm.areas[0] ? pct(vm.areas[0].share) : undefined,
-      line: vm.areas[0] ? "of your episodes." : "Pick the areas affected when you log.",
-    },
-  ];
+  if (rows.length === 0) return shell(
+    <div className="text-center py-16 space-y-4 bg-[var(--care-tone-96)] rounded-[32px] p-8 shadow-sm">
+      <div className="text-5xl">🌸</div>
+      <h2 className="text-2xl font-bold" style={{ fontFamily: EDITORIAL, fontSize: 28 }}>Your Care Guide is Waiting</h2>
+      <p className="text-base max-w-md mx-auto" style={{ color: "var(--care-lagoon-muted)" }}>
+        Log your first episode or dry day to unlock personalized clinical insights, trigger management protocols, and doctor discussion guides.
+      </p>
+      <div className="flex flex-col sm:flex-row gap-3 justify-center pt-2">
+        <Button variant="care" onClick={() => navigate("/log-episode")} className="px-6 py-3.5 rounded-2xl text-[color:var(--care-paper)] font-semibold shadow-md" style={{ background: "var(--care-purple-900)" }}>
+          Log first episode
+        </Button>
+        {!user && (
+          <Button variant="care" onClick={() => setSamplePreview(true)} className="px-6 py-3.5 rounded-2xl font-semibold border border-[var(--care-purple-200)] bg-[var(--care-paper)] text-[color:var(--care-purple-900)] shadow-sm">
+            Preview sample care guide
+          </Button>
+        )}
+      </div>
+    </div>
+  );
+
+  const topTrigger = vm.leader?.id !== "no_clear_trigger" ? vm.leader : null;
+  const topArea = vm.areas[0];
+  const areaCare = topArea ? (AREA_CARE[topArea.key] ?? AREA_CARE_DEFAULT) : null;
 
   return shell(
     <>
-      <div className="flex items-center justify-between mb-1">
-        <Eyebrow>Clinical intelligence</Eyebrow>
-        <span className="text-xs px-3 py-1 rounded-full bg-white/80 border border-teal-100" style={{ color: "#3f6f6c" }}>Updated today · {vm.n} episodes</span>
+      {/* Section A: Clinical Care Brief Hero Banner (Deep Purple Gradient: #2E1065 to #581C87 to #3B0764) */}
+      <div className="rounded-[32px] p-6 sm:p-8 text-[color:var(--care-paper)] shadow-xl relative overflow-hidden text-center" style={{ background: "linear-gradient(135deg, var(--care-violet-950) 0%, var(--care-purple-900) 55%, var(--care-purple-950) 100%)", border: "1.5px solid var(--care-tone-147)" }}>
+        <Eyebrow light>CLINICAL CARE BRIEF</Eyebrow>
+
+        {/* Styled UPPERCASE Editorial Serif Header Typography inside Hero Banner */}
+        <div className="mt-2 mb-3">
+          <h2 className="text-2xl sm:text-4xl font-bold tracking-normal text-[color:var(--care-paper)] uppercase" style={{ fontFamily: EDITORIAL }}>
+            CLINICAL CARE GUIDE
+          </h2>
+        </div>
+
+        <p className="text-sm sm:text-base text-[color:var(--care-tone-97)] mt-2 max-w-xl mx-auto" style={{ fontFamily: BODY }}>
+          {vm.hero.sub}
+        </p>
+
+        <div className="grid grid-cols-1 sm:grid-cols-3 gap-3 mt-6 pt-6 border-t border-[var(--care-tone-27)]">
+          <div className="bg-[var(--care-tone-98)] rounded-2xl p-4 backdrop-blur-sm">
+            <div className="text-2xl sm:text-3xl font-bold text-[color:var(--care-paper)]" style={{ fontFamily: EDITORIAL, fontSize: 28 }}>{vm.n}</div>
+            <div className="text-xs text-[color:var(--care-purple-200)] uppercase tracking-normal mt-1 font-medium">Total Episodes</div>
+          </div>
+          <div className="bg-[var(--care-tone-98)] rounded-2xl p-4 backdrop-blur-sm">
+            <div className="text-2xl sm:text-3xl font-bold text-[color:var(--care-paper)]" style={{ fontFamily: EDITORIAL, fontSize: 28 }}>
+              {vm.typical ? `HDSS ${vm.typical}` : "N/A"}
+            </div>
+            <div className="text-xs text-[color:var(--care-purple-200)] uppercase tracking-normal mt-1 font-medium">Typical Severity</div>
+          </div>
+          <div className="bg-[var(--care-tone-98)] rounded-2xl p-4 backdrop-blur-sm">
+            <div className="text-2xl sm:text-3xl font-bold text-[color:var(--care-paper)] whitespace-normal break-words px-2" style={{ fontFamily: EDITORIAL, fontSize: 28 }}>
+              {topTrigger ? topTrigger.label : "General"}
+            </div>
+            <div className="text-xs text-[color:var(--care-purple-200)] uppercase tracking-normal mt-1 font-medium">Primary Trigger</div>
+          </div>
+        </div>
       </div>
 
-      <Orb vm={vm} scanning={scanning} step={steps[step]} />
+      {/* Sections B1 & B2: HidroAlly Pattern Reading & Clinical Evidence as Two Balanced Cards side-by-side with Light Ash background */}
+      <div className="grid grid-cols-1 md:grid-cols-2 gap-6">
 
-      {!scanning && (
-        <div className="space-y-4 mt-2">
-          <div className="text-center px-2">
-            <h1 className="text-[30px] leading-tight font-semibold" style={{ fontFamily: DISPLAY }}>{vm.hero.headline}</h1>
-            <p className="text-base mt-1" style={{ color: "#245250" }}>{vm.hero.sub}</p>
-          </div>
-
-  {/* swipeable story cards - compact size */}
-  <div className="lg-scroll -mx-4 px-4 flex gap-2.5 overflow-x-auto snap-x snap-mandatory pb-1.5">
-            {cards.map(c => (
-              <button key={c.key} onClick={c.onClick} disabled={!c.onClick}
-        className="snap-center shrink-0 w-[45%] max-w-[160px] min-h-[105px] rounded-[18px] p-3 text-left shadow-md flex flex-col active:scale-[.98] transition-transform"
-                style={{ background: c.bg, color: c.fg }}>
-                <Eyebrow light={c.fg === "#fff"}>{c.eyebrow}</Eyebrow>
-        <h3 className="text-sm font-semibold leading-tight mt-0.5" style={{ fontFamily: DISPLAY }}>{c.title}</h3>
-        {c.big && <span className="text-xl font-bold mt-1 leading-none" style={{ fontFamily: DISPLAY }}>{c.big}</span>}
-        <p className="text-[11px] leading-snug mt-auto pt-1 opacity-90 line-clamp-2">{c.line}</p>
-              </button>
-            ))}
-          </div>
-
-          <Drivers vm={vm} />
-
-          <AreaSpotlight vm={vm} onPick={setAreaSheet} paused={areaSheet !== null} />
-
-          <Panel>
-            <PanelTitle sub={vm.peak ? `Your peak: ${vm.peak.short.toLowerCase()}. Tap a bar for details.` : vm.timedCount < 6 ? "Needs a few more logs with a time" : "No window clearly stands out. Tap a bar for details."}>Time of day</PanelTitle>
-            <div className="grid grid-cols-4 gap-2 items-end h-28">
-              {vm.windows.map(w => (
-                <button key={w.key} onClick={() => setPop({ title: w.label, body: (<>
-                  <p><b>{w.count} of your {vm.timedCount} timed episodes</b> ({pct(w.share)}) happened in the {w.short.toLowerCase()}.</p>
-                  <p>{vm.peak?.key === w.key ? "This is your peak window. Plan cooling steps 30 to 60 minutes before it." : w.count === Math.max(...vm.windows.map(x => x.count)) && w.count > 0 ? "Your busiest window, but not by enough to call it a clear pattern yet." : "Fewer episodes here than in your busiest window."}</p></>) })}
-                  className="flex flex-col items-center justify-end h-full gap-1">
-                  <span className="text-sm font-semibold">{w.count}</span>
-                  <div className="w-full rounded-xl" style={{ height: `${Math.max(8, w.share * 100)}%`, background: vm.peak?.key === w.key ? "#7c3aed" : "#5eead4" }} />
-                  <span className="text-xs" style={{ color: "#3f6f6c" }}>{w.short}</span>
-                </button>
-              ))}
-            </div>
-          </Panel>
-
-          <Panel>
-            <PanelTitle sub={`${typicalText(vm)}. Tap a dot for details.`}>Severity over 8 weeks</PanelTitle>
-            <Sparkline vm={vm} onPick={i => { const w = vm.weekly[i]; setPop({ title: `Week of ${w.label}`, body: (<>
-              <p><b>{plural(w.count, "episode")}</b> logged, typically <b>HDSS {w.grade}</b> ({GRADE_NAME[(w.grade || 1) - 1].toLowerCase()}).</p>
-              <p>Each dot is that week's typical severity grade. The higher the dot, the harder the week.</p></>) }); }} />
-            <div className="flex items-center gap-2 mt-2 text-[15px]"><TrendIcon className="h-5 w-5 text-teal-700" />{vm.trend.text}</div>
-          </Panel>
-
-          <Panel>
-            <PanelTitle sub={`${vm.dry.total} dry days logged · ${vm.dry.streak}-day streak. Tap a day for details.`}>Last 14 days</PanelTitle>
-            <div className="grid grid-cols-7 gap-2">
-              {vm.dots.map(d => (
-                <button key={d.key} aria-label={d.key} onClick={() => {
-                  const rs = byDay.get(d.key) ?? [], label = new Date(d.key + "T12:00:00").toLocaleDateString("en-GB", { weekday: "long", day: "numeric", month: "short" });
-                  setPop({ title: label, body: d.kind === "none" ? <p>No entry this day. You did not log an episode or a dry day.</p> : (<>
-                    <p>{d.kind === "dry" ? "Dry day: you logged no sweating." : `The worst episode was HDSS ${d.grade} (${GRADE_NAME[(d.grade || 1) - 1].toLowerCase()}).`}</p>
-                    {rs.filter((r: any) => !r.is_dry_day).map((r: any, i: number) => { const e = describeRow(r); return (
-                      <div key={i} className="rounded-xl bg-teal-50 p-3"><p className="font-semibold">{e.when} · HDSS {e.grade}</p>
-                        {e.areas.length > 0 && <p><span className="text-xs font-semibold" style={{ color: "#0f766e" }}>Affected areas</span><br />{e.areas.join(", ")}</p>}
-                        {e.triggers.length > 0 && <p><span className="text-xs font-semibold" style={{ color: "#7c3aed" }}>Triggers</span><br />{e.triggers.join(", ")}</p>}</div>); })}</>) });
-                }}
-                  className="aspect-square rounded-full flex items-center justify-center text-sm font-semibold"
-                  style={{ background: d.kind === "dry" ? DRY_COLOR : d.kind === "episode" ? GRADE_COLOR[(d.grade || 1) - 1] : "#e5efee", color: d.kind === "dry" || (d.grade ?? 0) >= 3 ? "#fff" : INK }}>
-                  {d.kind === "episode" ? d.grade : d.kind === "dry" ? "✓" : ""}
-                </button>
-              ))}
-            </div>
-            <p className="text-sm mt-2" style={{ color: "#3f6f6c" }}>A number is that day's worst HDSS grade. A green tick is a dry day.</p>
-          </Panel>
-
-          {/* pattern reading */}
-          <Panel>
-            <div className="flex items-start gap-3">
-              <span className="w-11 h-11 rounded-2xl bg-teal-600 text-white flex items-center justify-center shrink-0"><HeartPulse className="h-5 w-5" /></span>
-              <div>
-                <Eyebrow>HidroAlly pattern reading{vm.pattern.confidence !== "none" ? ` · ${vm.pattern.confidence} confidence` : ""}</Eyebrow>
-                <h3 className="text-xl font-semibold leading-snug" style={{ fontFamily: DISPLAY }}>{vm.pattern.title}</h3>
-                <p className="text-[15px] leading-relaxed mt-1" style={{ color: "#245250" }}>{vm.pattern.body}</p>
-                {[...vm.pattern.support, ...vm.pattern.flags].length > 0 && (
-                  <ul className="list-disc pl-5 mt-2 text-[15px] space-y-1" style={{ color: "#245250" }}>
-                    {[...vm.pattern.support, ...vm.pattern.flags].map(x => <li key={x}>{plain(x)}</li>)}
-                  </ul>
+        {/* Card 1: HidroAlly Pattern Reading Summary */}
+        <Panel style={{ background: "var(--care-tone-148)", border: "1.5px solid var(--care-blueGray-200)" }}>
+          <div className="flex flex-col items-center sm:items-start text-center sm:text-left gap-4">
+            <HeartPrismEmblem />
+            <div>
+              <div className="flex flex-wrap items-center justify-center sm:justify-start gap-2">
+                <Eyebrow>HIDROALLY PATTERN READING</Eyebrow>
+                {vm.pattern.confidence !== "none" && (
+                  <span className="text-xs px-2.5 py-0.5 rounded-full bg-[var(--care-pink-100)] font-bold text-[color:var(--care-pink-800)]">
+                    {vm.pattern.confidence} confidence
+                  </span>
                 )}
-                <p className="text-xs mt-2" style={{ color: "#3f6f6c" }}>A pattern reading from your logs, not a medical diagnosis.</p>
               </div>
+              <h3 className="text-xl sm:text-2xl font-bold mt-1 text-[var(--care-blueGray-900)]" style={{ fontFamily: EDITORIAL, fontSize: 28 }}>
+                {vm.pattern.title}
+              </h3>
+              <p className="text-[15px] sm:text-[16px] leading-relaxed mt-2 text-[var(--care-blueGray-800)]">
+                {vm.pattern.body}
+              </p>
             </div>
-          </Panel>
-
-          <TreatmentCard vm={vm} />
-
-          {/* actions */}
-          <div className="grid grid-cols-1 gap-3">
-            <button onClick={() => { try { downloadClinicalReport({ rows, patient: patientFromProfile(profileRow, user), profile }); toast({ title: "Report downloaded", description: "Share it with your dermatologist." }); } catch (err: any) { toast({ title: "Could not create report", description: err?.message || "Please try again.", variant: "destructive" }); } }}
-              className="rounded-[28px] p-4 flex items-center gap-3 text-left text-white shadow-lg" style={{ background: "linear-gradient(135deg,#0f766e,#0891b2)" }}>
-              <FileText className="h-6 w-6 shrink-0" />
-              <div className="flex-1"><p className="font-semibold text-base">Doctor report</p><p className="text-sm opacity-90">Your history, ready to share with a dermatologist.</p></div>
-              <Download className="h-5 w-5" />
-            </button>
-            <button onClick={() => navigate("/hidro-ally")}
-              className="rounded-[28px] p-4 flex items-center gap-3 text-left shadow-lg" style={{ background: "linear-gradient(135deg,#fde68a,#fbcfe8)", color: INK }}>
-              <MessageCircle className="h-6 w-6 shrink-0" />
-              <div className="flex-1"><p className="font-semibold text-base">Talk it through with HidroAlly</p><p className="text-sm">Ask about {vm.leader?.label || "your patterns"}, your timing or what has helped.</p></div>
-              <ChevronRight className="h-5 w-5" />
-            </button>
           </div>
-          <p className="text-xs text-center px-4" style={{ color: "#3f6f6c" }}><Clock className="inline h-3 w-3 mr-1" />Insights are AI-generated from your logs for education only. Always consult a healthcare provider.</p>
-        </div>
-      )}
+        </Panel>
 
-      {sheet !== null && vm.triggers[sheet] && <TriggerSheet vm={vm} index={sheet} setIndex={setSheet} helped={helped} />}
-      {areaSheet !== null && vm.areas[areaSheet] && <AreaSheet vm={vm} index={areaSheet} onClose={() => setAreaSheet(null)} />}
-      {pop && <Popup title={pop.title} onClose={() => setPop(null)}>{pop.body}</Popup>}
+        {/* Card 2: Clinical Evidence & Support */}
+        <Panel style={{ background: "var(--care-tone-148)", border: "1.5px solid var(--care-blueGray-200)" }}>
+          <div className="flex flex-col items-center sm:items-start text-center sm:text-left gap-4">
+            <SparkleEmblem />
+            <div>
+              <Eyebrow>CLINICAL EVIDENCE & SUPPORT</Eyebrow>
+              <h3 className="text-xl sm:text-2xl font-bold mt-1 text-[var(--care-blueGray-900)]" style={{ fontFamily: EDITORIAL, fontSize: 28 }}>
+                Logged Focal Patterns
+              </h3>
+              {[...vm.pattern.support, ...vm.pattern.flags].length > 0 ? (
+                <ul className="list-disc pl-5 mt-3 space-y-1.5 text-[15px] sm:text-[16px] text-[var(--care-blueGray-800)] text-left">
+                  {[...vm.pattern.support, ...vm.pattern.flags].map(x => (
+                    <li key={x}>{plain(x)}</li>
+                  ))}
+                </ul>
+              ) : (
+                <p className="text-[15px] sm:text-[16px] leading-relaxed mt-2 text-[var(--care-blueGray-800)]">
+                  Continue logging episodes and dry days to enrich your personal pattern evidence breakdown.
+                </p>
+              )}
+              <p className="text-xs text-[color:var(--care-coolGray-500)] mt-3 italic">
+                Generated for educational tracking. Not a formal medical diagnosis.
+              </p>
+            </div>
+          </div>
+        </Panel>
+
+      </div>
+
+      {/* Section C: Tailored Daily Care & Prevention Protocol (2-column grid) */}
+      <div className="grid grid-cols-1 md:grid-cols-2 gap-6">
+
+        {/* Card 1: Managing [Top Trigger] with Light Pink Background & Deep Pink Icon */}
+        <Panel style={{ background: "linear-gradient(145deg, var(--care-tone-149) 0%, var(--care-rose-100) 100%)", border: "1.5px solid var(--care-pink-200)" }}>
+          <div className="text-center sm:text-left">
+            <div className="flex justify-center sm:justify-start mb-3">
+              <TriggerDialEmblem />
+            </div>
+            <h3 className="text-xl font-bold text-[var(--care-blueGray-900)] whitespace-normal break-words uppercase tracking-normal" style={{ fontFamily: EDITORIAL, fontSize: 26 }}>
+              {topTrigger ? `MANAGING ${topTrigger.label.toUpperCase()}` : "TRIGGER PREVENTION"}
+            </h3>
+            <p className="text-sm text-[color:var(--care-tone-102)] mt-0.5 font-bold">
+              {topTrigger ? "Your #1 recorded trigger factor" : "General trigger guidance"}
+            </p>
+            <div className="mt-4 space-y-3 text-[15px] sm:text-[16px] text-[var(--care-blueGray-800)]">
+              {topTrigger && TRIGGER_INDEX[topTrigger.id] ? (
+                <>
+                  <div className="p-4 rounded-2xl bg-[var(--care-tone-19)] border border-[var(--care-pink-200)] shadow-sm">
+                    <p className="font-bold text-[color:var(--care-pink-950)] mb-1">What happens:</p>
+                    <p className="leading-relaxed">{plain(TRIGGER_INDEX[topTrigger.id].why)}</p>
+                  </div>
+                  <div className="p-4 rounded-2xl bg-[var(--care-tone-19)] shadow-sm border border-[var(--care-pink-100)]">
+                    <p className="font-bold text-[var(--care-blueGray-900)] mb-1">Pre-emptive steps to try:</p>
+                    <ul className="space-y-1.5 pl-4 list-disc text-[var(--care-blueGray-800)]">
+                      {TRIGGER_INDEX[topTrigger.id].relief.slice(0, 2).map((r, i) => (
+                        <li key={i} className="leading-relaxed">{plain(r)}</li>
+                      ))}
+                    </ul>
+                  </div>
+                </>
+              ) : (
+                <p>Log more episodes with specific triggers to unlock tailored pre-emptive care advice.</p>
+              )}
+            </div>
+          </div>
+        </Panel>
+
+        {/* Card 2: Caring for Primary Zone */}
+        <Panel style={{ background: "var(--care-green-50)", border: "1px solid var(--care-green-200)" }}>
+          <div className="text-center sm:text-left">
+            <div className="flex justify-center sm:justify-start mb-3">
+              <HydroShieldEmblem />
+            </div>
+            <h3 className="text-xl font-bold text-[var(--care-blueGray-900)] whitespace-normal break-words uppercase tracking-normal" style={{ fontFamily: EDITORIAL, fontSize: 26 }}>
+              {topArea ? `CARING FOR ${topArea.label.toUpperCase()}` : "ZONE CARE PROTOCOLS"}
+            </h3>
+            <p className="text-sm text-[color:var(--care-tone-105)] mt-0.5 font-bold">
+              {topArea ? "Primary affected body area" : "General skin barrier care"}
+            </p>
+            <div className="mt-4 space-y-3 text-[15px] sm:text-[16px] text-[var(--care-blueGray-800)]">
+              {areaCare ? (
+                <>
+                  <div className="p-4 rounded-2xl bg-[var(--care-tone-107)] border border-[var(--care-tone-109)] shadow-sm">
+                    <p className="font-bold text-[color:var(--care-emerald-950)] mb-1">Daily Care Routine:</p>
+                    <ul className="space-y-1.5 pl-4 list-disc text-[color:var(--care-emerald-950)]">
+                      {areaCare.care.slice(0, 2).map((c, i) => (
+                        <li key={i} className="leading-relaxed">{c}</li>
+                      ))}
+                    </ul>
+                  </div>
+                  <div className="p-4 rounded-2xl bg-[var(--care-paper)] shadow-sm border border-[var(--care-emerald-100)]">
+                    <p className="font-bold text-[var(--care-blueGray-900)] mb-1">Before it strikes:</p>
+                    <ul className="space-y-1.5 pl-4 list-disc text-[var(--care-blueGray-800)]">
+                      {areaCare.prevent.slice(0, 2).map((p, i) => (
+                        <li key={i} className="leading-relaxed">{p}</li>
+                      ))}
+                    </ul>
+                  </div>
+                </>
+              ) : (
+                <p>Log body areas during episodes to receive tailored zone care protocols.</p>
+              )}
+            </div>
+          </div>
+        </Panel>
+
+      </div>
+
+      {/* Section D: Golden-Brown Textbook with User's Exact Cover Image & 850ms 3D Page Turn */}
+      <p className="text-base leading-relaxed text-foreground">{guide.tier} These are options to discuss with your dermatologist, not instructions for self-treatment.</p>
+      <MedicalTextbook guide={guide} />
+
+      {/* Section E: Clinical Export & Assistant Action Banners */}
+      <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
+        <Button variant="care"
+          onClick={() => {
+            try {
+              downloadClinicalReport({ rows, patient: patientFromProfile(profileRow, user), profile });
+              toast({ title: "Report downloaded", description: "Share this clinical export with your dermatologist." });
+            } catch (err: any) {
+              toast({ title: "Could not create report", description: err?.message || "Please try again.", variant: "destructive" });
+            }
+          }}
+          className="rounded-[28px] p-5 flex items-center gap-4 text-left text-[color:var(--care-paper)] shadow-lg transition-transform active:scale-[.99]"
+          style={{ background: "linear-gradient(135deg,var(--care-blueGray-900),var(--care-blueGray-700))" }}
+        >
+          <FileText className="h-7 w-7 shrink-0 text-[color:var(--care-amber-300)]" />
+          <div className="flex-1 min-w-0">
+            <p className="font-bold text-lg" style={{ fontFamily: EDITORIAL, fontSize: 20 }}>Doctor Report PDF</p>
+            <p className="text-sm text-[color:var(--care-blueGray-200)] opacity-90" style={{ fontFamily: BODY }}>Export your structured clinical history for your next visit.</p>
+          </div>
+          <Download className="h-5 w-5 shrink-0 text-[color:var(--care-amber-300)]" />
+        </Button>
+
+        <Button variant="care"
+          onClick={() => navigate("/hidro-ally")}
+          className="rounded-[28px] p-5 flex items-center gap-4 text-left shadow-lg transition-transform active:scale-[.99]"
+          style={{ background: "linear-gradient(135deg,var(--care-amber-100),var(--care-amber-200))", color: INK }}
+        >
+          <Sparkles className="h-7 w-7 shrink-0 text-[color:var(--care-amber-800)]" />
+          <div className="flex-1 min-w-0">
+            <p className="font-bold text-lg" style={{ fontFamily: EDITORIAL, fontSize: 20 }}>Talk with HidroAlly</p>
+            <p className="text-sm text-[color:var(--care-tone-112)]" style={{ fontFamily: BODY }}>Ask questions about your patterns, daily triggers, and care routines.</p>
+          </div>
+          <MessageCircle className="h-5 w-5 shrink-0 text-[color:var(--care-amber-800)]" />
+        </Button>
+      </div>
+
+      <p className="text-xs text-center text-[color:var(--care-coolGray-500)] px-4 pt-2 pb-6">
+        <Clock className="inline h-3 w-3 mr-1" />
+        Care Guide insights are AI-generated from your personal logs for educational support only. Always consult a qualified healthcare professional.
+      </p>
     </>
   );
 };

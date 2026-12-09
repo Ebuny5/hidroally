@@ -9,3 +9,6 @@
 - Native push devices register through the register_native_device RPC on first open, signed in or not, and sign-out only unbinds the account via unbind_native_device — closed-app climate alerts must never depend on login.
 - Android launcher icons and splash screens live in native/android/res/ and the workflow copies them over Capacitor's defaults — the generated android/ project is not committed.
 - Native update banner compares the Play versionCode with latestBuild in public/app-version.json, fetched from the published site with CapacitorHttp — the site sends no CORS headers and versionName is CI-generated.
+
+- Analytics and Insights share read-only guest preview fixtures; signed-in histories always take precedence and samples are never saved — prevents synthetic data from becoming patient records.
+- Imported care-page colors and animations use shared global CSS tokens and the care Button variant — preserves the uploaded designs without bypassing the design system.
