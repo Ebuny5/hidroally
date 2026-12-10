@@ -29,6 +29,8 @@ import { buildSamplePreviewEpisodes, selectEpisodeRows } from "@/features/insigh
 const DISPLAY = "'Fraunces', Georgia, serif";
 const EDITORIAL = "'Cormorant Garamond', Georgia, serif";
 const BODY = "'DM Sans', system-ui, sans-serif";
+const TITLE = "'Cinzel Decorative', 'Cormorant Garamond', Georgia, serif";
+const SCRIPT = "'Playfair Display', 'Cormorant Garamond', Georgia, serif";
 const INK = "var(--care-lagoon-ink)";
 
 const Panel = ({ children, className = "", style }: { children: React.ReactNode; className?: string; style?: React.CSSProperties }) => (
@@ -413,7 +415,7 @@ const Insights = () => {
   useEffect(() => {
     if (document.getElementById("care-guide-fonts")) return;
     const link = document.createElement("link"); link.id = "care-guide-fonts"; link.rel = "stylesheet";
-    link.href = "https://fonts.googleapis.com/css2?family=DM+Sans:wght@400;500;600;700&family=Fraunces:wght@500;600&family=Cormorant+Garamond:wght@600;700&display=swap";
+    link.href = "https://fonts.googleapis.com/css2?family=DM+Sans:wght@400;500;600;700&family=Fraunces:wght@500;600&family=Cormorant+Garamond:wght@600;700&family=Cinzel+Decorative:wght@700;900&family=Playfair+Display:ital,wght@1,500;1,600&display=swap";
     document.head.appendChild(link);
   }, []);
   useEffect(() => { trackAction("growth_radar_views"); }, [trackAction]);
@@ -438,12 +440,14 @@ const Insights = () => {
     <AppLayout>
       <div className="care-page relative isolate w-full min-h-screen pb-28 py-8 px-4 sm:px-6 lg:px-8 max-w-5xl mx-auto" style={{ fontFamily: BODY, color: "var(--care-blueGray-800)", backgroundColor: "var(--care-page)" }}>
 
-        {/* Top Page Title Header (Styled Editorial UPPERCASE "CLINICAL CARE GUIDE" in Cormorant Garamond, no duplicates) */}
+        {/* Page title: CLINICAL over CARE GUIDE in one display face, tagline in a second italic face */}
         <div className="text-center mb-8">
-          <h1 className="text-3xl sm:text-4xl break-words font-bold tracking-normal text-[var(--care-blueGray-900)] uppercase" style={{ fontFamily: EDITORIAL }}>
-            CLINICAL CARE GUIDE
+          <h1 className="care-guide-title uppercase" style={{ fontFamily: TITLE }}>
+            <span className="block text-[40px] sm:text-6xl font-black leading-none tracking-[0.08em]">Clinical</span>
+            <span className="block mt-2 text-[27px] sm:text-4xl font-bold leading-none tracking-[0.14em]">Care Guide</span>
           </h1>
-          <p className="text-[15px] sm:text-[16px] mt-2 max-w-2xl mx-auto font-medium text-[var(--care-blueGray-700)]" style={{ fontFamily: BODY }}>
+          <div className="care-guide-rule mx-auto mt-4" aria-hidden="true" />
+          <p className="text-[18px] sm:text-[20px] leading-snug mt-4 max-w-2xl mx-auto italic font-medium text-[color:var(--care-violet-800)]" style={{ fontFamily: SCRIPT }}>
             Personalized clinical pattern reading and daily care guidance based on your logs.
           </p>
         </div>
@@ -483,16 +487,9 @@ const Insights = () => {
     <>
       {/* Section A: Clinical Care Brief Hero Banner (Deep Purple Gradient: #2E1065 to #581C87 to #3B0764) */}
       <div className="rounded-[32px] p-6 sm:p-8 text-[color:var(--care-paper)] shadow-xl relative overflow-hidden text-center" style={{ background: "linear-gradient(135deg, var(--care-violet-950) 0%, var(--care-purple-900) 55%, var(--care-purple-950) 100%)", border: "1.5px solid var(--care-tone-147)" }}>
-        <Eyebrow light>CLINICAL CARE BRIEF</Eyebrow>
+        <p className="text-[17px] sm:text-2xl font-bold tracking-[0.06em] whitespace-nowrap uppercase text-[color:var(--care-amber-200)]" style={{ fontFamily: TITLE }}>Clinical Care Brief</p>
 
-        {/* Styled UPPERCASE Editorial Serif Header Typography inside Hero Banner */}
-        <div className="mt-2 mb-3">
-          <h2 className="text-2xl sm:text-4xl font-bold tracking-normal text-[color:var(--care-paper)] uppercase" style={{ fontFamily: EDITORIAL }}>
-            CLINICAL CARE GUIDE
-          </h2>
-        </div>
-
-        <p className="text-sm sm:text-base text-[color:var(--care-tone-97)] mt-2 max-w-xl mx-auto" style={{ fontFamily: BODY }}>
+        <p className="text-sm sm:text-base text-[color:var(--care-tone-97)] mt-3 max-w-xl mx-auto" style={{ fontFamily: BODY }}>
           {vm.hero.sub}
         </p>
 
@@ -610,30 +607,30 @@ const Insights = () => {
         </Panel>
 
         {/* Card 2: Caring for Primary Zone */}
-        <Panel style={{ background: "var(--care-green-50)", border: "1px solid var(--care-green-200)" }}>
+        <Panel className="care-zone-card">
           <div className="text-center sm:text-left">
             <div className="flex justify-center sm:justify-start mb-3">
               <HydroShieldEmblem />
             </div>
-            <h3 className="text-xl font-bold text-[var(--care-blueGray-900)] whitespace-normal break-words uppercase tracking-normal" style={{ fontFamily: EDITORIAL, fontSize: 26 }}>
+            <h3 className="text-xl font-bold text-[color:var(--care-indigo-950)] whitespace-normal break-words uppercase tracking-normal" style={{ fontFamily: EDITORIAL, fontSize: 26 }}>
               {topArea ? `CARING FOR ${topArea.label.toUpperCase()}` : "ZONE CARE PROTOCOLS"}
             </h3>
-            <p className="text-sm text-[color:var(--care-tone-105)] mt-0.5 font-bold">
+            <p className="text-sm text-[color:var(--care-violet-700)] mt-0.5 font-bold">
               {topArea ? "Primary affected body area" : "General skin barrier care"}
             </p>
             <div className="mt-4 space-y-3 text-[15px] sm:text-[16px] text-[var(--care-blueGray-800)]">
               {areaCare ? (
                 <>
-                  <div className="p-4 rounded-2xl bg-[var(--care-tone-107)] border border-[var(--care-tone-109)] shadow-sm">
-                    <p className="font-bold text-[color:var(--care-emerald-950)] mb-1">Daily Care Routine:</p>
-                    <ul className="space-y-1.5 pl-4 list-disc text-[color:var(--care-emerald-950)]">
+                  <div className="p-4 rounded-2xl bg-[var(--care-paper)] border border-[var(--care-violet-200)] shadow-sm">
+                    <p className="font-bold text-[color:var(--care-violet-800)] mb-1">Daily Care Routine:</p>
+                    <ul className="space-y-1.5 pl-4 list-disc text-[var(--care-blueGray-800)]">
                       {areaCare.care.slice(0, 2).map((c, i) => (
                         <li key={i} className="leading-relaxed">{c}</li>
                       ))}
                     </ul>
                   </div>
-                  <div className="p-4 rounded-2xl bg-[var(--care-paper)] shadow-sm border border-[var(--care-emerald-100)]">
-                    <p className="font-bold text-[var(--care-blueGray-900)] mb-1">Before it strikes:</p>
+                  <div className="p-4 rounded-2xl bg-[var(--care-paper)] shadow-sm border border-[var(--care-violet-200)]">
+                    <p className="font-bold text-[color:var(--care-violet-800)] mb-1">Before it strikes:</p>
                     <ul className="space-y-1.5 pl-4 list-disc text-[var(--care-blueGray-800)]">
                       {areaCare.prevent.slice(0, 2).map((p, i) => (
                         <li key={i} className="leading-relaxed">{p}</li>

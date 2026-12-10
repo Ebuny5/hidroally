@@ -546,6 +546,9 @@ body {
   --care-tone-153: rgba(0,0,0,0.22);
   --care-tone-154: rgba(0,0,0,0.15);
   --care-tone-155: #4A2208;
+  --care-zone-sky: #DFF1FF;
+  --care-zone-lilac: #EFE6FF;
+  --care-zone-blush: #FFE9F4;
   --care-tone-156: #7C3A10;
   --care-tone-157: #5C2D0C;
   --care-tone-158: rgba(45, 20, 4, 0.48);
@@ -652,6 +655,27 @@ body {
   0% { opacity: 0; }
   100% { opacity: 1; }
 }
+.care-guide-title {
+  background: linear-gradient(100deg, var(--care-violet-950) 0%, var(--care-violet-600) 48%, var(--care-pink-700) 100%);
+  -webkit-background-clip: text;
+  background-clip: text;
+  color: transparent;
+  -webkit-text-fill-color: transparent;
+}
+.care-guide-rule {
+  width: 120px;
+  height: 3px;
+  border-radius: 999px;
+  background: linear-gradient(90deg, transparent, var(--care-violet-500), var(--care-pink-600), transparent);
+}
+.care-page .care-zone-card {
+  background:
+    radial-gradient(circle at 12% 0%, var(--care-zone-blush) 0%, transparent 46%),
+    radial-gradient(circle at 100% 100%, var(--care-zone-sky) 0%, transparent 55%),
+    linear-gradient(160deg, var(--care-zone-sky) 0%, var(--care-zone-lilac) 100%);
+  border: 1.5px solid var(--care-violet-200);
+}
+
 .book-text-body {
   font-size: 15px;
   line-height: 1.65;
