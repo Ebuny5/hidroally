@@ -5,7 +5,7 @@ import playbookCover from "@/assets/treatment-discussion-playbook.jpg";
  * light ash background for pattern reading and clinical evidence cards (side-by-side 2-column grid),
  * and dynamic log-driven personalization.
  */
-import React, { useState, useMemo, useEffect } from "react";
+import React, { useState, useMemo, useEffect, useRef } from "react";
 import { useNavigate } from "react-router-dom";
 import {
   FileText, HeartPulse, MessageCircle, Download, Clock, Sparkles
@@ -62,20 +62,24 @@ function MedicalTextbook({ guide }: { guide: any }) {
     setTimeout(() => { setIsOpen(true); setOpening(false); }, 650);
   };
 
+  const bookTop = useRef<HTMLDivElement>(null);
   const changePage = (nextPage: number) => {
     if (nextPage === page || animating) return;
+    // Bring the top of the book into view so the turning page and the new heading are readable.
+    bookTop.current?.scrollIntoView({ block: "start", behavior: prefersStill() ? "auto" : "smooth" });
     if (prefersStill()) { setPage(nextPage); return; }
     if (nextPage > page) {
       setTurn({ sheet: page, dir: "next" });
       setPage(nextPage);
-      setTimeout(() => setTurn(null), 700);
+      setTimeout(() => setTurn(null), 900);
     } else {
       setTurn({ sheet: nextPage, dir: "prev" });
-      setTimeout(() => { setPage(nextPage); setTurn(null); }, 700);
+      setTimeout(() => { setPage(nextPage); setTurn(null); }, 900);
     }
   };
 
-  const tabs = ["Palms", "Face", "Feet & Soles", "Chest", "Checklist"];
+  const pageNames = ["Palms", "Face", "Feet & Soles", "Chest", "Checklist"];
+  const LAST_PAGE = pageNames.length - 1;
 
   const renderPage = (p: number) => (
     <>
@@ -239,35 +243,33 @@ function MedicalTextbook({ guide }: { guide: any }) {
         </Button>
         </div>
       ) : (
-        <div className="hardcover-shell relative care-book-reveal">
+        <div ref={bookTop} className="hardcover-shell relative care-book-reveal scroll-mt-24">
           <div className="relative rounded-2xl bg-[var(--care-tone-116)] border border-[var(--care-tone-117)] shadow-2xl overflow-hidden stacked-pages">
 
-            <div className="bg-[var(--care-tone-118)] border-b border-[var(--care-tone-117)] px-4 sm:px-6 py-3.5 flex flex-wrap items-center justify-between gap-3">
-              <div className="flex items-center gap-3">
-                <span className="w-9 h-9 rounded-xl bg-[var(--care-amber-900)] text-[color:var(--care-amber-100)] flex items-center justify-center font-bold text-base shadow-sm">📖</span>
-                <div>
-                  <h4 className="font-bold text-[var(--care-blueGray-900)] text-base" style={{ fontFamily: DISPLAY, fontSize: 20 }}>Treatment Discussion Playbook</h4>
-                  <p className="text-xs text-[color:var(--care-coolGray-600)] font-medium">Chapter {page + 1} of 5 · Hardcover Edition</p>
-                </div>
+            <div className="bg-[var(--care-tone-118)] border-b border-[var(--care-tone-117)] px-3 sm:px-6 py-3.5 space-y-3">
+              <div className="grid grid-cols-2 gap-3 sm:gap-6">
+                <Button variant="care"
+                  onClick={() => changePage(Math.max(0, page - 1))}
+                  disabled={page === 0 || animating}
+                  className="w-full px-2 py-3 rounded-2xl bg-[var(--care-paper)] border border-[var(--care-tone-117)] text-[color:var(--care-coolGray-900)] text-[13px] sm:text-[15px] font-semibold whitespace-nowrap disabled:opacity-40 shadow-sm hover:bg-[var(--care-coolGray-50)] transition-all active:scale-95"
+                >
+                  ← Previous Page
+                </Button>
+                <Button variant="care"
+                  onClick={() => changePage(Math.min(LAST_PAGE, page + 1))}
+                  disabled={page === LAST_PAGE || animating}
+                  className="w-full px-2 py-3 rounded-2xl bg-[var(--care-amber-900)] text-[color:var(--care-amber-50)] text-[13px] sm:text-[15px] font-semibold whitespace-nowrap disabled:opacity-40 shadow-md hover:bg-[var(--care-amber-800)] transition-all active:scale-95"
+                >
+                  Next Page →
+                </Button>
               </div>
-
-              <div className="flex w-full flex-wrap items-center gap-6 pb-1 sm:pb-0">
-                {tabs.map((tab, idx) => (
-                  <Button variant="care"
-                    key={tab}
-                    onClick={() => changePage(idx)}
-                    className={`px-3.5 py-1.5 rounded-lg text-xs font-bold transition-all shrink-0 ${
-                      page === idx
-                        ? "bg-[var(--care-amber-900)] text-[color:var(--care-amber-50)] shadow-md scale-105"
-                        : "bg-[var(--care-tone-119)] text-[color:var(--care-coolGray-700)] hover:bg-[var(--care-tone-120)]"
-                    }`}
-                  >
-                    {tab}
-                  </Button>
-                ))}
+              <div className="flex items-center justify-between gap-3">
+                <p aria-live="polite" className="text-xs font-bold text-[color:var(--care-coolGray-700)] uppercase tracking-normal">
+                  {pageNames[page]} · Page {page + 1} of {LAST_PAGE + 1}
+                </p>
                 <Button variant="care"
                   onClick={() => setIsOpen(false)}
-                  className="px-3.5 py-1.5 rounded-lg text-xs font-semibold bg-[var(--care-coolGray-200)] text-[color:var(--care-coolGray-700)] hover:bg-[var(--care-coolGray-300)] ml-2 shadow-sm"
+                  className="px-3.5 py-1.5 rounded-lg text-xs font-semibold bg-[var(--care-coolGray-200)] text-[color:var(--care-coolGray-700)] hover:bg-[var(--care-coolGray-300)] shadow-sm"
                 >
                   Close Book
                 </Button>
@@ -284,26 +286,6 @@ function MedicalTextbook({ guide }: { guide: any }) {
                   {renderPage(turn.sheet)}
                 </div>
               )}
-            </div>
-
-            <div className="bg-[var(--care-tone-118)] border-t border-[var(--care-tone-117)] px-4 sm:px-10 py-5 flex flex-wrap gap-6 items-center justify-between">
-              <Button variant="care"
-                onClick={() => changePage(Math.max(0, page - 1))}
-                disabled={page === 0 || animating}
-                className="px-6 py-3 rounded-2xl bg-[var(--care-paper)] border border-[var(--care-tone-117)] text-[color:var(--care-coolGray-900)] text-[15px] font-semibold disabled:opacity-40 shadow-sm hover:bg-[var(--care-coolGray-50)] transition-all active:scale-95"
-              >
-                ← Previous Page
-              </Button>
-              <span className="text-xs font-bold text-[color:var(--care-coolGray-700)] uppercase tracking-normal hidden sm:inline">
-                {tabs[page]} · Page {page + 1} of 5
-              </span>
-              <Button variant="care"
-                onClick={() => changePage(Math.min(4, page + 1))}
-                disabled={page === 4 || animating}
-                className="px-6 py-3 rounded-2xl bg-[var(--care-amber-900)] text-[color:var(--care-amber-50)] text-[15px] font-semibold disabled:opacity-40 shadow-md hover:bg-[var(--care-amber-800)] transition-all active:scale-95"
-              >
-                Next Page →
-              </Button>
             </div>
 
           </div>
