@@ -138,6 +138,17 @@ export function describeDrivers(temperature: number, humidity: number, uv: numbe
   return `Warm conditions (${temperature.toFixed(1)}°C, ${humidity.toFixed(0)}% humidity) raise sweat load.${sun}`;
 }
 
+/** Home banner tip for a high-risk day; names humidity only when the air really is humid. */
+export function highRiskTip(temperature?: number, humidity?: number): string {
+  if (temperature == null || humidity == null) return "High sweat risk today — carry cooling wipes and stay hydrated";
+  const hot = temperature >= 30;
+  const humid = humidity >= 65;
+  if (hot && humid) return "Hot and humid today — carry cooling wipes and stay hydrated";
+  if (humid) return "High humidity today — carry cooling wipes and stay hydrated";
+  if (hot) return "High heat today — stay in the shade where you can and stay hydrated";
+  return "High sweat risk today — carry cooling wipes and stay hydrated";
+}
+
 export function calculateSweatRiskV2(input: SweatRiskInput): SweatRiskResult {
   const { temperature, humidity, uvIndex, sky = 'unknown', edaValue, isSimulated, weatherId } = input;
 

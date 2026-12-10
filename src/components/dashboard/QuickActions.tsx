@@ -4,6 +4,7 @@ import { useAuth } from "@/contexts/AuthContext";
 import { useProfile } from "@/hooks/useProfile";
 import { useEpisodes } from "@/hooks/useEpisodes";
 import { useClimateData } from "@/hooks/useClimateData";
+import { highRiskTip } from "@/utils/sweatRiskCalculator";
 import { gaugeHDSS } from "@/utils/hdssGauger";
 import { CURRENT_HDSS_KEY, LAST_LOG_TIME_KEY } from "@/services/LoggingReminderService";
 import { Thermometer, Droplets, Sun, Wind, RefreshCw, ChevronRight, AlertTriangle, Shield, Loader2, Activity, Heart } from "lucide-react";
@@ -243,7 +244,7 @@ const WarriorLaunchpad = () => {
   const { user }    = useAuth();
   const { profile } = useProfile();
   const { episodes, refetch: refetchEpisodes } = useEpisodes();
-  const { sweatRisk } = useClimateData();
+  const { sweatRisk, weather: bannerWeather } = useClimateData();
   const { consistencyPercentage: trackingConsistencyPercentage, trackAction } = useEngagement();
 
   useEffect(() => {
@@ -307,9 +308,9 @@ const WarriorLaunchpad = () => {
       return { icon: msg.icon, text: msg.text.replace("{firstName || 'Warrior'}", (profile as any)?.first_name || 'Warrior') };
     }
     if (sweatRisk === "extreme") return { icon: "⚠️", text: "Extreme sweat risk today — consider rescheduling outdoor plans" };
-    if (sweatRisk === "high") return { icon: "🌡️", text: "High humidity today — carry cooling wipes and stay hydrated" };
+    if (sweatRisk === "high") return { icon: "🌡️", text: highRiskTip(bannerWeather?.temperature, bannerWeather?.humidity) };
     return { icon: "💡", text: isMissedCheckIn ? "Check out your insights & recommendations today" : rawWarriorInsight.message };
-  }, [sweatRisk, isMissedCheckIn, rawWarriorInsight.message, episodes.length, (profile as any)?.first_name]);
+  }, [sweatRisk, bannerWeather?.temperature, bannerWeather?.humidity, isMissedCheckIn, rawWarriorInsight.message, episodes.length, (profile as any)?.first_name]);
 
   const tip = COMMUNITY_TIPS[tipIndex];
 

@@ -209,6 +209,14 @@ function MedicalTextbook({ guide }: { guide: any }) {
                       </section>
                     ))}
                     <p className="text-xs text-[color:var(--care-coolGray-500)] italic mt-6">{GUIDE_SOURCES}</p>
+                    <div className="flex justify-end pt-2">
+                      <Button variant="care"
+                        onClick={() => setIsOpen(false)}
+                        className="px-6 py-3 rounded-2xl bg-[var(--care-amber-900)] text-[color:var(--care-amber-50)] text-[15px] font-semibold shadow-md hover:bg-[var(--care-amber-800)] transition-all active:scale-95"
+                      >
+                        Close Book
+                      </Button>
+                    </div>
                   </div>
                 </div>
               )}
@@ -246,7 +254,7 @@ function MedicalTextbook({ guide }: { guide: any }) {
         <div ref={bookTop} className="hardcover-shell relative care-book-reveal scroll-mt-24">
           <div className="relative rounded-2xl bg-[var(--care-tone-116)] border border-[var(--care-tone-117)] shadow-2xl overflow-hidden stacked-pages">
 
-            <div className="bg-[var(--care-tone-118)] border-b border-[var(--care-tone-117)] px-3 sm:px-6 py-3.5 space-y-3">
+            <div className="bg-[var(--care-tone-118)] border-b border-[var(--care-tone-117)] px-3 sm:px-6 py-3.5">
               <div className="grid grid-cols-2 gap-3 sm:gap-6">
                 <Button variant="care"
                   onClick={() => changePage(Math.max(0, page - 1))}
@@ -261,17 +269,6 @@ function MedicalTextbook({ guide }: { guide: any }) {
                   className="w-full px-2 py-3 rounded-2xl bg-[var(--care-amber-900)] text-[color:var(--care-amber-50)] text-[13px] sm:text-[15px] font-semibold whitespace-nowrap disabled:opacity-40 shadow-md hover:bg-[var(--care-amber-800)] transition-all active:scale-95"
                 >
                   Next Page →
-                </Button>
-              </div>
-              <div className="flex items-center justify-between gap-3">
-                <p aria-live="polite" className="text-xs font-bold text-[color:var(--care-coolGray-700)] uppercase tracking-normal">
-                  {pageNames[page]} · Page {page + 1} of {LAST_PAGE + 1}
-                </p>
-                <Button variant="care"
-                  onClick={() => setIsOpen(false)}
-                  className="px-3.5 py-1.5 rounded-lg text-xs font-semibold bg-[var(--care-coolGray-200)] text-[color:var(--care-coolGray-700)] hover:bg-[var(--care-coolGray-300)] shadow-sm"
-                >
-                  Close Book
                 </Button>
               </div>
             </div>
