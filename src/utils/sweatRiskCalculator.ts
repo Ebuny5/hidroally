@@ -149,28 +149,47 @@ export function highRiskTip(temperature?: number, humidity?: number): string {
   return "High sweat risk today — carry cooling wipes and stay hydrated";
 }
 
-/** Home banner advice for every risk level; names heat or humidity only when the reading supports it. */
+/** Eligible banner messages only: humidity-specific advice never enters a dry-air rotation. */
+export function riskBannerOptions(
+  level: SweatRiskLevel,
+  temperature?: number,
+  humidity?: number,
+): { icon: string; text: string }[] {
+  const hot = temperature != null && Number.isFinite(temperature) && temperature >= 30;
+  const humid = humidity != null && Number.isFinite(humidity) && humidity >= 65;
+
+  if (level === 'extreme') {
+    const options = [{ icon: '⚠️', text: 'Extreme thermal strain today. Prioritize resting in cool spaces, avoid heavy exertion, and protect your body.' }];
+    if (hot) options.unshift({ icon: '⚠️', text: humid
+      ? 'Severe heat and humidity. Reschedule outdoor plans if possible, and stay in air-conditioned or well-ventilated spaces.'
+      : 'Severe heat today. Avoid the midday sun, sip cool water often, and move outdoor plans if possible.' });
+    return options;
+  }
+  if (level === 'high') {
+    const options = [{ icon: '🌡️', text: 'Elevated sweat load today. Prepare your cooling toolkit, and take quiet breaks between demanding tasks.' }];
+    if (humid) options.unshift({ icon: '💨', text: 'Heavy humidity today. Carry cooling wipes, keep airflow around you, and drink cool water.' });
+    else if (hot) options.unshift({ icon: '🌡️', text: 'High heat today. Seek shade when outdoors, carry cooling wipes, and stay well-hydrated.' });
+    if (humid) options.push({ icon: '💨', text: 'Heavy humidity today. Carry a small towel and stay hydrated.' });
+    return options;
+  }
+  if (level === 'moderate') {
+    return [{ icon: humid ? '💨' : '🧢', text: humid
+      ? 'Humid air today. Stay mindful of your triggers, and keep a fan or good airflow nearby.'
+      : "It's warm today. Stay mindful of your triggers, wear breathable fabrics, and stay hydrated." }];
+  }
+  return [{ icon: '🌿', text: 'Low sweat risk today — conditions are comfortable. A good day to log how your skin feels' }];
+}
+
+/** Advance cyclically within the current risk's climate-eligible messages. */
 export function riskBannerTip(
   level: SweatRiskLevel,
   temperature?: number,
   humidity?: number,
+  rotationStep = 0,
 ): { icon: string; text: string } {
-  const known = temperature != null && humidity != null;
-  const hot = known && temperature >= 30;
-  const humid = known && humidity >= 65;
-
-  if (level === 'extreme') {
-    if (hot && humid) return { icon: '⚠️', text: 'Extreme sweat risk — hot and humid. Stay somewhere cool with airflow and move outdoor plans if you can' };
-    if (hot) return { icon: '⚠️', text: 'Extreme heat today — stay somewhere cool, drink water often and move outdoor plans if you can' };
-    return { icon: '⚠️', text: 'Extreme sweat risk today — stay somewhere cool and move outdoor plans if you can' };
-  }
-  if (level === 'high') return { icon: '🌡️', text: highRiskTip(temperature, humidity) };
-  if (level === 'moderate') {
-    if (humid) return { icon: '💨', text: 'Moderate sweat risk — the air is humid. Keep a fan or airflow near you and wear breathable clothes' };
-    if (known) return { icon: '🧢', text: 'Moderate sweat risk — it is warm today. Wear light, breathable clothes and keep water with you' };
-    return { icon: '🧢', text: 'Moderate sweat risk today — wear light, breathable clothes and keep water with you' };
-  }
-  return { icon: '🌿', text: 'Low sweat risk today — conditions are comfortable. A good day to log how your skin feels' };
+  const options = riskBannerOptions(level, temperature, humidity);
+  const step = Number.isFinite(rotationStep) ? Math.max(0, Math.floor(rotationStep)) : 0;
+  return options[step % options.length];
 }
 
 export function calculateSweatRiskV2(input: SweatRiskInput): SweatRiskResult {

@@ -16,3 +16,5 @@
 - Care-page calendar days use the care-calendar-day class (56px tall, shared width) — seven weekday columns must fit a 360px phone without sideways scrolling.
 - Episode saves refresh shared history before advice; history filters accept empty searches and distinguish dry entries from severity ratings — prevents newly saved dry periods disappearing.
 - Dry-day guidance uses reported factors and notes without inferring treatments or physiological confirmation — a dry period does not establish its cause.
+
+- Home risk advice cycles every 15 visible seconds through climate-eligible messages in sweatRiskCalculator; resets on climate changes and excludes simulated weather — keeps rotation accurate without changing risk classification or push rules.

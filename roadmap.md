@@ -15,3 +15,5 @@ Current verification: 11 Edge Function tests and 7 sensor/climate tests passed; 
 - [x] Replace Analytics and Insights with uploaded designs and connect the exact book cover; four preview-separation tests passed. Chart filters, all five playbook chapters, and PDF export passed at 360px and 1280px with no runtime errors or horizontal overflow. Signed-in history verification is unavailable because this external Supabase project cannot provide an injectable session.
 - [x] Fix dry-day history refresh/filtering and context-grounded guidance; 13 focused regression tests passed and preview build OK.
 - [ ] Verify dry-day save-to-history in the user's account; blocked because this external Supabase project cannot supply a signed-in testing session.
+
+- [x] Apply final home subtitle and climate-eligible rotating risk advice; 11 tests passed, preview build OK, and subtitle verified at 360px. Signed-in banner rotation remains unverified because the external Supabase project has no injectable session.

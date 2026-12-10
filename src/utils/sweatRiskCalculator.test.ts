@@ -1,5 +1,6 @@
+import { deepStrictEqual, notDeepStrictEqual } from 'node:assert';
 import { describe, it, expect } from 'bun:test';
-import { calculateSweatRiskV2, highRiskTip, riskBannerTip } from './sweatRiskCalculator';
+import { calculateSweatRiskV2, highRiskTip, riskBannerTip, riskBannerOptions } from './sweatRiskCalculator';
 
 describe('humid evaporative block', () => {
   it('25°C with 95% humidity is Moderate, not Low', () => {
@@ -29,19 +30,42 @@ describe('home banner tip matches real driver', () => {
   });
 });
 
-describe('home banner advice per risk level', () => {
-  it('moderate at 29.2°C and 36% humidity gives warm-day advice without blaming humidity', () => {
-    const t = riskBannerTip('moderate', 29.2, 36).text;
-    expect(t.includes('Moderate sweat risk')).toBe(true);
-    expect(t.toLowerCase().includes('humid')).toBe(false);
+describe('climate-eligible home banner rotation', () => {
+  it('high risk in dry heat rotates two options and wraps', () => {
+    const options = riskBannerOptions('high', 33.4, 27);
+    expect(options.length).toBe(2);
+    deepStrictEqual(riskBannerTip('high', 33.4, 27, 0), options[0]);
+    deepStrictEqual(riskBannerTip('high', 33.4, 27, 1), options[1]);
+    deepStrictEqual(riskBannerTip('high', 33.4, 27, 2), options[0]);
   });
-  it('moderate at 25°C and 80% humidity names the humid air', () => {
-    expect(riskBannerTip('moderate', 25, 80).text.includes('humid')).toBe(true);
+  it('high risk in humid air cycles all three options', () => {
+    const options = riskBannerOptions('high', 33, 80);
+    expect(options.length).toBe(3);
+    expect(new Set(options.map(tip => tip.text)).size).toBe(3);
+    for (let step = 0; step < 6; step++) {
+      deepStrictEqual(riskBannerTip('high', 33, 80, step), options[step % 3]);
+    }
   });
-  it('extreme, high and low each give their own advice', () => {
-    expect(riskBannerTip('extreme', 36, 30).text.includes('Extreme heat')).toBe(true);
-    expect(riskBannerTip('high', 33.4, 27).text.includes('High heat')).toBe(true);
-    expect(riskBannerTip('low', 22, 40).text.includes('Low sweat risk')).toBe(true);
-    expect(riskBannerTip('safe', 20, 40).text.includes('Low sweat risk')).toBe(true);
+  it('humidity-only third option is eligible at 65%, not below', () => {
+    expect(riskBannerOptions('high', 33, 64.9).length).toBe(2);
+    expect(riskBannerOptions('high', 33, 65).length).toBe(3);
+  });
+  it('moderate keeps the one climate-matching variant instead of rotating incompatible advice', () => {
+    expect(riskBannerOptions('moderate', 29.2, 36).length).toBe(1);
+    deepStrictEqual(riskBannerTip('moderate', 29.2, 36, 10), riskBannerTip('moderate', 29.2, 36, 0));
+    notDeepStrictEqual(riskBannerTip('moderate', 29.2, 36), riskBannerTip('moderate', 29.2, 80));
+  });
+  it('extreme cycles both options with the heat variant matching humidity', () => {
+    for (const humidity of [27, 80]) {
+      const options = riskBannerOptions('extreme', 36, humidity);
+      expect(options.length).toBe(2);
+      deepStrictEqual(riskBannerTip('extreme', 36, humidity, 1), options[1]);
+      deepStrictEqual(riskBannerTip('extreme', 36, humidity, 2), options[0]);
+    }
+    notDeepStrictEqual(riskBannerTip('extreme', 36, 27), riskBannerTip('extreme', 36, 80));
+  });
+  it('does not invent severe heat for an extreme rating without hot readings', () => {
+    expect(riskBannerOptions('extreme', 25, 80).length).toBe(1);
+    expect(riskBannerOptions('extreme').length).toBe(1);
   });
 });

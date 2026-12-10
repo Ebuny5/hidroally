@@ -272,6 +272,16 @@ const WarriorLaunchpad = () => {
     return () => clearInterval(interval);
   }, []);
 
+  const [riskTipStep, setRiskTipStep] = useState(0);
+  useEffect(() => {
+    setRiskTipStep(0);
+    if (!sweatRisk || !bannerWeather || bannerWeather.isSimulated) return;
+    const timer = window.setInterval(() => {
+      if (document.visibilityState === "visible") setRiskTipStep(step => step + 1);
+    }, 15000);
+    return () => window.clearInterval(timer);
+  }, [sweatRisk, bannerWeather?.isSimulated, bannerWeather?.temperature, bannerWeather?.humidity]);
+
   const [tipIndex] = useState(() => Math.floor(Math.random() * COMMUNITY_TIPS.length));
   const [quickLogOpen, setQuickLogOpen] = useState(false);
   const [quickHDSS, setQuickHDSS] = useState<SeverityLevel | null>(null);
@@ -307,9 +317,9 @@ const WarriorLaunchpad = () => {
       const msg = FIRST_TIMER_ONBOARDING_MESSAGES[index];
       return { icon: msg.icon, text: msg.text.replace("{firstName || 'Warrior'}", (profile as any)?.first_name || 'Warrior') };
     }
-    if (sweatRisk && bannerWeather && !bannerWeather.isSimulated) return riskBannerTip(sweatRisk, bannerWeather?.temperature, bannerWeather?.humidity);
+    if (sweatRisk && bannerWeather && !bannerWeather.isSimulated) return riskBannerTip(sweatRisk, bannerWeather?.temperature, bannerWeather?.humidity, riskTipStep);
     return { icon: "💡", text: isMissedCheckIn ? "Open your Care Guide for today's recommendations" : rawWarriorInsight.message };
-  }, [sweatRisk, bannerWeather?.isSimulated, bannerWeather?.temperature, bannerWeather?.humidity, isMissedCheckIn, rawWarriorInsight.message, episodes.length, (profile as any)?.first_name]);
+  }, [riskTipStep, sweatRisk, bannerWeather?.isSimulated, bannerWeather?.temperature, bannerWeather?.humidity, isMissedCheckIn, rawWarriorInsight.message, episodes.length, (profile as any)?.first_name]);
 
   const tip = COMMUNITY_TIPS[tipIndex];
 
@@ -446,7 +456,7 @@ const WarriorLaunchpad = () => {
           {/* 2×2 grid */}
           <div className="grid grid-cols-2 gap-3 mb-3">
             {[
-              { emoji: "💧", title: "Record My Experience", subtitle: "",                     gradient: "from-violet-500 to-purple-600", shadow: "shadow-violet-200", path: "/log-episode" },
+              { emoji: "💧", title: "Record My Experience", subtitle: "Log sweat or dry day",                     gradient: "from-violet-500 to-purple-600", shadow: "shadow-violet-200", path: "/log-episode" },
               { emoji: "📊", title: "Analytics",            subtitle: "Your progress charts", gradient: "from-pink-400 to-rose-500",     shadow: "shadow-pink-200",   path: "/analytics"   },
               { emoji: "📖", title: "Care Guide",           subtitle: "Treatment playbook",   gradient: "from-amber-400 to-orange-500",  shadow: "shadow-amber-200",  path: "/insights"    },
               { emoji: "🤖", title: "HidroAlly",            subtitle: "Your 24/7 companion",  gradient: "from-indigo-400 to-violet-500", shadow: "shadow-indigo-200", path: "/hidro-ally"  },
