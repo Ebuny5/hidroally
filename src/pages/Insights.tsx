@@ -495,17 +495,17 @@ const Insights = () => {
 
         <div className="grid grid-cols-1 sm:grid-cols-3 gap-3 mt-6 pt-6 border-t border-[var(--care-tone-27)]">
           <div className="bg-[var(--care-tone-98)] rounded-2xl p-4 backdrop-blur-sm">
-            <div className="text-2xl sm:text-3xl font-bold text-[color:var(--care-amber-200)]" style={{ fontFamily: EDITORIAL, fontSize: 28 }}>{vm.n}</div>
+            <div className="text-2xl sm:text-3xl font-bold text-[color:var(--care-paper)]" style={{ fontFamily: EDITORIAL, fontSize: 28 }}>{vm.n}</div>
             <div className="text-xs text-[color:var(--care-amber-200)] uppercase tracking-[0.08em] mt-1 font-semibold">Total Episodes</div>
           </div>
           <div className="bg-[var(--care-tone-98)] rounded-2xl p-4 backdrop-blur-sm">
-            <div className="text-2xl sm:text-3xl font-bold text-[color:var(--care-amber-200)]" style={{ fontFamily: EDITORIAL, fontSize: 28 }}>
+            <div className="text-2xl sm:text-3xl font-bold text-[color:var(--care-paper)]" style={{ fontFamily: EDITORIAL, fontSize: 28 }}>
               {vm.typical ? `HDSS ${vm.typical}` : "N/A"}
             </div>
             <div className="text-xs text-[color:var(--care-amber-200)] uppercase tracking-[0.08em] mt-1 font-semibold">Typical Severity</div>
           </div>
           <div className="bg-[var(--care-tone-98)] rounded-2xl p-4 backdrop-blur-sm">
-            <div className="text-2xl sm:text-3xl font-bold text-[color:var(--care-amber-200)] whitespace-normal break-words px-2" style={{ fontFamily: EDITORIAL, fontSize: 28 }}>
+            <div className="text-2xl sm:text-3xl font-bold text-[color:var(--care-paper)] whitespace-normal break-words px-2" style={{ fontFamily: EDITORIAL, fontSize: 28 }}>
               {topTrigger ? topTrigger.label : "General"}
             </div>
             <div className="text-xs text-[color:var(--care-amber-200)] uppercase tracking-[0.08em] mt-1 font-semibold">Primary Trigger</div>
@@ -579,21 +579,21 @@ const Insights = () => {
             <div className="flex justify-center sm:justify-start mb-3">
               <TriggerDialEmblem />
             </div>
-            <h3 className="text-xl font-bold text-[color:var(--care-blue-900)] whitespace-normal break-words uppercase tracking-normal" style={{ fontFamily: EDITORIAL, fontSize: 26 }}>
+            <h3 className="text-xl font-bold text-[color:var(--care-blueGray-900)] whitespace-normal break-words uppercase tracking-normal" style={{ fontFamily: EDITORIAL, fontSize: 26 }}>
               {topTrigger ? `MANAGING ${topTrigger.label.toUpperCase()}` : "TRIGGER PREVENTION"}
             </h3>
-            <p className="text-sm text-[color:var(--care-frost-ink)] mt-0.5 font-bold">
+            <p className="text-sm text-[color:var(--care-tone-102)] mt-0.5 font-bold">
               {topTrigger ? "Your #1 recorded trigger factor" : "General trigger guidance"}
             </p>
             <div className="mt-4 space-y-3 text-[15px] sm:text-[16px] text-[var(--care-blueGray-800)]">
               {topTrigger && TRIGGER_INDEX[topTrigger.id] ? (
                 <>
                   <div className="p-4 rounded-2xl bg-[var(--care-paper)] border border-[var(--care-frost-edge)] shadow-sm">
-                    <p className="font-bold text-[color:var(--care-frost-ink)] mb-1">What happens:</p>
+                    <p className="font-bold text-[color:var(--care-tone-102)] mb-1">What happens:</p>
                     <p className="leading-relaxed">{plain(TRIGGER_INDEX[topTrigger.id].why)}</p>
                   </div>
                   <div className="p-4 rounded-2xl bg-[var(--care-paper)] shadow-sm border border-[var(--care-frost-edge)]">
-                    <p className="font-bold text-[color:var(--care-frost-ink)] mb-1">Pre-emptive steps to try:</p>
+                    <p className="font-bold text-[color:var(--care-tone-102)] mb-1">Pre-emptive steps to try:</p>
                     <ul className="space-y-1.5 pl-4 list-disc text-[var(--care-blueGray-800)]">
                       {TRIGGER_INDEX[topTrigger.id].relief.slice(0, 2).map((r, i) => (
                         <li key={i} className="leading-relaxed">{plain(r)}</li>
