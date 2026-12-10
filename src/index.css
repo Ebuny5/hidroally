@@ -549,6 +549,15 @@ body {
   --care-zone-sky: #DFF1FF;
   --care-zone-lilac: #EFE6FF;
   --care-zone-blush: #FFE9F4;
+  --care-frost-sky: #F0F9FF;
+  --care-frost-mist: #E0F2FE;
+  --care-frost-edge: #BAE6FD;
+  --care-frost-ink: #0369A1;
+  --care-desk-navy: #1B2559;
+  --care-desk-navy-soft: #2B3A7E;
+  --care-desk-blue: #5B8DEF;
+  --care-desk-blue-deep: #3D6BDB;
+  --care-desk-shadow: rgba(27, 37, 89, 0.28);
   --care-tone-156: #7C3A10;
   --care-tone-157: #5C2D0C;
   --care-tone-158: rgba(45, 20, 4, 0.48);
@@ -674,6 +683,84 @@ body {
     radial-gradient(circle at 100% 100%, var(--care-zone-sky) 0%, transparent 55%),
     linear-gradient(160deg, var(--care-zone-sky) 0%, var(--care-zone-lilac) 100%);
   border: 1.5px solid var(--care-violet-200);
+}
+.care-page .care-trigger-card {
+  background:
+    radial-gradient(circle at 100% 0%, var(--care-frost-mist) 0%, transparent 52%),
+    linear-gradient(165deg, var(--care-paper) 0%, var(--care-frost-sky) 100%);
+  border: 1.5px solid var(--care-frost-edge);
+}
+
+/* Analytics calendar drawn as a spiral-bound desk calendar resting on a navy easel. */
+.care-desk-calendar { position: relative; padding: 14px 6px 14px 10px; }
+.care-desk-easel {
+  position: absolute;
+  inset: 26px 14px 0 0;
+  border-radius: 26px;
+  background: linear-gradient(160deg, var(--care-desk-navy-soft) 0%, var(--care-desk-navy) 100%);
+  transform: rotate(-3.5deg);
+  transform-origin: 20% 100%;
+  box-shadow: 0 14px 24px -12px var(--care-desk-shadow);
+}
+.care-desk-face {
+  position: relative;
+  border-radius: 22px;
+  background: var(--care-paper);
+  box-shadow: 0 10px 22px -10px var(--care-desk-shadow);
+}
+.care-desk-face::after {
+  content: "";
+  position: absolute;
+  right: 0;
+  bottom: 0;
+  width: 26px;
+  height: 26px;
+  border-radius: 18px 0 22px 0;
+  background: linear-gradient(135deg, var(--care-blueGray-300) 0%, var(--care-frost-mist) 55%, var(--care-paper) 100%);
+  box-shadow: -3px -3px 6px -3px var(--care-desk-shadow);
+  pointer-events: none;
+}
+.care-desk-band {
+  position: relative;
+  border-radius: 22px 22px 0 0;
+  padding: 20px 12px 10px;
+  background: linear-gradient(135deg, var(--care-desk-blue) 0%, var(--care-desk-blue-deep) 100%);
+}
+.care-desk-rings {
+  position: absolute;
+  left: 18px;
+  right: 18px;
+  top: -11px;
+  display: flex;
+  justify-content: space-between;
+}
+.care-desk-ring {
+  position: relative;
+  width: 9px;
+  height: 24px;
+  border-radius: 999px;
+  background: linear-gradient(90deg, var(--care-blueGray-400) 0%, var(--care-paper) 45%, var(--care-blueGray-300) 100%);
+  box-shadow: 0 2px 3px var(--care-desk-shadow);
+}
+.care-desk-ring::after {
+  content: "";
+  position: absolute;
+  left: 50%;
+  bottom: -5px;
+  width: 9px;
+  height: 9px;
+  margin-left: -4.5px;
+  border-radius: 999px;
+  background: var(--care-desk-navy);
+  z-index: -1;
+}
+.care-desk-month {
+  text-align: center;
+  font-family: 'Fraunces', 'Cormorant Garamond', Georgia, serif;
+  font-size: 17px;
+  font-weight: 700;
+  letter-spacing: 0.04em;
+  color: var(--care-paper);
 }
 
 .book-text-body {

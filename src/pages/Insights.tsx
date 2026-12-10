@@ -495,20 +495,20 @@ const Insights = () => {
 
         <div className="grid grid-cols-1 sm:grid-cols-3 gap-3 mt-6 pt-6 border-t border-[var(--care-tone-27)]">
           <div className="bg-[var(--care-tone-98)] rounded-2xl p-4 backdrop-blur-sm">
-            <div className="text-2xl sm:text-3xl font-bold text-[color:var(--care-paper)]" style={{ fontFamily: EDITORIAL, fontSize: 28 }}>{vm.n}</div>
-            <div className="text-xs text-[color:var(--care-purple-200)] uppercase tracking-normal mt-1 font-medium">Total Episodes</div>
+            <div className="text-2xl sm:text-3xl font-bold text-[color:var(--care-amber-200)]" style={{ fontFamily: EDITORIAL, fontSize: 28 }}>{vm.n}</div>
+            <div className="text-xs text-[color:var(--care-amber-200)] uppercase tracking-[0.08em] mt-1 font-semibold">Total Episodes</div>
           </div>
           <div className="bg-[var(--care-tone-98)] rounded-2xl p-4 backdrop-blur-sm">
-            <div className="text-2xl sm:text-3xl font-bold text-[color:var(--care-paper)]" style={{ fontFamily: EDITORIAL, fontSize: 28 }}>
+            <div className="text-2xl sm:text-3xl font-bold text-[color:var(--care-amber-200)]" style={{ fontFamily: EDITORIAL, fontSize: 28 }}>
               {vm.typical ? `HDSS ${vm.typical}` : "N/A"}
             </div>
-            <div className="text-xs text-[color:var(--care-purple-200)] uppercase tracking-normal mt-1 font-medium">Typical Severity</div>
+            <div className="text-xs text-[color:var(--care-amber-200)] uppercase tracking-[0.08em] mt-1 font-semibold">Typical Severity</div>
           </div>
           <div className="bg-[var(--care-tone-98)] rounded-2xl p-4 backdrop-blur-sm">
-            <div className="text-2xl sm:text-3xl font-bold text-[color:var(--care-paper)] whitespace-normal break-words px-2" style={{ fontFamily: EDITORIAL, fontSize: 28 }}>
+            <div className="text-2xl sm:text-3xl font-bold text-[color:var(--care-amber-200)] whitespace-normal break-words px-2" style={{ fontFamily: EDITORIAL, fontSize: 28 }}>
               {topTrigger ? topTrigger.label : "General"}
             </div>
-            <div className="text-xs text-[color:var(--care-purple-200)] uppercase tracking-normal mt-1 font-medium">Primary Trigger</div>
+            <div className="text-xs text-[color:var(--care-amber-200)] uppercase tracking-[0.08em] mt-1 font-semibold">Primary Trigger</div>
           </div>
         </div>
       </div>
@@ -521,17 +521,17 @@ const Insights = () => {
           <div className="flex flex-col items-center sm:items-start text-center sm:text-left gap-4">
             <HeartPrismEmblem />
             <div>
-              <div className="flex flex-wrap items-center justify-center sm:justify-start gap-2">
-                <Eyebrow>HIDROALLY PATTERN READING</Eyebrow>
-                {vm.pattern.confidence !== "none" && (
-                  <span className="text-xs px-2.5 py-0.5 rounded-full bg-[var(--care-pink-100)] font-bold text-[color:var(--care-pink-800)]">
-                    {vm.pattern.confidence} confidence
-                  </span>
-                )}
-              </div>
-              <h3 className="text-xl sm:text-2xl font-bold mt-1 text-[var(--care-blueGray-900)]" style={{ fontFamily: EDITORIAL, fontSize: 28 }}>
-                {vm.pattern.title}
+              <h3 className="text-[25px] sm:text-[30px] font-bold leading-tight uppercase tracking-[0.03em] text-[color:var(--care-blue-900)]" style={{ fontFamily: EDITORIAL }}>
+                HidroAlly Pattern Reading
               </h3>
+              {vm.pattern.confidence !== "none" && (
+                <span className="inline-block mt-2 text-xs px-2.5 py-0.5 rounded-full bg-[var(--care-pink-100)] font-bold text-[color:var(--care-pink-800)]">
+                  {vm.pattern.confidence} confidence
+                </span>
+              )}
+              <p className="text-[18px] sm:text-[20px] font-bold leading-snug mt-3 text-[color:var(--care-violet-700)]" style={{ fontFamily: BODY }}>
+                {vm.pattern.title}
+              </p>
               <p className="text-[15px] sm:text-[16px] leading-relaxed mt-2 text-[var(--care-blueGray-800)]">
                 {vm.pattern.body}
               </p>
@@ -544,10 +544,12 @@ const Insights = () => {
           <div className="flex flex-col items-center sm:items-start text-center sm:text-left gap-4">
             <SparkleEmblem />
             <div>
-              <Eyebrow>CLINICAL EVIDENCE & SUPPORT</Eyebrow>
-              <h3 className="text-xl sm:text-2xl font-bold mt-1 text-[var(--care-blueGray-900)]" style={{ fontFamily: EDITORIAL, fontSize: 28 }}>
-                Logged Focal Patterns
+              <h3 className="text-[25px] sm:text-[30px] font-bold leading-tight uppercase tracking-[0.03em] text-[color:var(--care-teal-700)]" style={{ fontFamily: EDITORIAL }}>
+                Clinical Evidence &amp; Support
               </h3>
+              <p className="text-[18px] sm:text-[20px] font-bold leading-snug mt-2 text-[color:var(--care-emerald-800)]" style={{ fontFamily: BODY }}>
+                Logged Focal Patterns
+              </p>
               {[...vm.pattern.support, ...vm.pattern.flags].length > 0 ? (
                 <ul className="list-disc pl-5 mt-3 space-y-1.5 text-[15px] sm:text-[16px] text-[var(--care-blueGray-800)] text-left">
                   {[...vm.pattern.support, ...vm.pattern.flags].map(x => (
@@ -572,26 +574,26 @@ const Insights = () => {
       <div className="grid grid-cols-1 md:grid-cols-2 gap-6">
 
         {/* Card 1: Managing [Top Trigger] with Light Pink Background & Deep Pink Icon */}
-        <Panel style={{ background: "linear-gradient(145deg, var(--care-tone-149) 0%, var(--care-rose-100) 100%)", border: "1.5px solid var(--care-pink-200)" }}>
+        <Panel className="care-trigger-card">
           <div className="text-center sm:text-left">
             <div className="flex justify-center sm:justify-start mb-3">
               <TriggerDialEmblem />
             </div>
-            <h3 className="text-xl font-bold text-[var(--care-blueGray-900)] whitespace-normal break-words uppercase tracking-normal" style={{ fontFamily: EDITORIAL, fontSize: 26 }}>
+            <h3 className="text-xl font-bold text-[color:var(--care-blue-900)] whitespace-normal break-words uppercase tracking-normal" style={{ fontFamily: EDITORIAL, fontSize: 26 }}>
               {topTrigger ? `MANAGING ${topTrigger.label.toUpperCase()}` : "TRIGGER PREVENTION"}
             </h3>
-            <p className="text-sm text-[color:var(--care-tone-102)] mt-0.5 font-bold">
+            <p className="text-sm text-[color:var(--care-frost-ink)] mt-0.5 font-bold">
               {topTrigger ? "Your #1 recorded trigger factor" : "General trigger guidance"}
             </p>
             <div className="mt-4 space-y-3 text-[15px] sm:text-[16px] text-[var(--care-blueGray-800)]">
               {topTrigger && TRIGGER_INDEX[topTrigger.id] ? (
                 <>
-                  <div className="p-4 rounded-2xl bg-[var(--care-tone-19)] border border-[var(--care-pink-200)] shadow-sm">
-                    <p className="font-bold text-[color:var(--care-pink-950)] mb-1">What happens:</p>
+                  <div className="p-4 rounded-2xl bg-[var(--care-paper)] border border-[var(--care-frost-edge)] shadow-sm">
+                    <p className="font-bold text-[color:var(--care-frost-ink)] mb-1">What happens:</p>
                     <p className="leading-relaxed">{plain(TRIGGER_INDEX[topTrigger.id].why)}</p>
                   </div>
-                  <div className="p-4 rounded-2xl bg-[var(--care-tone-19)] shadow-sm border border-[var(--care-pink-100)]">
-                    <p className="font-bold text-[var(--care-blueGray-900)] mb-1">Pre-emptive steps to try:</p>
+                  <div className="p-4 rounded-2xl bg-[var(--care-paper)] shadow-sm border border-[var(--care-frost-edge)]">
+                    <p className="font-bold text-[color:var(--care-frost-ink)] mb-1">Pre-emptive steps to try:</p>
                     <ul className="space-y-1.5 pl-4 list-disc text-[var(--care-blueGray-800)]">
                       {TRIGGER_INDEX[topTrigger.id].relief.slice(0, 2).map((r, i) => (
                         <li key={i} className="leading-relaxed">{plain(r)}</li>

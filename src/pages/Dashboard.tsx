@@ -369,10 +369,26 @@ function GroupedChart({
 function Calendar({ cal, onPick }: { cal: CalCell[][]; onPick: (c: CalCell) => void }) {
   // The last five Monday-first weeks, so every weekday column fits a phone screen.
   const weeks = useMemo(() => cal.slice(-5), [cal]);
+  // Month label for the calendar's header band, e.g. "Nov – Dec 2026".
+  const span = useMemo(() => {
+    const first = weeks[0]?.[0]?.date, lastWeek = weeks[weeks.length - 1], last = lastWeek?.[lastWeek.length - 1]?.date;
+    if (!first || !last) return "";
+    const m = (d: Date) => d.toLocaleDateString(undefined, { month: "short" });
+    return m(first) === m(last) ? `${m(last)} ${last.getFullYear()}` : `${m(first)} – ${m(last)} ${last.getFullYear()}`;
+  }, [weeks]);
 
   return (
     <div className="space-y-3">
-      <div className="grid grid-cols-7 gap-1.5 sm:gap-2.5 max-w-md mx-auto">
+      <div className="care-desk-calendar max-w-md mx-auto">
+      <span className="care-desk-easel" aria-hidden="true" />
+      <div className="care-desk-face">
+      <div className="care-desk-band">
+        <div className="care-desk-rings" aria-hidden="true">
+          {Array.from({ length: 9 }, (_, i) => <span key={i} className="care-desk-ring" />)}
+        </div>
+        <p className="care-desk-month">{span}</p>
+      </div>
+      <div className="grid grid-cols-7 gap-1 sm:gap-2 p-2 sm:p-3">
         {["Mon", "Tue", "Wed", "Thu", "Fri", "Sat", "Sun"].map((d) => (
           <div key={d} className="text-center text-xs font-semibold py-1" style={{ color: MUTED }}>{d}</div>
         ))}
@@ -401,6 +417,8 @@ function Calendar({ cal, onPick }: { cal: CalCell[][]; onPick: (c: CalCell) => v
             </Button>
           );
         }))}
+      </div>
+      </div>
       </div>
       <p className="text-xs text-center" style={{ color: MUTED }}>Showing recent tracking history. Tap any date cell to inspect exact logs.</p>
     </div>
