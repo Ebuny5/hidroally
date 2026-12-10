@@ -1,5 +1,5 @@
 import { describe, it, expect } from 'bun:test';
-import { calculateSweatRiskV2, highRiskTip } from './sweatRiskCalculator';
+import { calculateSweatRiskV2, highRiskTip, riskBannerTip } from './sweatRiskCalculator';
 
 describe('humid evaporative block', () => {
   it('25°C with 95% humidity is Moderate, not Low', () => {
@@ -26,5 +26,22 @@ describe('home banner tip matches real driver', () => {
   });
   it('26°C at 80% humidity says high humidity', () => {
     expect(highRiskTip(26, 80).includes('High humidity')).toBe(true);
+  });
+});
+
+describe('home banner advice per risk level', () => {
+  it('moderate at 29.2°C and 36% humidity gives warm-day advice without blaming humidity', () => {
+    const t = riskBannerTip('moderate', 29.2, 36).text;
+    expect(t.includes('Moderate sweat risk')).toBe(true);
+    expect(t.toLowerCase().includes('humid')).toBe(false);
+  });
+  it('moderate at 25°C and 80% humidity names the humid air', () => {
+    expect(riskBannerTip('moderate', 25, 80).text.includes('humid')).toBe(true);
+  });
+  it('extreme, high and low each give their own advice', () => {
+    expect(riskBannerTip('extreme', 36, 30).text.includes('Extreme heat')).toBe(true);
+    expect(riskBannerTip('high', 33.4, 27).text.includes('High heat')).toBe(true);
+    expect(riskBannerTip('low', 22, 40).text.includes('Low sweat risk')).toBe(true);
+    expect(riskBannerTip('safe', 20, 40).text.includes('Low sweat risk')).toBe(true);
   });
 });

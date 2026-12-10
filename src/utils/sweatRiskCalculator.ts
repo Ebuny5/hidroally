@@ -149,6 +149,30 @@ export function highRiskTip(temperature?: number, humidity?: number): string {
   return "High sweat risk today — carry cooling wipes and stay hydrated";
 }
 
+/** Home banner advice for every risk level; names heat or humidity only when the reading supports it. */
+export function riskBannerTip(
+  level: SweatRiskLevel,
+  temperature?: number,
+  humidity?: number,
+): { icon: string; text: string } {
+  const known = temperature != null && humidity != null;
+  const hot = known && temperature >= 30;
+  const humid = known && humidity >= 65;
+
+  if (level === 'extreme') {
+    if (hot && humid) return { icon: '⚠️', text: 'Extreme sweat risk — hot and humid. Stay somewhere cool with airflow and move outdoor plans if you can' };
+    if (hot) return { icon: '⚠️', text: 'Extreme heat today — stay somewhere cool, drink water often and move outdoor plans if you can' };
+    return { icon: '⚠️', text: 'Extreme sweat risk today — stay somewhere cool and move outdoor plans if you can' };
+  }
+  if (level === 'high') return { icon: '🌡️', text: highRiskTip(temperature, humidity) };
+  if (level === 'moderate') {
+    if (humid) return { icon: '💨', text: 'Moderate sweat risk — the air is humid. Keep a fan or airflow near you and wear breathable clothes' };
+    if (known) return { icon: '🧢', text: 'Moderate sweat risk — it is warm today. Wear light, breathable clothes and keep water with you' };
+    return { icon: '🧢', text: 'Moderate sweat risk today — wear light, breathable clothes and keep water with you' };
+  }
+  return { icon: '🌿', text: 'Low sweat risk today — conditions are comfortable. A good day to log how your skin feels' };
+}
+
 export function calculateSweatRiskV2(input: SweatRiskInput): SweatRiskResult {
   const { temperature, humidity, uvIndex, sky = 'unknown', edaValue, isSimulated, weatherId } = input;
 

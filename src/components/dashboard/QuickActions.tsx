@@ -4,7 +4,7 @@ import { useAuth } from "@/contexts/AuthContext";
 import { useProfile } from "@/hooks/useProfile";
 import { useEpisodes } from "@/hooks/useEpisodes";
 import { useClimateData } from "@/hooks/useClimateData";
-import { highRiskTip } from "@/utils/sweatRiskCalculator";
+import { riskBannerTip } from "@/utils/sweatRiskCalculator";
 import { gaugeHDSS } from "@/utils/hdssGauger";
 import { CURRENT_HDSS_KEY, LAST_LOG_TIME_KEY } from "@/services/LoggingReminderService";
 import { Thermometer, Droplets, Sun, Wind, RefreshCw, ChevronRight, AlertTriangle, Shield, Loader2, Activity, Heart } from "lucide-react";
@@ -307,10 +307,9 @@ const WarriorLaunchpad = () => {
       const msg = FIRST_TIMER_ONBOARDING_MESSAGES[index];
       return { icon: msg.icon, text: msg.text.replace("{firstName || 'Warrior'}", (profile as any)?.first_name || 'Warrior') };
     }
-    if (sweatRisk === "extreme") return { icon: "⚠️", text: "Extreme sweat risk today — consider rescheduling outdoor plans" };
-    if (sweatRisk === "high") return { icon: "🌡️", text: highRiskTip(bannerWeather?.temperature, bannerWeather?.humidity) };
-    return { icon: "💡", text: isMissedCheckIn ? "Check out your insights & recommendations today" : rawWarriorInsight.message };
-  }, [sweatRisk, bannerWeather?.temperature, bannerWeather?.humidity, isMissedCheckIn, rawWarriorInsight.message, episodes.length, (profile as any)?.first_name]);
+    if (sweatRisk && bannerWeather && !bannerWeather.isSimulated) return riskBannerTip(sweatRisk, bannerWeather?.temperature, bannerWeather?.humidity);
+    return { icon: "💡", text: isMissedCheckIn ? "Open your Care Guide for today's recommendations" : rawWarriorInsight.message };
+  }, [sweatRisk, bannerWeather?.isSimulated, bannerWeather?.temperature, bannerWeather?.humidity, isMissedCheckIn, rawWarriorInsight.message, episodes.length, (profile as any)?.first_name]);
 
   const tip = COMMUNITY_TIPS[tipIndex];
 
@@ -444,29 +443,13 @@ const WarriorLaunchpad = () => {
             ⚡ What would you like to do?
           </p>
 
-          {/* Primary — full width */}
-          <button
-            onClick={() => navigate("/log-episode")}
-            className="w-full mb-3 bg-gradient-to-r from-violet-500 to-purple-600 rounded-2xl p-4 flex items-center gap-4 shadow-lg shadow-violet-200 hover:shadow-xl hover:scale-[1.01] transition-all text-left"
-          >
-            <div className="w-14 h-14 rounded-2xl bg-white/20 backdrop-blur-sm flex items-center justify-center text-3xl shadow-inner shrink-0">
-              💧
-            </div>
-            <div className="flex-1">
-              <p className="text-white font-black text-base leading-tight">Record My Experience</p>
-              <p className="text-purple-100 text-xs mt-0.5 leading-snug">
-                Log a sweating episode with full trigger &amp; severity detail
-              </p>
-            </div>
-            <ChevronRight className="h-5 w-5 text-white/60 shrink-0" />
-          </button>
-
           {/* 2×2 grid */}
           <div className="grid grid-cols-2 gap-3 mb-3">
             {[
-              { emoji: "🗺️", title: "My Sweat Journey", subtitle: "Full episode history",    gradient: "from-pink-400 to-rose-500",    shadow: "shadow-pink-200",   path: "/history"             },
-              { emoji: "🔬", title: "Growth Radar",     subtitle: "Insights & treatment",   gradient: "from-amber-400 to-orange-500", shadow: "shadow-amber-200",  path: "/insights"            },
-              { emoji: "🤖", title: "HidroAlly",         subtitle: "Your 24/7 companion",    gradient: "from-indigo-400 to-violet-500",shadow: "shadow-indigo-200", path: "/hidro-ally"            },
+              { emoji: "💧", title: "Record My Experience", subtitle: "",                     gradient: "from-violet-500 to-purple-600", shadow: "shadow-violet-200", path: "/log-episode" },
+              { emoji: "📊", title: "Analytics",            subtitle: "Your progress charts", gradient: "from-pink-400 to-rose-500",     shadow: "shadow-pink-200",   path: "/analytics"   },
+              { emoji: "📖", title: "Care Guide",           subtitle: "Treatment playbook",   gradient: "from-amber-400 to-orange-500",  shadow: "shadow-amber-200",  path: "/insights"    },
+              { emoji: "🤖", title: "HidroAlly",            subtitle: "Your 24/7 companion",  gradient: "from-indigo-400 to-violet-500", shadow: "shadow-indigo-200", path: "/hidro-ally"  },
             ].map(({ emoji, title, subtitle, gradient, shadow, path }) => (
               <button
                 key={path}
@@ -478,7 +461,7 @@ const WarriorLaunchpad = () => {
                 </div>
                 <div>
                   <p className="text-white font-black text-xs leading-tight">{title}</p>
-                  <p className="text-white/70 text-[10px] leading-tight mt-0.5">{subtitle}</p>
+                  {subtitle && <p className="text-white/70 text-[10px] leading-tight mt-0.5">{subtitle}</p>}
                 </div>
               </button>
             ))}
