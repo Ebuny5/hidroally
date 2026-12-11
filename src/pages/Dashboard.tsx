@@ -866,7 +866,15 @@ const Dashboard = () => {
             }}
           />
           <div className="grid grid-cols-2 gap-2 mt-3">
-            {GRADE_NAME.map((n, i) => (<span key={n} className="flex min-w-0 items-center gap-1.5 text-xs font-medium px-2.5 py-2 rounded-full bg-[var(--care-tone-19)] border border-[var(--care-teal-100)]"><span className="w-3 h-3 shrink-0 rounded-sm" style={{ background: GRADE_COLOR[i] }} /><span>HDSS {i + 1} {n}</span></span>))}
+            {GRADE_NAME.map((n, i) => (
+              <span key={n} className="flex min-w-0 min-h-[72px] items-center gap-2 text-xs font-medium px-3 py-2 rounded-full bg-[var(--care-tone-19)] border border-[var(--care-teal-100)]">
+                <span className="w-3 h-3 shrink-0 rounded-sm" style={{ background: GRADE_COLOR[i] }} />
+                <span className="flex min-w-0 flex-col gap-1 leading-4">
+                  <span className="font-semibold whitespace-nowrap">HDSS {i + 1}</span>
+                  <span>{n}</span>
+                </span>
+              </span>
+            ))}
             <span className="flex min-w-0 items-center gap-1.5 text-xs font-medium px-2.5 py-2 rounded-full bg-[var(--care-tone-19)] border border-[var(--care-teal-100)]"><span className="w-3 h-3 shrink-0 rounded-sm" style={{ background: DRY_COLOR }} /><span>Dry days</span></span>
             <span className="flex min-w-0 items-center gap-1.5 text-xs font-medium px-2.5 py-2 rounded-full bg-[var(--care-tone-30)] border border-[var(--care-purple-200)] text-[color:var(--care-purple-900)]"><span className="w-3 h-3 shrink-0 rounded-full bg-[var(--care-purple-600)]" /><span>Avg severity line</span></span>
           </div>
