@@ -7,6 +7,7 @@ import { Fragment, useEffect, useMemo, useRef, useState } from "react";
 import { useNavigate } from "react-router-dom";
 import { BarChart3, BookOpen, ChevronRight, PlusCircle, Sparkles, X } from "lucide-react";
 import { Button } from "@/components/ui/button";
+import { motion, useReducedMotion } from "framer-motion";
 import AppLayout from "@/components/layout/AppLayout";
 import { useEpisodes } from "@/hooks/useEpisodes";
 import { useAuth } from "@/contexts/AuthContext";
@@ -18,7 +19,7 @@ import {
   buildBuckets, buildCalendar, consistency, describeRow, summaryItems, timeGrid, TIME_ROWS, GRADE_COLOR, GRADE_NAME, DRY_COLOR,
   type Bucket, type CalCell, type Period,
 } from "@/features/insights/analyticsSeries";
-import { Bar, Line, ComposedChart, AreaChart, Area, XAxis, YAxis, Tooltip, ResponsiveContainer, PieChart, Pie, Cell, RadarChart, PolarGrid, PolarAngleAxis, PolarRadiusAxis, Radar } from "recharts";
+import { Bar, Line, ComposedChart, AreaChart, Area, XAxis, YAxis, Tooltip, ResponsiveContainer, PieChart, Pie, Cell, Sector, RadarChart, PolarGrid, PolarAngleAxis, PolarRadiusAxis, Radar } from "recharts";
 import { buildSamplePreviewEpisodes, selectEpisodeRows } from "@/features/insights/samplePreviewData";
 
 const DISPLAY = "'Fraunces', Georgia, serif";
@@ -35,7 +36,8 @@ const plural = (n: number, w: string) => `${n} ${w}${n === 1 ? "" : "s"}`;
 const gradeInk = (g: number) => (g <= 2 ? INK : "var(--care-paper)");
 const declaredFrom = (d?: string | null) => (/primary/i.test(d || "") ? "primary" : /secondary/i.test(d || "") ? "secondary" : "unsure") as "primary" | "secondary" | "unsure";
 
-function Panel({ children, className = "", style = {} }: { children: React.ReactNode; className?: string; style?: React.CSSProperties }) {
+function Panel({ children, className = "", style = {}, entrance = "rise" }: { children: React.ReactNode; className?: string; style?: React.CSSProperties; entrance?: "rise" | "left" }) {
+  const reduced = useReducedMotion();
   const [isVisible, setIsVisible] = useState(false);
   const ref = useRef<HTMLElement>(null);
 
@@ -58,8 +60,8 @@ function Panel({ children, className = "", style = {} }: { children: React.React
       className={`rounded-[22px] backdrop-blur-md shadow-[var(--care-tone-35)] p-5 sm:p-6 transition-all duration-700 ease-out ${className}`}
       style={{
         ...style,
-        opacity: isVisible ? 1 : 0,
-        transform: isVisible ? "translateY(0)" : "translateY(24px)",
+        opacity: isVisible || reduced ? 1 : 0,
+        transform: isVisible || reduced ? "none" : entrance === "left" ? "translateX(-36px)" : "translateY(36px)",
       }}
     >
       {children}
@@ -427,6 +429,7 @@ function Calendar({ cal, onPick }: { cal: CalCell[][]; onPick: (c: CalCell) => v
 
 // ── Recharts Solid Pie Chart for affected areas ──
 function Donut({ items, onPick }: { items: { label: string; count: number; color: string }[]; onPick: (i: number) => void }) {
+  const reduced = useReducedMotion();
   const [isVisible, setIsVisible] = useState(false);
   const ref = useRef<HTMLDivElement>(null);
 
@@ -445,10 +448,10 @@ function Donut({ items, onPick }: { items: { label: string; count: number; color
 
   const data = items.map((it, i) => ({ name: it.label, value: it.count, color: it.color, index: i }));
   return (
-    <div ref={ref} className={`w-full h-[280px] flex items-center justify-center ${isVisible ? "radial-sweep-chart" : "opacity-0"}`}>
+    <div ref={ref} data-testid="areas-pie" className="w-full h-[280px] flex items-center justify-center">
       <ResponsiveContainer width="100%" height="100%">
         <PieChart>
-          <Pie
+          {(isVisible || reduced) && <Pie
             data={data}
             dataKey="value"
             nameKey="name"
@@ -457,6 +460,19 @@ function Donut({ items, onPick }: { items: { label: string; count: number; color
             innerRadius={0}
             outerRadius={115}
             paddingAngle={2}
+            isAnimationActive={false}
+            activeIndex={data.map((_, index) => index)}
+            activeShape={(props: any) => (
+              <motion.g
+                data-slice-index={props.index}
+                initial={reduced ? false : { opacity: 0, scale: 0, rotate: -12 }}
+                animate={{ opacity: 1, scale: 1, rotate: 0 }}
+                transition={{ duration: 0.45, delay: reduced ? 0 : 0.65 + props.index * 0.24, ease: [0.22, 1, 0.36, 1] }}
+                style={{ transformOrigin: `${props.cx}px ${props.cy}px` }}
+              >
+                <Sector {...props} />
+              </motion.g>
+            )}
             onClick={(entry) => {
               if (entry && entry.index !== undefined) {
                 onPick(entry.index);
@@ -467,7 +483,7 @@ function Donut({ items, onPick }: { items: { label: string; count: number; color
             {data.map((entry, index) => (
               <Cell key={`cell-${index}`} fill={entry.color} stroke="var(--care-paper)" strokeWidth={2} />
             ))}
-          </Pie>
+          </Pie>}
           <Tooltip contentStyle={{ background: "var(--care-paper)", borderRadius: "16px", border: "1px solid var(--care-teal-100)", boxShadow: "0 12px 32px var(--care-tone-54)", padding: "10px 14px" }} />
         </PieChart>
       </ResponsiveContainer>
@@ -494,11 +510,14 @@ function RadarTooltip({ active, payload }: { active?: boolean; payload?: any[] }
 }
 
 
-const renderPolarTick = ({ payload, x, y, textAnchor }: any) => {
+const renderPolarTick = ({ payload, x, y, width }: any) => {
   const labelText = payload.value;
   let line1 = labelText;
   let line2 = "";
-  if (labelText === "Crowded Space") {
+  if (labelText === "Hot Temperature") {
+    line1 = "Hot";
+    line2 = "Temperature";
+  } else if (labelText === "Crowded Space") {
     line1 = "Crowded";
     line2 = "Space";
   } else if (labelText === "Temperature Shift") {
@@ -507,10 +526,14 @@ const renderPolarTick = ({ payload, x, y, textAnchor }: any) => {
   } else if (labelText === "High Humidity") {
     line1 = "High";
     line2 = "Humidity";
+  } else if (labelText === "Exercise / Exertion") {
+    line1 = "Exercise /";
+    line2 = "Exertion";
   }
+  const labelY = y > 200 ? y + 18 : y > 70 ? y - 22 : y - 8;
   return (
-    <g transform={`translate(${x},${y})`}>
-      <text textAnchor={textAnchor} fill="var(--care-blueGray-900)" fontSize={13} fontWeight={700} fontFamily="'Plus Jakarta Sans', 'Inter', sans-serif">
+    <g transform={`translate(${Math.max(48, Math.min(width - 48, x))},${labelY})`}>
+      <text textAnchor="middle" fill="var(--care-blueGray-900)" fontSize={11} fontWeight={700} fontFamily="'Plus Jakarta Sans', sans-serif">
         {line2 ? (
           <>
             <tspan x={0} dy={-4}>{line1}</tspan>
@@ -537,6 +560,8 @@ const renderRadarDot = (props: any) => {
 
 // ── Recharts Radar (Spider) Chart for Triggers ──
 function TriggerRadar({ triggers, onPick }: { triggers: any[]; onPick: (t: any) => void }) {
+  const reduced = useReducedMotion();
+  const [chartWidth, setChartWidth] = useState(300);
   const [isVisible, setIsVisible] = useState(false);
   const containerRef = useRef<HTMLDivElement>(null);
 
@@ -566,7 +591,7 @@ function TriggerRadar({ triggers, onPick }: { triggers: any[]; onPick: (t: any) 
   });
 
   return (
-    <div ref={containerRef} className="space-y-4 px-1 sm:px-3 mt-2 mb-3">
+    <div ref={containerRef} className="space-y-4 mt-2 mb-3">
 
       <svg style={{ height: 0, width: 0, position: "absolute" }}>
         <defs>
@@ -577,13 +602,14 @@ function TriggerRadar({ triggers, onPick }: { triggers: any[]; onPick: (t: any) 
         </defs>
       </svg>
       <div
-        className={`w-full h-[340px] sm:h-[400px] ${isVisible ? "radial-sweep-chart" : "opacity-0"}`}
+        data-testid="trigger-radar"
+        className={`w-full h-[320px] ${isVisible ? "trigger-radar-enter" : reduced ? "" : "opacity-0"}`}
       >
-        <ResponsiveContainer width="100%" height="100%">
-          <RadarChart cx="50%" cy="50%" outerRadius="58%" data={data} margin={{ top: 16, right: 20, bottom: 16, left: 20 }}>
-            <PolarGrid stroke="var(--care-blueGray-300)" strokeWidth={1.2} />
-            <PolarAngleAxis dataKey="subject" tick={renderPolarTick} />
-            <PolarRadiusAxis angle={30} domain={[0, 100]} tickCount={5} stroke="var(--care-blueGray-400)" tick={{ fontSize: 10, fontFamily: "'Plus Jakarta Sans', sans-serif" }} />
+        <ResponsiveContainer width="100%" height="100%" onResize={(width) => setChartWidth(width)}>
+          <RadarChart cx="50%" cy="50%" outerRadius={Math.min(115, (chartWidth - 32) / 2)} data={data} margin={{ top: 20, right: 8, bottom: 20, left: 8 }}>
+            <PolarGrid stroke="var(--care-radar-grid)" strokeWidth={1.8} />
+            <PolarAngleAxis dataKey="subject" tick={(props) => renderPolarTick({ ...props, width: chartWidth })} />
+            <PolarRadiusAxis angle={30} domain={[0, 100]} tickCount={5} tick={false} axisLine={false} />
             <Radar
               name="Triggers"
               dataKey="value"
@@ -591,7 +617,7 @@ function TriggerRadar({ triggers, onPick }: { triggers: any[]; onPick: (t: any) 
               strokeWidth={3.5}
               fill="url(#radarGrad)"
               dot={renderRadarDot}
-              className="radar-polygon"
+              isAnimationActive={false}
             />
             <Tooltip content={<RadarTooltip />} />
           </RadarChart>
@@ -936,7 +962,7 @@ const Dashboard = () => {
         </Panel>
 
         {/* Row 2 Left: Your triggers */}
-        <Panel style={{ background: "var(--care-tone-72)", border: "1px solid var(--care-tone-73)" }}>
+        <Panel entrance="left" style={{ background: "var(--care-tone-72)", border: "1px solid var(--care-tone-73)" }}>
           <Title sub={vm.leader ? `${vm.leader.label} is your most consistent trigger. Tap a vertex or pill for details.` : "No single trigger clearly leads yet. Tap for details."}>Your triggers</Title>
           <TriggerRadar triggers={vm.triggers} onPick={openTrigger} />
           {vm.n < 10 && <p className="text-sm mt-3" style={{ color: MUTED }}>Log {10 - vm.n} more episodes to unlock deeper trigger insights.</p>}

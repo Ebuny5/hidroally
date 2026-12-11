@@ -28,3 +28,4 @@
 - The Giftovate Band page lives at /giftovate-band (/palm-scanner redirects with its query string); its readings come from src/features/band/bandSimulation.ts in the browser and are saved as 'simulator' EDA — no server call, and simulated values never count as real wearable data.
 - BandViewer3D models only the band's outer shell, lazy-loads three.js and stops the camera at the horizon — internals must not exist in the shipped bundle, and three.js must not weigh on other pages.
 - Band console colours are the band-* Tailwind colours backed by --band-* tokens in src/index.css — keeps the imported dark design inside the design system.
+- Analytics radar preserves its 0–100 domain with hidden ticks; chart entrances run on visibility and pie sectors animate without changing their counts — presentation must not distort patient data.
