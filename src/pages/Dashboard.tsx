@@ -36,7 +36,7 @@ const plural = (n: number, w: string) => `${n} ${w}${n === 1 ? "" : "s"}`;
 const gradeInk = (g: number) => (g <= 2 ? INK : "var(--care-paper)");
 const declaredFrom = (d?: string | null) => (/primary/i.test(d || "") ? "primary" : /secondary/i.test(d || "") ? "secondary" : "unsure") as "primary" | "secondary" | "unsure";
 
-function Panel({ children, className = "", style = {}, entrance = "rise" }: { children: React.ReactNode; className?: string; style?: React.CSSProperties; entrance?: "rise" | "left" }) {
+function Panel({ children, className = "", style = {}, entrance = "rise" }: { children: React.ReactNode; className?: string; style?: React.CSSProperties; entrance?: "rise" | "left" | "right" | "drop" | "center" }) {
   const reduced = useReducedMotion();
   const [isVisible, setIsVisible] = useState(false);
   const ref = useRef<HTMLElement>(null);
@@ -61,7 +61,7 @@ function Panel({ children, className = "", style = {}, entrance = "rise" }: { ch
       style={{
         ...style,
         opacity: isVisible || reduced ? 1 : 0,
-        transform: isVisible || reduced ? "none" : entrance === "left" ? "translateX(-36px)" : "translateY(36px)",
+        transform: isVisible || reduced ? "none" : ({ left: "translateX(-36px)", right: "translateX(36px)", drop: "translateY(-36px)", center: "scale(0.94)", rise: "translateY(36px)" })[entrance],
       }}
     >
       {children}
@@ -731,6 +731,7 @@ function TimeAreaChart({ grid }: { grid: any }) {
 type Pop = { title: string; body: React.ReactNode } | null;
 
 const Dashboard = () => {
+  const reducedMotion = useReducedMotion();
   const navigate = useNavigate();
   const { user } = useAuth();
   const { profile } = useProfile();
@@ -836,8 +837,9 @@ const Dashboard = () => {
   const items = summaryItems(buckets, period);
 
   return shell(
-    <div className="space-y-6">
+    <div className="space-y-6 overflow-x-clip">
       {/* Executive Health Summary Banner (Full Width - Centered) */}
+      <motion.div initial={reducedMotion ? false : { opacity: 0, scale: 0.94 }} whileInView={{ opacity: 1, scale: 1 }} viewport={{ once: true, amount: 0.1 }} transition={{ duration: 0.7, ease: "easeOut" }}>
       <div className="col-span-full rounded-[26px] p-6 text-[color:var(--care-paper)] shadow-xl relative overflow-hidden text-center flex flex-col items-center justify-center" style={{ background: "linear-gradient(135deg, var(--care-indigo-950) 0%, var(--care-blue-900) 55%, var(--care-teal-700) 100%)" }}>
         <div className="relative z-10 mb-4 flex flex-col items-center text-center">
           <span className="text-xs font-semibold tracking-normal uppercase px-3 py-1 rounded-full text-[var(--care-amber-300)] border border-[var(--care-tone-26)]" style={{ background: "var(--care-tone-65)" }}>Clinical Analytics</span>
@@ -867,11 +869,12 @@ const Dashboard = () => {
           </div>
         </div>
       </div>
+      </motion.div>
 
       {/* Desktop 2-Column Grid */}
       <div className="grid grid-cols-1 lg:grid-cols-2 gap-6">
         {/* Row 1 Left: Your progression */}
-        <Panel style={{ background: "var(--care-tone-68)", border: "1px solid var(--care-tone-69)" }}>
+        <Panel entrance="drop" style={{ background: "var(--care-tone-68)", border: "1px solid var(--care-tone-69)" }}>
           <Title sub="Tap a bar for episode or dry day logs, or tap a purple dot for average severity.">Your progression</Title>
           <div className="flex bg-[var(--care-tone-28)] rounded-2xl p-1 gap-1 mb-3">
             {PERIODS.map(([p, label]) => (
@@ -952,7 +955,7 @@ const Dashboard = () => {
         </Panel>
 
         {/* Row 1 Right: Your calendar */}
-        <Panel style={{ background: "var(--care-tone-70)", border: "1px solid var(--care-tone-71)" }}>
+        <Panel entrance="right" style={{ background: "var(--care-tone-70)", border: "1px solid var(--care-tone-71)" }}>
           <Title sub="Interactive calendar view of your recent tracking history. Tap any date to inspect logs.">Your calendar</Title>
           <Calendar cal={cal} onPick={openCal} />
           <div className="flex flex-wrap gap-x-3 gap-y-1.5 mt-4 text-xs" style={{ color: MUTED }}>
@@ -994,16 +997,20 @@ const Dashboard = () => {
 
       {/* Bottom Action Banners (2-column row) */}
       <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
+        <motion.div className="flex" initial={reducedMotion ? false : { opacity: 0, x: -36 }} whileInView={{ opacity: 1, x: 0 }} viewport={{ once: true, amount: 0.2 }} transition={{ duration: 0.7, ease: "easeOut" }}>
         <Button variant="care" onClick={() => navigate("/care-guide")} className="w-full rounded-[22px] p-4 flex items-center gap-3 text-left text-[color:var(--care-paper)] shadow-lg" style={{ background: "linear-gradient(135deg,var(--care-teal-700),var(--care-cyan-600))" }}>
           <BookOpen className="h-6 w-6 shrink-0" />
           <div className="flex-1"><p className="font-semibold text-base">Open your Care Guide</p><p className="text-sm opacity-90">Personalized clinical pattern reading and daily care guidance.</p></div>
           <ChevronRight className="h-5 w-5" />
         </Button>
+        </motion.div>
+        <motion.div className="flex" initial={reducedMotion ? false : { opacity: 0, x: 36 }} whileInView={{ opacity: 1, x: 0 }} viewport={{ once: true, amount: 0.2 }} transition={{ duration: 0.7, ease: "easeOut" }}>
         <Button variant="care" onClick={() => navigate("/hidro-ally?from=dashboard_cta")} className="w-full rounded-[22px] p-4 flex items-center gap-3 text-left shadow-lg" style={{ background: "linear-gradient(135deg,var(--care-amber-200),var(--care-pink-200))", color: INK }}>
           <Sparkles className="h-6 w-6 shrink-0" />
           <div className="flex-1"><p className="font-semibold text-base">Ask HidroAlly</p><p className="text-sm">Not sure what a chart means? Ask your companion.</p></div>
           <ChevronRight className="h-5 w-5" />
         </Button>
+        </motion.div>
       </div>
     </div>
   );
