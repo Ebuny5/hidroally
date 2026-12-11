@@ -962,7 +962,7 @@ const Dashboard = () => {
 
       {/* Bottom Action Banners (2-column row) */}
       <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
-        <Button variant="care" onClick={() => navigate("/insights")} className="w-full rounded-[22px] p-4 flex items-center gap-3 text-left text-[color:var(--care-paper)] shadow-lg" style={{ background: "linear-gradient(135deg,var(--care-teal-700),var(--care-cyan-600))" }}>
+        <Button variant="care" onClick={() => navigate("/care-guide")} className="w-full rounded-[22px] p-4 flex items-center gap-3 text-left text-[color:var(--care-paper)] shadow-lg" style={{ background: "linear-gradient(135deg,var(--care-teal-700),var(--care-cyan-600))" }}>
           <BookOpen className="h-6 w-6 shrink-0" />
           <div className="flex-1"><p className="font-semibold text-base">Open your Care Guide</p><p className="text-sm opacity-90">Personalized clinical pattern reading and daily care guidance.</p></div>
           <ChevronRight className="h-5 w-5" />

@@ -457,7 +457,7 @@ const WarriorLaunchpad = () => {
             {[
               { emoji: "💧", title: "Record My Experience", subtitle: "Log sweat or dry day",                     gradient: "from-violet-500 to-purple-600", shadow: "shadow-violet-200", path: "/log-episode" },
               { emoji: "📊", title: "Analytics",            subtitle: "Your progress charts", gradient: "from-pink-400 to-rose-500",     shadow: "shadow-pink-200",   path: "/analytics"   },
-              { emoji: "📖", title: "Care Guide",           subtitle: "Treatment playbook",   gradient: "from-amber-400 to-orange-500",  shadow: "shadow-amber-200",  path: "/insights"    },
+              { emoji: "📖", title: "Care Guide",           subtitle: "Treatment playbook",   gradient: "from-amber-400 to-orange-500",  shadow: "shadow-amber-200",  path: "/care-guide"    },
               { emoji: "🤖", title: "HidroAlly",            subtitle: "Your 24/7 companion",  gradient: "from-indigo-400 to-violet-500", shadow: "shadow-indigo-200", path: "/hidro-ally"  },
             ].map(({ emoji, title, subtitle, gradient, shadow, path }) => (
               <button

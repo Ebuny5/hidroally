@@ -24,3 +24,4 @@
 - Care Guide entrance motion goes through Reveal and TypewriterTitle in src/components/insights/CareMotion.tsx, ending with no transform and honouring reduced motion — a leftover transform blurs text and breaks the paired-card subgrid.
 - public/offline.html is fully self-contained (logo inlined as a data URI, no external files) and public/sw.js CACHE_VERSION is bumped whenever it changes — the service worker caches only that one file, so anything linked would be missing offline.
 - The unlocked Warrior badge shows BadgeCelebration (message, then confetti through a body portal) on every mount; the confetti timer lives in a ref, not the show-effect cleanup — the message ends first and would otherwise cancel the confetti removal.
+- The Care Guide page lives at /care-guide; /insights only redirects there — old links and saved shortcuts must keep working after the rename.

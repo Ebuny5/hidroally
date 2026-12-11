@@ -195,7 +195,8 @@ const AppRoutes = () => {
         <Profile />
 
     } />
-    <Route path="/insights" element={
+    <Route path="/insights" element={<Navigate to="/care-guide" replace />} />
+    <Route path="/care-guide" element={
 
         <Insights />
 

@@ -52,7 +52,7 @@ const primaryItems = [
     dotColor: "bg-[var(--nav-icon)]",
   },
   {
-    path: "/insights",
+    path: "/care-guide",
     icon: BookOpen,
     label: "Care Guide",
     activeColor: "text-[color:var(--nav-icon-active)] font-bold",
@@ -62,17 +62,17 @@ const primaryItems = [
 ];
 
 const moreItems = [
-  { path: "/climate",      icon: CloudRainWind,    label: "Climate",    color: "text-cyan-600",    bg: "bg-cyan-50"    },
-  { path: "/achievements", icon: Medal,            label: "Achievements",color: "text-amber-600",  bg: "bg-amber-50"   },
-  { path: "/palm-scanner", icon: Hand,             label: "Giftovate Band",    color: "text-cyan-600",    bg: "bg-cyan-50"    },
-  { path: "/specialist-radar", icon: MapPin,       label: "Specialist", color: "text-teal-600",    bg: "bg-teal-50"    },
-  { path: "/hidro-ally",     icon: Sparkles,         label: "HidroAlly",  color: "text-amber-600",   bg: "bg-amber-50"   },
-  { path: "/history",      icon: History,          label: "History",    color: "text-violet-600",  bg: "bg-violet-50"  },
-  { path: "/survey",       icon: ClipboardList,    label: "Survey",     color: "text-violet-600",  bg: "bg-violet-50"  },
-  { path: "/feedback",     icon: Heart,            label: "Feedback",   color: "text-blue-600",    bg: "bg-blue-50"    },
-  { path: "/faqs",         icon: HelpCircle,       label: "FAQs",       color: "text-rose-600",    bg: "bg-rose-50"    },
-  { path: "/contact",      icon: Mail,             label: "Contact",    color: "text-violet-600",  bg: "bg-violet-50"  },
-  { path: "/settings",     icon: Settings,         label: "Settings",   color: "text-gray-600",    bg: "bg-gray-50"    },
+  { path: "/climate",      icon: CloudRainWind,    label: "Climate", },
+  { path: "/achievements", icon: Medal,            label: "Achievements", },
+  { path: "/palm-scanner", icon: Hand,             label: "Giftovate Band", },
+  { path: "/specialist-radar", icon: MapPin,       label: "Specialist", },
+  { path: "/hidro-ally",     icon: Sparkles,         label: "HidroAlly", },
+  { path: "/history",      icon: History,          label: "History", },
+  { path: "/survey",       icon: ClipboardList,    label: "Survey", },
+  { path: "/feedback",     icon: Heart,            label: "Feedback", },
+  { path: "/faqs",         icon: HelpCircle,       label: "FAQs", },
+  { path: "/contact",      icon: Mail,             label: "Contact", },
+  { path: "/settings",     icon: Settings,         label: "Settings", },
 ];
 
 const MobileBottomNav: React.FC = () => {
@@ -179,14 +179,19 @@ const MobileBottomNav: React.FC = () => {
                     className={({ isActive }) =>
                       cn(
                         "flex flex-col items-center justify-center gap-2 p-4 rounded-2xl text-xs font-semibold transition-all",
+                        "text-[color:var(--nav-label)]",
                         isActive
-                          ? `${item.bg} ${item.color} shadow-sm`
-                          : "bg-gray-50 text-gray-500 hover:bg-gray-100"
+                          ? "bg-[var(--nav-active-bg)] font-bold shadow-sm"
+                          : "bg-gray-50 hover:bg-[var(--nav-active-bg)]"
                       )
                     }
                   >
-                    <item.icon className="h-6 w-6" />
-                    <span>{item.label}</span>
+                    {({ isActive }) => (
+                      <>
+                        <item.icon className={cn("h-6 w-6", isActive ? "text-[color:var(--nav-icon-active)] stroke-[2.5]" : "text-[color:var(--nav-icon)]")} />
+                        <span>{item.label}</span>
+                      </>
+                    )}
                   </NavLink>
                 ))}
               </div>

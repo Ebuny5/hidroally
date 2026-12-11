@@ -26,136 +26,76 @@ const menuItems = [
     path: "/home",
     icon: Home,
     label: "Home",
-    activeGradient: "from-violet-500 to-purple-600",
-    activeBg: "bg-violet-50",
-    activeText: "text-violet-700",
-    iconBg: "bg-violet-100",
   },
   {
     path: "/log-episode",
     icon: PlusCircle,
     label: "Log Episode",
-    activeGradient: "from-pink-500 to-rose-500",
-    activeBg: "bg-pink-50",
-    activeText: "text-pink-700",
-    iconBg: "bg-pink-100",
   },
   {
     path: "/dashboard",
     icon: BarChart3,
     label: "Analytics",
-    activeGradient: "from-blue-500 to-indigo-600",
-    activeBg: "bg-blue-50",
-    activeText: "text-blue-700",
-    iconBg: "bg-blue-100",
   },
   {
-    path: "/insights",
+    path: "/care-guide",
     icon: BookOpen,
     label: "Care Guide",
-    activeGradient: "from-amber-400 to-orange-500",
-    activeBg: "bg-amber-50",
-    activeText: "text-amber-700",
-    iconBg: "bg-amber-100",
   },
   {
     path: "/history",
     icon: History,
     label: "History",
-    activeGradient: "from-fuchsia-500 to-pink-600",
-    activeBg: "bg-fuchsia-50",
-    activeText: "text-fuchsia-700",
-    iconBg: "bg-fuchsia-100",
   },
   {
     path: "/achievements",
     icon: Medal,
     label: "Achievements",
-    activeGradient: "from-yellow-400 to-amber-500",
-    activeBg: "bg-yellow-50",
-    activeText: "text-yellow-700",
-    iconBg: "bg-yellow-100",
   },
   {
     path: "/climate",
     icon: CloudRainWind,
     label: "Climate Alert",
-    activeGradient: "from-sky-400 to-cyan-500",
-    activeBg: "bg-sky-50",
-    activeText: "text-sky-700",
-    iconBg: "bg-sky-100",
   },
   {
     path: "/palm-scanner",
     icon: Hand,
     label: "Giftovate Band",
-    activeGradient: "from-cyan-400 to-blue-500",
-    activeBg: "bg-cyan-50",
-    activeText: "text-cyan-700",
-    iconBg: "bg-cyan-100",
   },
   {
     path: "/specialist-radar",
     icon: MapPin,
     label: "Specialist Radar",
-    activeGradient: "from-teal-400 to-cyan-500",
-    activeBg: "bg-teal-50",
-    activeText: "text-teal-700",
-    iconBg: "bg-teal-100",
   },
   {
     path: "/hidro-ally",
     icon: Sparkles,
     label: "HidroAlly",
-    activeGradient: "from-yellow-400 to-amber-500",
-    activeBg: "bg-yellow-50",
-    activeText: "text-yellow-700",
-    iconBg: "bg-yellow-100",
   },
   {
     path: "/survey",
     icon: ClipboardList,
     label: "Survey",
-    activeGradient: "from-violet-400 to-purple-500",
-    activeBg: "bg-violet-50",
-    activeText: "text-violet-700",
-    iconBg: "bg-violet-100",
   },
   {
     path: "/feedback",
     icon: Heart,
     label: "Feedback",
-    activeGradient: "from-blue-400 to-indigo-500",
-    activeBg: "bg-blue-50",
-    activeText: "text-blue-700",
-    iconBg: "bg-blue-100",
   },
   {
     path: "/faqs",
     icon: HelpCircle,
     label: "FAQs",
-    activeGradient: "from-rose-400 to-pink-500",
-    activeBg: "bg-rose-50",
-    activeText: "text-rose-700",
-    iconBg: "bg-rose-100",
   },
   {
     path: "/contact",
     icon: Mail,
     label: "Contact",
-    activeGradient: "from-violet-400 to-purple-500",
-    activeBg: "bg-violet-50",
-    activeText: "text-violet-700",
-    iconBg: "bg-violet-100",
   },
   {
     path: "/settings",
     icon: Settings,
     label: "Settings",
-    activeGradient: "from-gray-400 to-gray-600",
-    activeBg: "bg-gray-50",
-    activeText: "text-gray-700",
-    iconBg: "bg-gray-100",
   },
 ];
 
@@ -173,9 +113,10 @@ const Sidebar: React.FC = () => {
                 className={({ isActive }) =>
                   cn(
                     "flex items-center gap-3 px-3 py-2.5 rounded-xl text-sm font-semibold transition-all group",
+                    "text-[color:var(--nav-label)]",
                     isActive
-                      ? `${item.activeBg} ${item.activeText}`
-                      : "text-gray-500 hover:bg-gray-50 hover:text-gray-700"
+                      ? "bg-[var(--nav-active-bg)] font-bold"
+                      : "hover:bg-[var(--nav-active-bg)]"
                   )
                 }
               >
@@ -185,12 +126,12 @@ const Sidebar: React.FC = () => {
                     <div className={cn(
                       "w-8 h-8 rounded-lg flex items-center justify-center transition-all shrink-0",
                       isActive
-                        ? `bg-gradient-to-br ${item.activeGradient} shadow-sm`
-                        : `${item.iconBg} group-hover:scale-105`
+                        ? "bg-[var(--nav-icon)] shadow-sm"
+                        : "bg-[var(--nav-active-bg)] group-hover:scale-105"
                     )}>
                       <item.icon className={cn(
                         "h-4 w-4",
-                        isActive ? "text-white" : ""
+                        isActive ? "text-white" : "text-[color:var(--nav-icon)]"
                       )} />
                     </div>
 
@@ -198,10 +139,7 @@ const Sidebar: React.FC = () => {
 
                     {/* Active indicator bar */}
                     {isActive && (
-                      <div className={cn(
-                        "ml-auto w-1.5 h-5 rounded-full bg-gradient-to-b",
-                        item.activeGradient
-                      )} />
+                      <div className="ml-auto w-1.5 h-5 rounded-full bg-[var(--nav-icon)]" />
                     )}
                   </>
                 )}
