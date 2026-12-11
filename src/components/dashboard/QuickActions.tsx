@@ -308,7 +308,6 @@ const WarriorLaunchpad = () => {
   }, [nonDryEpisodes.length]);
 
   const rawWarriorInsight = useMemo(() => getWarriorInsight(episodes), [episodes]);
-  const isMissedCheckIn = rawWarriorInsight.message.includes("missed your 8-hour check-in");
 
   const dynamicInsight = useMemo(() => {
     const totalEpisodes = episodes.length;
@@ -318,8 +317,8 @@ const WarriorLaunchpad = () => {
       return { icon: msg.icon, text: msg.text.replace("{firstName || 'Warrior'}", (profile as any)?.first_name || 'Warrior') };
     }
     if (sweatRisk && bannerWeather && !bannerWeather.isSimulated) return riskBannerTip(sweatRisk, bannerWeather?.temperature, bannerWeather?.humidity, riskTipStep);
-    return { icon: "💡", text: isMissedCheckIn ? "Open your Care Guide for today's recommendations" : rawWarriorInsight.message };
-  }, [riskTipStep, sweatRisk, bannerWeather?.isSimulated, bannerWeather?.temperature, bannerWeather?.humidity, isMissedCheckIn, rawWarriorInsight.message, episodes.length, (profile as any)?.first_name]);
+    return { icon: "💡", text: rawWarriorInsight.message };
+  }, [riskTipStep, sweatRisk, bannerWeather?.isSimulated, bannerWeather?.temperature, bannerWeather?.humidity, rawWarriorInsight.message, episodes.length, (profile as any)?.first_name]);
 
   const tip = COMMUNITY_TIPS[tipIndex];
 
@@ -480,19 +479,6 @@ const WarriorLaunchpad = () => {
         </div>
 
         <div>
-          {isMissedCheckIn && (
-            <div className="mb-3 bg-amber-50 rounded-2xl border border-amber-200 p-4 flex items-start gap-3 shadow-sm text-left">
-              <div className="text-xl shrink-0">⏰</div>
-              <div className="flex-1 min-w-0">
-                <p className="text-sm font-semibold text-amber-900 leading-snug">{rawWarriorInsight.message}</p>
-                <button onClick={() => navigate("/log-episode")} className="text-[10px] text-amber-700 mt-1 font-bold underline hover:text-amber-800 transition-colors">
-                  Log now →
-                </button>
-              </div>
-            </div>
-          )}
-
-
         <div className="mt-3 rounded-2xl p-4 border" style={{ backgroundColor: "#f5f4f7", borderColor: "#e8e6f0" }}>
             <p className="text-xs font-black text-violet-700 mb-1">💡 Did you know?</p>
             <p className="text-xs text-gray-600 leading-relaxed">

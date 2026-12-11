@@ -94,16 +94,12 @@ export type WarriorVariant = "success" | "nudge" | "achievement" | "progress";
 export function getWarriorInsight(episodes: ProcessedEpisode[]): { message: string, variant: WarriorVariant } {
   const now = new Date();
 
-  // Priority 0: Missed Check-in (6h - 30h window)
+  // Priority 0: Recent post-log acknowledgment only.
   const lastLogTimeStr = localStorage.getItem(LAST_LOG_TIME_KEY);
   const onboardingTimeStr = localStorage.getItem(ONBOARDING_TIME_KEY);
   const baseline = parseInt(lastLogTimeStr || onboardingTimeStr || '0', 10);
 
   if (baseline > 0) {
-    const eightHours = 8 * 60 * 60 * 1000;
-    const thirtyHours = 32 * 60 * 60 * 1000; // 8h due + 24h persistence
-    const diff = now.getTime() - baseline;
-
     // Priority 0: Post-Log Commendation (within 4 hours of last log)
     const lastLogTime = parseInt(localStorage.getItem(LAST_LOG_TIME_KEY) || '0', 10);
     const lastLogDiff = now.getTime() - lastLogTime;
@@ -130,13 +126,6 @@ export function getWarriorInsight(episodes: ProcessedEpisode[]): { message: stri
       }
     }
 
-    // Priority 0.5: Missed Check-in
-    if (diff >= eightHours && diff < thirtyHours) {
-      return {
-        message: "You missed your 8-hour check-in. Consistent logging helps spot triggers elevating your sweat.",
-        variant: "nudge"
-      };
-    }
   }
 
   const todayStart = startOfDay(now);
