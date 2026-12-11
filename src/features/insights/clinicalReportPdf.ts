@@ -11,6 +11,7 @@
 import jsPDF from "jspdf";
 import { hdssRound, TRIGGER_INDEX, type UserProfileInput } from "./insightEngine";
 import { buildInsightsViewModel, episodeTime, typicalText, plain, type InsightsVM } from "./insightsAnalytics";
+import { timeOf } from "./analyticsSeries";
 import { buildGuide, GUIDE_SOURCES, TELL_YOUR_DERMATOLOGIST, type Guide } from "./treatmentGuide";
 import { checkWarriorEligibility } from "@/utils/warriorEligibility";
 
@@ -50,7 +51,7 @@ export function buildReportContent(args: { rows: any[]; patient: PatientInfo; pr
   const rows = args.rows || [];
   const vm: InsightsVM = buildInsightsViewModel(rows, profile, now);
   const flare = rows.filter(r => !r.is_dry_day);
-  const dated = rows.map(r => ({ r, t: episodeTime(r) })).filter(x => x.t) as { r: any; t: Date }[];
+  const dated = rows.map(r => ({ r, t: timeOf(r) })).filter(x => x.t) as { r: any; t: Date }[];
   const first = dated.length ? new Date(Math.min(...dated.map(x => x.t.getTime()))) : now;
   const last = dated.length ? new Date(Math.max(...dated.map(x => x.t.getTime()))) : now;
   const grades = flare.map(r => Number(r.severity)).filter(Boolean);
@@ -85,7 +86,7 @@ export function buildReportContent(args: { rows: any[]; patient: PatientInfo; pr
   // temporal: weekly if short, monthly if long, whole period either way
   const spanDays = Math.floor((last.getTime() - first.getTime()) / 864e5);
   const timeRows: string[][] = [];
-  const dryOf = (a: Date, b: Date) => rows.filter(r => r.is_dry_day).filter(r => { const t = episodeTime(r); return t && t >= a && t < b; }).length;
+  const dryOf = (a: Date, b: Date) => rows.filter(r => r.is_dry_day).filter(r => { const t = timeOf(r); return t && t >= a && t < b; }).length;
   const epsIn = (a: Date, b: Date) => flare.filter(r => { const t = episodeTime(r); return t && t >= a && t < b; });
   const row = (label: string, a: Date, b: Date) => {
     const e = epsIn(a, b).map(r => Number(r.severity)).filter(Boolean); const d = dryOf(a, b);
@@ -234,7 +235,7 @@ export function renderClinicalReport(c: ReportContent): jsPDF {
   para("The patient should tell the dermatologist:", { bold: true, gap: 2 }); bullets(c.tell);
   para(c.sources, { size: 8.5, color: GREY });
 
-  newPage();
+  need(150); y += 8; doc.setDrawColor(225, 225, 235).line(M, y, W - M, y); y += 10;
   para("FOR THE CONSULTING CLINICIAN", { size: 12, bold: true, color: PURPLE, gap: 2 });
   para("Summary of patient-logged data. Self-reported and unverified. Not a diagnosis.", { size: 9.5, color: GREY, gap: 8 });
   para("Logged data", { bold: true, gap: 2 }); bullets(c.clinician.facts);

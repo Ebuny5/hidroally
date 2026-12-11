@@ -42,7 +42,8 @@ export interface InsightsVM {
   areas: AreaStat[];
   trend: { kind: "better" | "worse" | "steady" | "unknown"; text: string; last14: number; prev14: number };
   weekly: WeekPoint[];
-  dry: { total: number; streak: number; last7: number; last30: number };
+  /** total, last7 and last30 count dry-day records exactly as History lists them; days is distinct calendar days. */
+  dry: { total: number; days: number; streak: number; last7: number; last30: number };
   dots: DayDot[];
   pattern: {
     lean: "too_early" | "check_cause" | "mixed" | "primary_like" | "unclear";
@@ -179,7 +180,8 @@ export function buildInsightsViewModel(rows: any[], profile: UserProfileInput = 
   let streak = 0;
   for (let i = 0; i < 90; i++) { const d = new Date(now.getTime() - i * DAY); if (dryKeys.has(keyOf(d))) streak++; else if (i > 0) break; }
   const within = (k: string, days: number) => { const t = new Date(k + "T12:00:00").getTime(); return now.getTime() - t < days * DAY; };
-  const dry = { total: dryKeys.size, streak, last7: [...dryKeys].filter(k => within(k, 7)).length, last30: [...dryKeys].filter(k => within(k, 30)).length };
+  const dryRowKeys = dryRows.map(r => dayKey(r.date ?? r.datetime ?? r.created_at)).filter(Boolean) as string[];
+  const dry = { total: dryRows.length, days: dryKeys.size, streak, last7: dryRowKeys.filter(k => within(k, 7)).length, last30: dryRowKeys.filter(k => within(k, 30)).length };
 
   const inRange = (a: number, b: number) => eps.filter(e => e.ts && now.getTime() - e.ts.getTime() >= a * DAY && now.getTime() - e.ts.getTime() < b * DAY);
   const l14 = inRange(0, 14), p14 = inRange(14, 28);

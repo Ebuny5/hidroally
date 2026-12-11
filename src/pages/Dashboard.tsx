@@ -5,7 +5,7 @@
  */
 import { Fragment, useEffect, useMemo, useRef, useState } from "react";
 import { useNavigate } from "react-router-dom";
-import { BookOpen, ChevronRight, PlusCircle, Sparkles, X } from "lucide-react";
+import { BarChart3, BookOpen, ChevronRight, PlusCircle, Sparkles, X } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import AppLayout from "@/components/layout/AppLayout";
 import { useEpisodes } from "@/hooks/useEpisodes";
@@ -28,7 +28,7 @@ const PIE = ["var(--care-rose-600)", "var(--care-violet-600)", "var(--care-teal-
 const TONE: Record<string, string> = { teal: "var(--care-teal-700)", violet: "var(--care-violet-600)", pink: "var(--care-pink-600)", green: "var(--care-green-700)", amber: "var(--care-amber-700)" };
 const MONTHS = ["Jan", "Feb", "Mar", "Apr", "May", "Jun", "Jul", "Aug", "Sep", "Oct", "Nov", "Dec"];
 const WEEKDAYS = ["Monday", "Tuesday", "Wednesday", "Thursday", "Friday", "Saturday", "Sunday"];
-const PAGE_BG = "radial-gradient(50% 30% at 50% 0%, var(--care-tone-47) 0%, transparent 70%), var(--care-page)";
+const PAGE_BG = "var(--care-page-analytics)";
 const pct = (x: number) => `${Math.round(x * 100)}%`;
 const cap = (s: string) => s.charAt(0).toUpperCase() + s.slice(1);
 const plural = (n: number, w: string) => `${n} ${w}${n === 1 ? "" : "s"}`;
@@ -754,7 +754,7 @@ const Dashboard = () => {
       <Button variant="care" onClick={refetch} className="px-6 py-3.5 rounded-2xl text-[color:var(--care-paper)] font-semibold" style={{ background: "var(--care-teal-700)" }}>Try again</Button></div>);
   if (rows.length === 0) return shell(
     <div className="text-center pt-12 space-y-4">
-      <div className="text-6xl">🌸</div>
+      <div className="mx-auto flex h-20 w-20 items-center justify-center rounded-3xl bg-[var(--care-paper)] shadow-sm" aria-hidden="true"><BarChart3 className="h-10 w-10 text-[color:var(--care-teal-700)]" /></div>
       <h1 className="text-3xl font-semibold" style={{ fontFamily: DISPLAY }}>Welcome, {firstName}</h1>
       <p className="text-base max-w-sm mx-auto" style={{ color: MUTED }}>Log your first episode or dry day and your charts, triggers and patterns will appear here.</p>
       <Button variant="care" onClick={() => navigate("/log-episode")} className="w-full py-4 rounded-2xl text-[color:var(--care-paper)] font-semibold flex items-center justify-center gap-2" style={{ background: "var(--care-teal-700)" }}><PlusCircle className="h-5 w-5" />Log your first episode</Button>

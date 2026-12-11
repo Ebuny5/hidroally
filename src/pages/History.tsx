@@ -11,6 +11,7 @@ import { Calendar, Search, Filter, ChevronRight, Trash2 } from "lucide-react";
 import { format } from "date-fns";
 import { SeverityLevel } from "@/types";
 import { useEpisodes } from "@/hooks/useEpisodes";
+import { useToast } from "@/hooks/use-toast";
 import { canonArea } from "@/features/insights/insightsAnalytics";
 import { matchesHistoryFilters } from "@/features/insights/historyFilters";
 import {
@@ -28,6 +29,7 @@ import {
 const History = () => {
   const navigate = useNavigate();
   const { episodes, loading, error, refetch, deleteEpisode } = useEpisodes();
+  const { toast } = useToast();
   const [searchTerm, setSearchTerm] = useState("");
   const [severityFilter, setSeverityFilter] = useState<string>("all");
   const [sortBy, setSortBy] = useState<string>("newest");
@@ -257,9 +259,12 @@ const History = () => {
                             <AlertDialogCancel className="rounded-xl">Cancel</AlertDialogCancel>
                             <AlertDialogAction
                               className="bg-destructive text-destructive-foreground hover:bg-destructive/90 rounded-xl"
-                              onClick={(e) => {
+                              onClick={async (e) => {
                                 e.stopPropagation();
-                                deleteEpisode(episode.id);
+                                const { error: deleteError } = await deleteEpisode(episode.id);
+                                toast(deleteError
+                                  ? { title: "Could not delete this record", description: "It is still in your history. Please try again.", variant: "destructive" }
+                                  : { title: "Record deleted", description: "Analytics, Care Guide and your report now use the updated history." });
                               }}
                             >
                               Delete

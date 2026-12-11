@@ -438,7 +438,7 @@ const Insights = () => {
 
   const shell = (children: React.ReactNode) => (
     <AppLayout>
-      <div className="care-page relative isolate w-full min-h-screen pb-28 py-8 px-4 sm:px-6 lg:px-8 max-w-5xl mx-auto" style={{ fontFamily: BODY, color: "var(--care-blueGray-800)", backgroundColor: "var(--care-page)" }}>
+      <div className="care-page relative isolate w-full min-h-screen pb-28 py-8 px-4 sm:px-6 lg:px-8 max-w-5xl mx-auto" style={{ fontFamily: BODY, color: "var(--care-blueGray-800)", backgroundColor: "var(--care-page-guide)" }}>
 
         {/* Page title: CLINICAL over CARE GUIDE in one display face, tagline in a second italic face */}
         <div className="text-center mb-8">
@@ -461,7 +461,7 @@ const Insights = () => {
 
   if (rows.length === 0) return shell(
     <div className="text-center py-16 space-y-4 bg-[var(--care-tone-96)] rounded-[32px] p-8 shadow-sm">
-      <div className="text-5xl">🌸</div>
+      <div className="mx-auto flex h-20 w-20 items-center justify-center rounded-3xl bg-[var(--care-purple-100)]" aria-hidden="true"><HeartPulse className="h-10 w-10 text-[color:var(--care-purple-900)]" /></div>
       <h2 className="text-2xl font-bold" style={{ fontFamily: EDITORIAL, fontSize: 28 }}>Your Care Guide is Waiting</h2>
       <p className="text-base max-w-md mx-auto" style={{ color: "var(--care-lagoon-muted)" }}>
         Log your first episode or dry day to unlock personalized clinical insights, trigger management protocols, and doctor discussion guides.
