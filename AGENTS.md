@@ -31,3 +31,4 @@
 - Analytics radar preserves its 0–100 domain with hidden ticks; chart entrances run on visibility and pie sectors animate without changing their counts — presentation must not distort patient data.
 - Analytics card and chart entrances (bars, waves, radar, calendar, overview count-up) start on visibility and stop under reduced motion; motion is presentation-only and always ends on the true plotted values — animation must never change what the patient reads.
 - Analytics radar side labels start beside their corner and read outward; radarRadius shrinks the web until they fit and the chart bleeds into the card padding on phones — labels lifted above the corners looked detached from their points.
+- Small Analytics items (legend pills, Summary, trigger cards, area rows) enter through the Enter helper in Dashboard.tsx with alternating directions, ending untransformed — keeps per-item motion consistent and reduced-motion safe.

@@ -513,7 +513,7 @@ const Insights = () => {
     <>
       {/* Section A: Clinical Care Brief Hero Banner (Deep Purple Gradient: #2E1065 to #581C87 to #3B0764) */}
       <div className="rounded-[32px] p-6 sm:p-8 text-[color:var(--care-paper)] shadow-xl relative overflow-hidden text-center" style={{ background: "linear-gradient(135deg, var(--care-violet-950) 0%, var(--care-purple-900) 55%, var(--care-purple-950) 100%)", border: "1.5px solid var(--care-tone-147)" }}>
-        <p className="text-[17px] sm:text-2xl font-bold tracking-[0.06em] whitespace-nowrap uppercase text-[color:var(--care-gold)]" style={{ fontFamily: TITLE }}>Clinical Care Brief</p>
+        <p data-testid="care-brief-heading" className="text-base sm:text-xl font-bold tracking-[0.16em] whitespace-nowrap uppercase text-[color:var(--care-gold)]" style={{ fontFamily: BODY }}>Clinical Care Brief</p>
 
         <p className="text-sm sm:text-base text-[color:var(--care-tone-97)] mt-3 max-w-xl mx-auto" style={{ fontFamily: BODY }}>
           {vm.hero.sub}

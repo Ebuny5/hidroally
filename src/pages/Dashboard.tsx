@@ -126,6 +126,26 @@ function OverviewTile({ label, value, format, sub, from, delay }: { label: strin
   );
 }
 
+/** Slides a small item into place once as it scrolls into view; it always ends untransformed. */
+function Enter({ as = "div", from, delay = 0, className, children }: { as?: "div" | "span" | "li"; from: { x?: number; y?: number; scale?: number }; delay?: number; className?: string; children: React.ReactNode }) {
+  const reduced = useReducedMotion();
+  const Tag: any = motion[as];
+  return (
+    <Tag
+      data-enter=""
+      className={className}
+      initial={reduced ? false : { opacity: 0, ...from }}
+      whileInView={{ opacity: 1, x: 0, y: 0, scale: 1 }}
+      viewport={{ once: true, amount: 0.2 }}
+      transition={{ duration: 0.6, ease: "easeOut", delay }}
+    >
+      {children}
+    </Tag>
+  );
+}
+const LEGEND_FROM = [{ x: -24 }, { x: 24 }, { y: 20 }, { y: -20 }];
+const CARD_FROM = [{ x: -28 }, { x: 28 }, { y: 22 }, { y: -22 }];
+
 /** A bar segment that grows from the chart baseline, so stacked segments rise as one column. */
 const RisingBar = (props: any) => {
   const base = props.background ? props.background.y + props.background.height : props.y + props.height;
@@ -750,10 +770,10 @@ function TriggerRadar({ triggers, onPick }: { triggers: any[]; onPick: (t: any) 
           let lbl = t.label;
           if (/^high\s+umidity$/i.test(lbl) || lbl === "High umidity") lbl = "High Humidity";
           return (
+            <Enter key={t.id} from={CARD_FROM[idx % 4]} delay={0.1 + idx * 0.08} className="flex">
             <Button variant="care"
-              key={t.id}
               onClick={() => onPick(t)}
-              className="text-left p-3 rounded-xl border border-[var(--care-teal-100)] bg-[var(--care-tone-17)] hover:bg-[var(--care-tone-18)] transition-all shadow-xs flex items-center gap-2.5 cursor-pointer"
+              className="w-full text-left p-3 rounded-xl border border-[var(--care-teal-100)] bg-[var(--care-tone-17)] hover:bg-[var(--care-tone-18)] transition-all shadow-xs flex items-center gap-2.5 cursor-pointer"
             >
               <span className="w-3.5 h-3.5 rounded-full shrink-0 shadow-xs" style={{ background: col }} />
               <div className="min-w-0 flex-1">
@@ -761,6 +781,7 @@ function TriggerRadar({ triggers, onPick }: { triggers: any[]; onPick: (t: any) 
                 <p className="text-[11px] mt-0.5" style={{ color: MUTED }}>{plural(t.count, "episode")} · {sharePct}%</p>
               </div>
             </Button>
+            </Enter>
           );
         })}
       </div>
@@ -1005,14 +1026,14 @@ const Dashboard = () => {
           />
           <div className="grid grid-cols-2 gap-2 mt-3">
             {GRADE_NAME.map((n, i) => (
-              <span key={n} className="grid min-w-0 min-h-[72px] grid-cols-[12px_minmax(0,1fr)] grid-rows-[16px_32px] content-center gap-x-2 gap-y-1 text-xs font-medium px-3 py-2 rounded-full bg-[var(--care-tone-19)] border border-[var(--care-teal-100)]">
+              <Enter as="span" key={n} from={LEGEND_FROM[i % 4]} delay={i * 0.1} className="grid min-w-0 min-h-[72px] grid-cols-[12px_minmax(0,1fr)] grid-rows-[16px_32px] content-center gap-x-2 gap-y-1 text-xs font-medium px-3 py-2 rounded-full bg-[var(--care-tone-19)] border border-[var(--care-teal-100)]">
                 <span className="col-start-1 row-start-2 w-3 h-3 self-end mb-0.5 rounded-sm" style={{ background: GRADE_COLOR[i] }} />
                 <span className="col-start-2 row-start-1 font-semibold whitespace-nowrap leading-4">HDSS {i + 1}</span>
                 <span className="col-start-2 row-start-2 flex items-end leading-4">{n}</span>
-              </span>
+              </Enter>
             ))}
-            <span className="flex min-w-0 items-center gap-1.5 text-xs font-medium px-2.5 py-2 rounded-full bg-[var(--care-tone-19)] border border-[var(--care-teal-100)]"><span className="w-3 h-3 shrink-0 rounded-sm" style={{ background: DRY_COLOR }} /><span>Dry days</span></span>
-            <span className="flex min-w-0 items-center gap-1.5 text-xs font-medium px-2.5 py-2 rounded-full bg-[var(--care-tone-30)] border border-[var(--care-purple-200)] text-[color:var(--care-purple-900)]"><span className="w-3 h-3 shrink-0 rounded-full bg-[var(--care-purple-600)]" /><span>Avg severity line</span></span>
+            <Enter as="span" from={{ x: -24 }} delay={0.4} className="flex min-w-0 items-center gap-1.5 text-xs font-medium px-2.5 py-2 rounded-full bg-[var(--care-tone-19)] border border-[var(--care-teal-100)]"><span className="w-3 h-3 shrink-0 rounded-sm" style={{ background: DRY_COLOR }} /><span>Dry days</span></Enter>
+            <Enter as="span" from={{ x: 24 }} delay={0.5} className="flex min-w-0 items-center gap-1.5 text-xs font-medium px-2.5 py-2 rounded-full bg-[var(--care-tone-30)] border border-[var(--care-purple-200)] text-[color:var(--care-purple-900)]"><span className="w-3 h-3 shrink-0 rounded-full bg-[var(--care-purple-600)]" /><span>Avg severity line</span></Enter>
           </div>
 
           {selB && selKind === "severity" && (
@@ -1054,13 +1075,13 @@ const Dashboard = () => {
               {selB.rows.length > 8 && <p className="text-sm mt-2" style={{ color: MUTED }}>Showing the first 8 of {selB.rows.length} entries.</p>}
             </div>)}
 
-          <div className="mt-4 rounded-2xl bg-[var(--care-tone-19)] border border-[var(--care-teal-100)] p-4 text-center">
+          <Enter from={{ y: 28, scale: 0.96 }} delay={0.15} className="mt-4 rounded-2xl bg-[var(--care-tone-19)] border border-[var(--care-teal-100)] p-4 text-center">
             <p className="flex items-center justify-center gap-2 text-xs font-semibold mb-2" style={{ color: "var(--care-teal-700)" }}><Sparkles className="h-4 w-4" />Summary</p>
             <dl className="space-y-2">
               {items.map(it => (
                 <div key={it.label}><dt className="text-xs font-semibold" style={{ color: TONE[it.tone] }}>{it.label}</dt><dd className="text-[16px] font-semibold leading-snug">{it.value}</dd></div>))}
             </dl>
-          </div>
+          </Enter>
         </Panel>
 
         {/* Row 1 Right: Your calendar */}
@@ -1086,11 +1107,11 @@ const Dashboard = () => {
           <Donut items={pieItems} onPick={openArea} />
           <ul className="mt-3 space-y-1.5 p-0">
             {pieItems.map((it, i) => (
-              <li key={it.label} className="list-none"><Button variant="care" onClick={() => openArea(i)} className="w-full flex items-center gap-3 text-left py-1">
+              <Enter as="li" key={it.label} from={{ x: i % 2 === 0 ? -26 : 26 }} delay={i * 0.06} className="list-none"><Button variant="care" onClick={() => openArea(i)} className="w-full flex items-center gap-3 text-left py-1">
                 <span className="w-3.5 h-3.5 rounded-full shrink-0" style={{ background: it.color }} />
                 <span className="flex-1 text-[15px] font-medium">{it.label}</span>
                 <span className="text-sm font-semibold">{plural(it.count, "episode")}</span>
-              </Button></li>))}
+              </Button></Enter>))}
           </ul>
           <p className="text-xs mt-2" style={{ color: MUTED }}>An episode can involve several areas, so the counts add up to more than your episode total.</p>
         </Panel>
