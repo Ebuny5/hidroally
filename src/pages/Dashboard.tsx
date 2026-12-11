@@ -865,10 +865,10 @@ const Dashboard = () => {
               else { setSel(i); setSelKind("severity"); }
             }}
           />
-          <div className="flex flex-wrap gap-2 mt-3">
-            {GRADE_NAME.map((n, i) => (<span key={n} className="inline-flex items-center gap-1.5 text-xs font-medium px-2.5 py-1 rounded-full bg-[var(--care-tone-19)] border border-[var(--care-teal-100)]"><span className="w-3 h-3 rounded-sm" style={{ background: GRADE_COLOR[i] }} />HDSS {i + 1} {n}</span>))}
-            <span className="inline-flex items-center gap-1.5 text-xs font-medium px-2.5 py-1 rounded-full bg-[var(--care-tone-19)] border border-[var(--care-teal-100)]"><span className="w-3 h-3 rounded-sm" style={{ background: DRY_COLOR }} />Dry days</span>
-            <span className="inline-flex items-center gap-1.5 text-xs font-medium px-2.5 py-1 rounded-full bg-[var(--care-tone-30)] border border-[var(--care-purple-200)] text-[color:var(--care-purple-900)]"><span className="w-3 h-3 rounded-full bg-[var(--care-purple-600)]" />Avg severity line</span>
+          <div className="grid grid-cols-2 gap-2 mt-3">
+            {GRADE_NAME.map((n, i) => (<span key={n} className="flex min-w-0 items-center gap-1.5 text-xs font-medium px-2.5 py-2 rounded-full bg-[var(--care-tone-19)] border border-[var(--care-teal-100)]"><span className="w-3 h-3 shrink-0 rounded-sm" style={{ background: GRADE_COLOR[i] }} /><span>HDSS {i + 1} {n}</span></span>))}
+            <span className="flex min-w-0 items-center gap-1.5 text-xs font-medium px-2.5 py-2 rounded-full bg-[var(--care-tone-19)] border border-[var(--care-teal-100)]"><span className="w-3 h-3 shrink-0 rounded-sm" style={{ background: DRY_COLOR }} /><span>Dry days</span></span>
+            <span className="flex min-w-0 items-center gap-1.5 text-xs font-medium px-2.5 py-2 rounded-full bg-[var(--care-tone-30)] border border-[var(--care-purple-200)] text-[color:var(--care-purple-900)]"><span className="w-3 h-3 shrink-0 rounded-full bg-[var(--care-purple-600)]" /><span>Avg severity line</span></span>
           </div>
 
           {selB && selKind === "severity" && (
@@ -910,8 +910,8 @@ const Dashboard = () => {
               {selB.rows.length > 8 && <p className="text-sm mt-2" style={{ color: MUTED }}>Showing the first 8 of {selB.rows.length} entries.</p>}
             </div>)}
 
-          <div className="mt-4 rounded-2xl bg-[var(--care-tone-19)] border border-[var(--care-teal-100)] p-4">
-            <p className="flex items-center gap-2 text-xs font-semibold mb-2" style={{ color: "var(--care-teal-700)" }}><Sparkles className="h-4 w-4" />Summary</p>
+          <div className="mt-4 rounded-2xl bg-[var(--care-tone-19)] border border-[var(--care-teal-100)] p-4 text-center">
+            <p className="flex items-center justify-center gap-2 text-xs font-semibold mb-2" style={{ color: "var(--care-teal-700)" }}><Sparkles className="h-4 w-4" />Summary</p>
             <dl className="space-y-2">
               {items.map(it => (
                 <div key={it.label}><dt className="text-xs font-semibold" style={{ color: TONE[it.tone] }}>{it.label}</dt><dd className="text-[16px] font-semibold leading-snug">{it.value}</dd></div>))}
