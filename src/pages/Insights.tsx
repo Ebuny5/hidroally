@@ -24,6 +24,7 @@ import {
 import { downloadClinicalReport, patientFromProfile } from "@/features/insights/clinicalReportPdf";
 import { buildGuide, GUIDE_SOURCES, TELL_YOUR_DERMATOLOGIST } from "@/features/insights/treatmentGuide";
 import { AREA_CARE, AREA_CARE_DEFAULT } from "@/features/insights/areaCare";
+import { Reveal, TypewriterTitle, type RevealKind } from "@/components/insights/CareMotion";
 import { buildSamplePreviewEpisodes, selectEpisodeRows } from "@/features/insights/samplePreviewData";
 
 const DISPLAY = "'Fraunces', Georgia, serif";
@@ -33,8 +34,11 @@ const TITLE = "'Cinzel Decorative', 'Cormorant Garamond', Georgia, serif";
 const SCRIPT = "'Playfair Display', 'Cormorant Garamond', Georgia, serif";
 const INK = "var(--care-lagoon-ink)";
 
-const Panel = ({ children, className = "", style }: { children: React.ReactNode; className?: string; style?: React.CSSProperties }) => (
-  <section className={`rounded-[28px] bg-[var(--care-tone-19)] backdrop-blur-md border border-[var(--care-paper)] shadow-[var(--care-tone-113)] p-6 sm:p-8 ${className}`} style={style}>
+const PANEL_CLASS = "rounded-[28px] bg-[var(--care-tone-19)] backdrop-blur-md border border-[var(--care-paper)] shadow-[var(--care-tone-113)] p-6 sm:p-8";
+const Panel = ({ children, className = "", style, reveal }: { children: React.ReactNode; className?: string; style?: React.CSSProperties; reveal?: RevealKind }) => reveal ? (
+  <Reveal as="section" kind={reveal} className={`${PANEL_CLASS} ${className}`} style={style}>{children}</Reveal>
+) : (
+  <section className={`${PANEL_CLASS} ${className}`} style={style}>
     {children}
   </section>
 );
@@ -459,14 +463,19 @@ const Insights = () => {
 
         {/* Page title: CLINICAL over CARE GUIDE in one display face, tagline in a second italic face */}
         <div className="text-center mb-8">
-          <h1 className="care-guide-title uppercase" style={{ fontFamily: TITLE }}>
-            <span className="block text-[40px] sm:text-6xl font-black leading-none tracking-[0.08em]">Clinical</span>
-            <span className="block mt-2 text-[27px] sm:text-4xl font-bold leading-none tracking-[0.14em]">Care Guide</span>
-          </h1>
+          <TypewriterTitle
+            className="care-guide-title uppercase"
+            style={{ fontFamily: TITLE }}
+            lines={["Clinical", "Care Guide"]}
+            lineClassNames={[
+              "block text-[40px] sm:text-6xl font-black leading-none tracking-[0.08em]",
+              "block mt-2 text-[27px] sm:text-4xl font-bold leading-none tracking-[0.14em]",
+            ]}
+          />
           <div className="care-guide-rule mx-auto mt-4" aria-hidden="true" />
-          <p className="text-[18px] sm:text-[20px] leading-snug mt-4 max-w-2xl mx-auto italic font-medium text-[color:var(--care-violet-800)]" style={{ fontFamily: SCRIPT }}>
+          <Reveal as="p" kind="drop" delay={0.5} className="text-[18px] sm:text-[20px] leading-snug mt-4 max-w-2xl mx-auto italic font-medium text-[color:var(--care-violet-800)]" style={{ fontFamily: SCRIPT }}>
             Personalized clinical pattern reading and daily care guidance based on your logs.
-          </p>
+          </Reveal>
         </div>
 
         <div className="space-y-6">{!user && samplePreview && <p className="text-sm font-semibold text-muted-foreground" role="status">Sample preview · Not your personal health records</p>}{children}</div>
@@ -504,29 +513,29 @@ const Insights = () => {
     <>
       {/* Section A: Clinical Care Brief Hero Banner (Deep Purple Gradient: #2E1065 to #581C87 to #3B0764) */}
       <div className="rounded-[32px] p-6 sm:p-8 text-[color:var(--care-paper)] shadow-xl relative overflow-hidden text-center" style={{ background: "linear-gradient(135deg, var(--care-violet-950) 0%, var(--care-purple-900) 55%, var(--care-purple-950) 100%)", border: "1.5px solid var(--care-tone-147)" }}>
-        <p className="text-[17px] sm:text-2xl font-bold tracking-[0.06em] whitespace-nowrap uppercase text-[color:var(--care-amber-200)]" style={{ fontFamily: TITLE }}>Clinical Care Brief</p>
+        <p className="text-[17px] sm:text-2xl font-bold tracking-[0.06em] whitespace-nowrap uppercase text-[color:var(--care-gold)]" style={{ fontFamily: TITLE }}>Clinical Care Brief</p>
 
         <p className="text-sm sm:text-base text-[color:var(--care-tone-97)] mt-3 max-w-xl mx-auto" style={{ fontFamily: BODY }}>
           {vm.hero.sub}
         </p>
 
         <div className="grid grid-cols-1 sm:grid-cols-3 gap-3 mt-6 pt-6 border-t border-[var(--care-tone-27)]">
-          <div className="bg-[var(--care-tone-98)] rounded-2xl p-4 backdrop-blur-sm">
-            <div className="text-2xl sm:text-3xl font-bold text-[color:var(--care-paper)]" style={{ fontFamily: EDITORIAL, fontSize: 28 }}>{vm.n}</div>
-            <div className="text-xs text-[color:var(--care-amber-200)] uppercase tracking-[0.08em] mt-1 font-semibold">Total Episodes</div>
-          </div>
-          <div className="bg-[var(--care-tone-98)] rounded-2xl p-4 backdrop-blur-sm">
-            <div className="text-2xl sm:text-3xl font-bold text-[color:var(--care-paper)]" style={{ fontFamily: EDITORIAL, fontSize: 28 }}>
+          <Reveal kind="swing" bounce delay={0.05} className="care-brief-stat bg-[var(--care-tone-98)] rounded-2xl p-4 backdrop-blur-sm">
+            <div className="care-brief-value text-2xl sm:text-3xl font-bold text-[color:var(--care-paper)]" style={{ fontFamily: EDITORIAL, fontSize: 28 }}>{vm.n}</div>
+            <div className="text-xs text-[color:var(--care-gold)] uppercase tracking-[0.08em] mt-1 font-semibold">Total Episodes</div>
+          </Reveal>
+          <Reveal kind="zoom" bounce delay={0.25} className="care-brief-stat bg-[var(--care-tone-98)] rounded-2xl p-4 backdrop-blur-sm">
+            <div className="care-brief-value text-2xl sm:text-3xl font-bold text-[color:var(--care-paper)]" style={{ fontFamily: EDITORIAL, fontSize: 28 }}>
               {vm.typical ? `HDSS ${vm.typical}` : "N/A"}
             </div>
-            <div className="text-xs text-[color:var(--care-amber-200)] uppercase tracking-[0.08em] mt-1 font-semibold">Typical Severity</div>
-          </div>
-          <div className="bg-[var(--care-tone-98)] rounded-2xl p-4 backdrop-blur-sm">
-            <div className="text-2xl sm:text-3xl font-bold text-[color:var(--care-paper)] whitespace-normal break-words px-2" style={{ fontFamily: EDITORIAL, fontSize: 28 }}>
+            <div className="text-xs text-[color:var(--care-gold)] uppercase tracking-[0.08em] mt-1 font-semibold">Typical Severity</div>
+          </Reveal>
+          <Reveal kind="swing" bounce delay={0.45} className="care-brief-stat bg-[var(--care-tone-98)] rounded-2xl p-4 backdrop-blur-sm">
+            <div className="care-brief-value text-2xl sm:text-3xl font-bold text-[color:var(--care-paper)] whitespace-normal break-words px-2" style={{ fontFamily: EDITORIAL, fontSize: 28 }}>
               {topTrigger ? topTrigger.label : "General"}
             </div>
-            <div className="text-xs text-[color:var(--care-amber-200)] uppercase tracking-[0.08em] mt-1 font-semibold">Primary Trigger</div>
-          </div>
+            <div className="text-xs text-[color:var(--care-gold)] uppercase tracking-[0.08em] mt-1 font-semibold">Primary Trigger</div>
+          </Reveal>
         </div>
       </div>
 
@@ -534,7 +543,7 @@ const Insights = () => {
       <div className="grid grid-cols-1 md:grid-cols-2 gap-6">
 
         {/* Card 1: HidroAlly Pattern Reading Summary */}
-        <Panel style={{ background: "var(--care-tone-148)", border: "1.5px solid var(--care-blueGray-200)" }}>
+        <Panel reveal="rise" style={{ background: "var(--care-tone-148)", border: "1.5px solid var(--care-blueGray-200)" }}>
           <div className="flex flex-col items-center sm:items-start text-center sm:text-left gap-4">
             <HeartPrismEmblem />
             <div>
@@ -557,7 +566,7 @@ const Insights = () => {
         </Panel>
 
         {/* Card 2: Clinical Evidence & Support */}
-        <Panel style={{ background: "var(--care-tone-148)", border: "1.5px solid var(--care-blueGray-200)" }}>
+        <Panel reveal="fromRight" style={{ background: "var(--care-tone-148)", border: "1.5px solid var(--care-blueGray-200)" }}>
           <div className="flex flex-col items-center sm:items-start text-center sm:text-left gap-4">
             <SparkleEmblem />
             <div>
@@ -605,18 +614,18 @@ const Insights = () => {
           </div>
               {topTrigger && TRIGGER_INDEX[topTrigger.id] ? (
                 <>
-                  <div className="text-[15px] sm:text-[16px] text-[var(--care-blueGray-800)] p-4 rounded-2xl bg-[var(--care-paper)] border border-[var(--care-frost-edge)] shadow-sm">
+                  <Reveal kind="fromLeft" delay={0} className="text-[15px] sm:text-[16px] text-[var(--care-blueGray-800)] p-4 rounded-2xl bg-[var(--care-paper)] border border-[var(--care-frost-edge)] shadow-sm">
                     <p className="font-bold text-[color:var(--care-tone-102)] mb-1">What happens:</p>
                     <p className="leading-relaxed">{plain(TRIGGER_INDEX[topTrigger.id].why)}</p>
-                  </div>
-                  <div className="text-[15px] sm:text-[16px] text-[var(--care-blueGray-800)] p-4 rounded-2xl bg-[var(--care-paper)] shadow-sm border border-[var(--care-frost-edge)]">
+                  </Reveal>
+                  <Reveal kind="unfold" delay={0.15} className="text-[15px] sm:text-[16px] text-[var(--care-blueGray-800)] p-4 rounded-2xl bg-[var(--care-paper)] shadow-sm border border-[var(--care-frost-edge)]">
                     <p className="font-bold text-[color:var(--care-tone-102)] mb-1">Pre-emptive steps to try:</p>
                     <ul className="space-y-1.5 pl-4 list-disc text-[var(--care-blueGray-800)]">
                       {TRIGGER_INDEX[topTrigger.id].relief.slice(0, 2).map((r, i) => (
                         <li key={i} className="leading-relaxed">{plain(r)}</li>
                       ))}
                     </ul>
-                  </div>
+                  </Reveal>
                 </>
               ) : (
                 <p className="text-[15px] sm:text-[16px] text-[var(--care-blueGray-800)]">Log more episodes with specific triggers to unlock tailored pre-emptive care advice.</p>
@@ -638,22 +647,22 @@ const Insights = () => {
           </div>
               {areaCare ? (
                 <>
-                  <div className="text-[15px] sm:text-[16px] text-[var(--care-blueGray-800)] p-4 rounded-2xl bg-[var(--care-paper)] border border-[var(--care-violet-200)] shadow-sm">
+                  <Reveal kind="zoom" delay={0} className="text-[15px] sm:text-[16px] text-[var(--care-blueGray-800)] p-4 rounded-2xl bg-[var(--care-paper)] border border-[var(--care-violet-200)] shadow-sm">
                     <p className="font-bold text-[color:var(--care-violet-800)] mb-1">Daily Care Routine:</p>
                     <ul className="space-y-1.5 pl-4 list-disc text-[var(--care-blueGray-800)]">
                       {areaCare.care.slice(0, 2).map((c, i) => (
                         <li key={i} className="leading-relaxed">{c}</li>
                       ))}
                     </ul>
-                  </div>
-                  <div className="text-[15px] sm:text-[16px] text-[var(--care-blueGray-800)] p-4 rounded-2xl bg-[var(--care-paper)] shadow-sm border border-[var(--care-violet-200)]">
+                  </Reveal>
+                  <Reveal kind="rise" delay={0.15} className="text-[15px] sm:text-[16px] text-[var(--care-blueGray-800)] p-4 rounded-2xl bg-[var(--care-paper)] shadow-sm border border-[var(--care-violet-200)]">
                     <p className="font-bold text-[color:var(--care-violet-800)] mb-1">Before it strikes:</p>
                     <ul className="space-y-1.5 pl-4 list-disc text-[var(--care-blueGray-800)]">
                       {areaCare.prevent.slice(0, 2).map((p, i) => (
                         <li key={i} className="leading-relaxed">{p}</li>
                       ))}
                     </ul>
-                  </div>
+                  </Reveal>
                 </>
               ) : (
                 <p className="text-[15px] sm:text-[16px] text-[var(--care-blueGray-800)]">Log body areas during episodes to receive tailored zone care protocols.</p>

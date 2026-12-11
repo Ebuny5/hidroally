@@ -403,6 +403,7 @@ body {
   --care-emerald-600: #059669;
   --care-blueGray-300: #cbd5e1;
   --care-amber-200: #fde68a;
+  --care-gold: #F4A522;
   --care-blueGray-900: #0f172a;
   --care-amber-700: #b45309;
   --care-amber-500: #f59e0b;
@@ -675,6 +676,24 @@ body {
   color: transparent;
   -webkit-text-fill-color: transparent;
 }
+/* Typing caret for the Care Guide title: zero width so letters never shift as they appear. */
+.care-type-caret { display: inline-block; width: 0; position: relative; }
+.care-type-caret::after {
+  content: "";
+  position: absolute;
+  left: 2px;
+  bottom: 0.05em;
+  width: 3px;
+  height: 0.78em;
+  border-radius: 2px;
+  background: var(--care-pink-600);
+  animation: careCaretBlink 0.7s steps(2, start) infinite;
+}
+@keyframes careCaretBlink { to { visibility: hidden; } }
+/* Care Brief stat boxes share one height and use full-height numerals so "71" matches the words beside it. */
+.care-page { overflow-x: clip; }
+.care-page .care-brief-stat { display: flex; flex-direction: column; justify-content: center; min-height: 104px; }
+.care-page .care-brief-value { font-variant-numeric: lining-nums; font-feature-settings: "lnum" 1; line-height: 1.15; }
 .care-guide-rule {
   width: 120px;
   height: 3px;

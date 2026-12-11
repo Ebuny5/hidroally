@@ -21,3 +21,4 @@
 - Dry-day totals come from buildInsightsViewModel dry.total, which counts dry-day records (dry.days is distinct dates); charts, the report header and its period table use the same rows — History lists records, so counts must match it.
 - The clinical report PDF flows the clinician summary after the discussion guide with a space check, never a forced page break — a forced break left a near-empty page.
 - Care Guide paired panels use care-pair-grid/care-pair-card (CSS subgrid rows) and the playbook page turns through turnByTap as well as the buttons — inner cards must match heights on desktop and tap-to-turn is the primary gesture.
+- Care Guide entrance motion goes through Reveal and TypewriterTitle in src/components/insights/CareMotion.tsx, ending with no transform and honouring reduced motion — a leftover transform blurs text and breaks the paired-card subgrid.
