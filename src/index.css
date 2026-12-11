@@ -404,6 +404,13 @@ body {
   --care-blueGray-300: #cbd5e1;
   --care-amber-200: #fde68a;
   --care-gold: #F4A522;
+  --care-hdss-high: #DC2626;
+  --care-hdss-low: var(--care-purple-900);
+  --care-guidance-options: var(--care-blueGray-900);
+  --nav-icon: var(--care-purple-700);
+  --nav-icon-active: var(--care-purple-900);
+  --nav-label: var(--care-coolGray-900);
+  --nav-active-bg: var(--care-tone-97);
   --care-blueGray-900: #0f172a;
   --care-amber-700: #b45309;
   --care-amber-500: #f59e0b;
@@ -572,6 +579,14 @@ body {
   --care-tone-162: #C7AB7C;
   --care-tone-163: #B8A279;
 }
+
+.care-treatment-guidance {
+  font-family: 'Playfair Display', Georgia, serif;
+  letter-spacing: 0;
+}
+.care-hdss-high { color: var(--care-hdss-high); }
+.care-hdss-low { color: var(--care-hdss-low); }
+.care-guidance-options { color: var(--care-guidance-options); }
 
 @keyframes lineBeam {
   0% { filter: drop-shadow(0 0 2px var(--care-tone-151)); }

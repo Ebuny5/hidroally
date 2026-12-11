@@ -17,3 +17,5 @@ Current verification: 11 Edge Function tests and 7 sensor/climate tests passed; 
 - [ ] Verify dry-day save-to-history in the user's account; blocked because this external Supabase project cannot supply a signed-in testing session.
 
 - [x] Apply final home subtitle and climate-eligible rotating risk advice; 11 tests passed, preview build OK, and subtitle verified at 360px. Signed-in banner rotation remains unverified because the external Supabase project has no injectable session.
+- [x] Correct weekly/monthly banner wording and singular grammar without changing counts; 12 existing tests passed, and a 71-record fixture with one weekly entry reads “1 episode logged this week”.
+- [x] Apply approved HDSS guidance typography/colours and distinct, visible navigation icons; phone/desktop sample guidance and isolated navigation checked, no overflow or runtime errors, preview build OK. Signed-in Home/Care Guide checks remain unavailable because this external Supabase project cannot mint a testing session.

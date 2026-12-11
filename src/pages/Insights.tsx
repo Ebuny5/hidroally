@@ -436,7 +436,7 @@ const Insights = () => {
   useEffect(() => {
     if (document.getElementById("care-guide-fonts")) return;
     const link = document.createElement("link"); link.id = "care-guide-fonts"; link.rel = "stylesheet";
-    link.href = "https://fonts.googleapis.com/css2?family=DM+Sans:wght@400;500;600;700&family=Fraunces:wght@500;600&family=Cormorant+Garamond:wght@600;700&family=Cinzel+Decorative:wght@700;900&family=Playfair+Display:ital,wght@1,500;1,600&display=swap";
+    link.href = "https://fonts.googleapis.com/css2?family=DM+Sans:wght@400;500;600;700&family=Fraunces:wght@500;600&family=Cormorant+Garamond:wght@600;700&family=Cinzel+Decorative:wght@700;900&family=Playfair+Display:ital,wght@0,500;0,600;1,500;1,600&display=swap";
     document.head.appendChild(link);
   }, []);
   useEffect(() => { trackAction("growth_radar_views"); }, [trackAction]);
@@ -672,7 +672,15 @@ const Insights = () => {
       </div>
 
       {/* Section D: Golden-Brown Textbook with User's Exact Cover Image & 850ms 3D Page Turn */}
-      <p className="text-base leading-relaxed text-foreground">{guide.tier} These are options to discuss with your dermatologist, not instructions for self-treatment.</p>
+      <div className="care-treatment-guidance text-base sm:text-lg leading-relaxed font-medium">
+        <p className={guide.mode === "options" && vm.typical ? (vm.typical >= 3 ? "care-hdss-high" : "care-hdss-low") : "care-guidance-options"}>
+          {guide.tier.split(" The options below")[0]}
+        </p>
+        <p className="care-guidance-options mt-3">
+          {guide.tier.includes(" The options below") && "The options below are only for the areas you have logged. "}
+          These are options to discuss with your dermatologist, not instructions for self-treatment.
+        </p>
+      </div>
       <MedicalTextbook guide={guide} />
 
       {/* Section E: Clinical Export & Assistant Action Banners */}

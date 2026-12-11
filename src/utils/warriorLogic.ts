@@ -33,20 +33,20 @@ const WEEKLY_NUDGE = [
 
 const WEEKLY_PROGRESS = [
   (count: number) =>
-    `You've logged ${count} episodes this week! Each entry adds a new piece to your Personal Trigger Profile, helping you uncover hidden patterns.`,
+    `You've logged ${count} episode${count === 1 ? "" : "s"} this week! Each entry adds a new piece to your Personal Trigger Profile, helping you uncover hidden patterns.`,
   (count: number) =>
-    `Great progress this week! Your ${count} logs are the foundation for turning sweat into strength—keep tracking to sharpen your insights.`,
+    `Great progress this week! Your ${count} log${count === 1 ? " is" : "s are"} the foundation for turning sweat into strength—keep tracking to sharpen your insights.`,
   (count: number) =>
-    `${count} episodes logged so far. You're building a clearer picture of your triggers, making it easier to manage your daily comfort.`,
+    `${count} episode${count === 1 ? "" : "s"} logged this week. You're building a clearer picture of your triggers, making it easier to manage your daily comfort.`,
 ];
 
 const MONTHLY_FEW = [
   (count: number) =>
-    `${count} episodes logged this month! These entries power your Analytics Dashboard, helping you map out your journey and understand your condition over time.`,
+    `${count} episode${count === 1 ? "" : "s"} logged this month! ${count === 1 ? "This entry powers" : "These entries power"} your Analytics Dashboard, helping you map out your journey and understand your condition over time.`,
   (count: number) =>
-    `Your ${count} monthly logs are in! Even a few entries help build the foundation for your Personal Trigger Profile, making it easier to spot patterns that matter.`,
+    `Your ${count} monthly log${count === 1 ? " is" : "s are"} in! Even a few entries help build the foundation for your Personal Trigger Profile, making it easier to spot patterns that matter.`,
   (count: number) =>
-    `Every log counts toward turning sweat into strength. Your ${count} monthly entries provide vital data for a clearer view of your progress and daily comfort.`,
+    `Every log counts toward turning sweat into strength. Your ${count} monthly entr${count === 1 ? "y provides" : "ies provide"} vital data for a clearer view of your progress and daily comfort.`,
 ];
 
 const MONTHLY_10_PLUS = [

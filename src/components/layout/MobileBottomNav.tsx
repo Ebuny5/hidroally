@@ -1,13 +1,14 @@
 import React from "react";
 import { NavLink } from "react-router-dom";
 import {
-  LayoutDashboard,
+  Home,
+  BarChart3,
+  BookOpen,
   PlusCircle,
   History,
   CloudRainWind,
   Sparkles,
   Menu,
-  TrendingUp,
   Users,
   MessageSquare,
   Settings,
@@ -21,41 +22,42 @@ import {
 } from "lucide-react";
 import { cn } from "@/lib/utils";
 import { Sheet, SheetContent, SheetTrigger } from "@/components/ui/sheet";
+import { Button } from "@/components/ui/button";
 
 // Uniform color for all active nav items to match Home screen theme
 const primaryItems = [
   {
     path: "/home",
-    icon: LayoutDashboard,
+    icon: Home,
     label: "Home",
-    activeColor: "text-purple-700 font-bold",
-    activeBg: "bg-purple-100/70",
-    dotColor: "bg-purple-600",
+    activeColor: "text-[color:var(--nav-icon-active)] font-bold",
+    activeBg: "bg-[var(--nav-active-bg)]",
+    dotColor: "bg-[var(--nav-icon)]",
   },
   {
     path: "/log-episode",
     icon: PlusCircle,
     label: "Log",
-    activeColor: "text-purple-700 font-bold",
-    activeBg: "bg-purple-100/70",
-    dotColor: "bg-purple-600",
+    activeColor: "text-[color:var(--nav-icon-active)] font-bold",
+    activeBg: "bg-[var(--nav-active-bg)]",
+    dotColor: "bg-[var(--nav-icon)]",
     isCTA: true,
   },
   {
     path: "/dashboard",
-    icon: LayoutDashboard,
+    icon: BarChart3,
     label: "Analytics",
-    activeColor: "text-purple-700 font-bold",
-    activeBg: "bg-purple-100/70",
-    dotColor: "bg-purple-600",
+    activeColor: "text-[color:var(--nav-icon-active)] font-bold",
+    activeBg: "bg-[var(--nav-active-bg)]",
+    dotColor: "bg-[var(--nav-icon)]",
   },
   {
     path: "/insights",
-    icon: TrendingUp,
+    icon: BookOpen,
     label: "Care Guide",
-    activeColor: "text-purple-700 font-bold",
-    activeBg: "bg-purple-100/70",
-    dotColor: "bg-purple-600",
+    activeColor: "text-[color:var(--nav-icon-active)] font-bold",
+    activeBg: "bg-[var(--nav-active-bg)]",
+    dotColor: "bg-[var(--nav-icon)]",
   },
 ];
 
@@ -89,26 +91,26 @@ const MobileBottomNav: React.FC = () => {
                 <NavLink
                   key={item.path}
                   to={item.path}
-                  className="flex flex-col items-center justify-center min-w-[52px]"
+                  className="flex flex-col items-center justify-center min-w-14 min-h-14"
                 >
                   {({ isActive }) => (
                     <div className="flex flex-col items-center gap-0.5">
                       <div className={cn(
                         "w-10 h-10 rounded-xl flex items-center justify-center transition-all",
                         isActive
-                          ? "bg-purple-100/70 text-purple-700 scale-105 shadow-sm"
-                          : "bg-gradient-to-br from-purple-600 via-pink-500 to-teal-400 text-white shadow-md active:scale-95"
+                          ? "bg-[var(--nav-active-bg)] text-[color:var(--nav-icon-active)] scale-105 shadow-sm"
+                          : "text-[color:var(--nav-icon)] active:scale-95"
                       )}>
                         <item.icon className={cn("h-5 w-5", isActive ? "stroke-[2.5]" : "stroke-[2]")} />
                       </div>
                       <span className={cn(
-                        "text-[10px] font-semibold transition-colors",
-                        isActive ? "text-purple-700 font-bold" : "text-gray-500"
+                        "text-[10px] font-semibold transition-colors text-[color:var(--nav-label)]",
+                        isActive && "font-bold"
                       )}>
                         {item.label}
                       </span>
                       {isActive && (
-                        <div className="w-1 h-1 rounded-full bg-purple-600" />
+                        <div className="w-1 h-1 rounded-full bg-[var(--nav-icon)]" />
                       )}
                     </div>
                   )}
@@ -120,22 +122,22 @@ const MobileBottomNav: React.FC = () => {
               <NavLink
                 key={item.path}
                 to={item.path}
-                className="flex flex-col items-center justify-center min-w-[52px]"
+                className="flex flex-col items-center justify-center min-w-14 min-h-14"
               >
                 {({ isActive }) => (
                   <div className="flex flex-col items-center gap-0.5">
                     <div className={cn(
                       "w-10 h-10 rounded-xl flex items-center justify-center transition-all",
-                      isActive ? `${item.activeBg} scale-105` : "hover:bg-purple-50/40 text-slate-500"
+                      isActive ? `${item.activeBg} scale-105` : "hover:bg-[var(--nav-active-bg)]"
                     )}>
                       <item.icon className={cn(
                         "h-5 w-5 transition-colors",
-                        isActive ? `${item.activeColor} stroke-[2.5]` : "text-gray-400 stroke-[1.8]"
+                        isActive ? `${item.activeColor} stroke-[2.5]` : "text-[color:var(--nav-icon)] stroke-[2]"
                       )} />
                     </div>
                     <span className={cn(
-                      "text-[10px] font-semibold transition-colors tracking-tight",
-                      isActive ? item.activeColor : "text-gray-500"
+                      "text-[10px] font-semibold transition-colors tracking-normal text-[color:var(--nav-label)]",
+                      isActive && "font-bold"
                     )}>
                       {item.label}
                     </span>
@@ -152,12 +154,12 @@ const MobileBottomNav: React.FC = () => {
           {/* More sheet */}
           <Sheet>
             <SheetTrigger asChild>
-              <button className="flex flex-col items-center justify-center min-w-[52px]">
-                <div className="w-10 h-10 rounded-xl flex items-center justify-center hover:bg-gray-50">
-                  <Menu className="h-5 w-5 text-gray-400" />
+              <Button variant="ghost" className="h-auto p-0 flex flex-col items-center justify-center min-w-14 min-h-14">
+                <div className="w-10 h-10 rounded-xl flex items-center justify-center hover:bg-[var(--nav-active-bg)]">
+                  <Menu className="h-5 w-5 text-[color:var(--nav-icon)]" />
                 </div>
-                <span className="text-[10px] font-semibold text-gray-400">More</span>
-              </button>
+                <span className="text-[10px] font-semibold text-[color:var(--nav-label)]">More</span>
+              </Button>
             </SheetTrigger>
             <SheetContent side="bottom" className="rounded-t-3xl pb-8 border-0 shadow-2xl">
               {/* Handle */}

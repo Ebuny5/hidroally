@@ -2,10 +2,10 @@ import React from "react";
 import { NavLink } from "react-router-dom";
 import {
   Home,
-  LayoutDashboard,
+  BarChart3,
   PlusCircle,
   History,
-  TrendingUp,
+  BookOpen,
   Hand,
   CloudRainWind,
   Users,
@@ -42,7 +42,7 @@ const menuItems = [
   },
   {
     path: "/dashboard",
-    icon: LayoutDashboard,
+    icon: BarChart3,
     label: "Analytics",
     activeGradient: "from-blue-500 to-indigo-600",
     activeBg: "bg-blue-50",
@@ -51,7 +51,7 @@ const menuItems = [
   },
   {
     path: "/insights",
-    icon: TrendingUp,
+    icon: BookOpen,
     label: "Care Guide",
     activeGradient: "from-amber-400 to-orange-500",
     activeBg: "bg-amber-50",
