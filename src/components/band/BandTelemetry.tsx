@@ -1,5 +1,5 @@
 import { useEffect, useRef } from 'react';
-import { Activity, Heart, Info, Pause, Play, Radio, RefreshCw, ShieldAlert, Sliders, Terminal, Zap } from 'lucide-react';
+import { Activity, Heart, Pause, Play, Radio, RefreshCw, ShieldAlert, Sliders, Terminal, Zap } from 'lucide-react';
 import {
   PHASE_TARGETS,
   TONIC_BASELINE_US,
@@ -316,16 +316,6 @@ export default function BandTelemetry({
             className="flex h-14 w-14 shrink-0 items-center justify-center rounded-xl bg-band-edge text-band-soft transition-colors hover:bg-band-edge-strong">
             <RefreshCw className="h-5 w-5" />
           </button>
-        </div>
-
-        <div className="space-y-2 rounded-xl border border-band-edge bg-band-deep/60 p-4 text-sm">
-          <div className="flex items-center gap-2 font-semibold text-band-teal"><Info className="h-4 w-4 shrink-0" /><span>Why Iontophoresis Replaced Peltier Cooling</span></div>
-          <p className="leading-relaxed text-band-mute">
-            <strong className="text-band-ink">The Peltier cooling limitation:</strong> thermoelectric cooling only cools the skin while it is running, uses a lot of battery power, causes condensation, and does not change how the sweat glands behave — once removed, sweating resumes immediately.
-          </p>
-          <p className="leading-relaxed text-band-mute">
-            <strong className="text-band-teal">The iontophoresis solution:</strong> by pairing the Giftovate Band's 3-minute pre-sweat warning with portable wet-pad devices (HydroGlove for hands, HydroVisage for face, HydroSock for feet), a mild 8–20 mA current delivers minerals into sweat ducts, creating an ionic plug that safely blocks hyperhidrosis for days.
-          </p>
         </div>
       </section>
 
