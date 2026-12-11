@@ -22,3 +22,5 @@
 - The clinical report PDF flows the clinician summary after the discussion guide with a space check, never a forced page break — a forced break left a near-empty page.
 - Care Guide paired panels use care-pair-grid/care-pair-card (CSS subgrid rows) and the playbook page turns through turnByTap as well as the buttons — inner cards must match heights on desktop and tap-to-turn is the primary gesture.
 - Care Guide entrance motion goes through Reveal and TypewriterTitle in src/components/insights/CareMotion.tsx, ending with no transform and honouring reduced motion — a leftover transform blurs text and breaks the paired-card subgrid.
+- public/offline.html is fully self-contained (logo inlined as a data URI, no external files) and public/sw.js CACHE_VERSION is bumped whenever it changes — the service worker caches only that one file, so anything linked would be missing offline.
+- The unlocked Warrior badge shows BadgeCelebration (message, then confetti through a body portal) on every mount; the confetti timer lives in a ref, not the show-effect cleanup — the message ends first and would otherwise cancel the confetti removal.

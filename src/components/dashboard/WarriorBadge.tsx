@@ -2,6 +2,7 @@ import { useRef, useEffect, useState, useCallback, useMemo } from "react";
 import { Download, Share2, RefreshCw, X, Linkedin, Instagram, Facebook, MessageCircle } from "lucide-react";
 import { Dialog, DialogContent, DialogHeader, DialogTitle } from "@/components/ui/dialog";
 import { checkWarriorEligibility } from "@/utils/warriorEligibility";
+import BadgeCelebration, { CELEBRATION_MS } from "@/components/dashboard/BadgeCelebration";
 
 // ─────────────────────────────────────────────────────────────────────────────
 // Badge canvas renderer
@@ -394,6 +395,15 @@ const WarriorBadge = ({
   );
   const { unlocked, total, distinctWeeks, episodePct, weeksPct } = progress;
 
+  // ── Celebration: replays each time an unlocked badge is opened ──────────────
+  const [celebrating, setCelebrating] = useState(false);
+  useEffect(() => {
+    if (!unlocked) { setCelebrating(false); return; }
+    setCelebrating(true);
+    const t = setTimeout(() => setCelebrating(false), CELEBRATION_MS);
+    return () => clearTimeout(t);
+  }, [unlocked]);
+
   // Overall combined progress (average of both requirements)
   const overallPct = Math.round((episodePct + weeksPct) / 2);
 
@@ -527,36 +537,8 @@ const WarriorBadge = ({
       {/* ── Badge preview ────────────────────────────────────────────── */}
       <div className="px-5 relative">
         <div className="rounded-2xl overflow-hidden shadow-2xl shadow-purple-900 relative">
-          {/* Confetti particles when unlocked */}
-          {unlocked && (
-            <div className="absolute inset-0 pointer-events-none z-10 overflow-hidden">
-              {[...Array(24)].map((_, i) => {
-                const colors = ["#ec4899", "#a855f7", "#3b82f6", "#eab308", "#10b981", "#f43f5e"];
-                const color = colors[i % colors.length];
-                const left = (i * 17) % 100;
-                const animDelay = (i * 0.15) % 2;
-                const size = 6 + (i % 5);
-                return (
-                  <div
-                    key={i}
-                    className="absolute animate-bounce"
-                    style={{
-                      top: `${(i * 13) % 85}%`,
-                      left: `${left}%`,
-                      width: `${size}px`,
-                      height: `${size * (i % 2 === 0 ? 1 : 1.8)}px`,
-                      backgroundColor: color,
-                      transform: `rotate(${i * 25}deg)`,
-                      borderRadius: i % 3 === 0 ? "50%" : "2px",
-                      opacity: 0.85,
-                      animationDuration: `${1.5 + (i % 3) * 0.5}s`,
-                      animationDelay: `${animDelay}s`,
-                    }}
-                  />
-                );
-              })}
-            </div>
-          )}
+          {/* Congratulations moment — plays on every visit before the badge shows */}
+          <BadgeCelebration show={celebrating} userName={userName} />
 
           <canvas
             ref={canvasRef}
@@ -567,6 +549,7 @@ const WarriorBadge = ({
               // When locked: desaturate + blur slightly to tease but not reveal fully
               filter: unlocked ? "none" : "grayscale(60%) blur(1px) brightness(0.7)",
               transition: "filter 0.5s ease",
+              animation: unlocked && !celebrating ? "badgeRevealPop 0.7s cubic-bezier(0.34, 1.56, 0.64, 1) both" : undefined,
             }}
           />
 
