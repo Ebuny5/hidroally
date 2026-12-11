@@ -602,49 +602,64 @@ function RadarTooltip({ active, payload }: { active?: boolean; payload?: any[] }
 }
 
 
-const renderPolarTick = ({ payload, x, y, cx, cy, width }: any) => {
-  const labelText = payload.value;
-  let line1 = labelText;
-  let line2 = "";
-  if (labelText === "Hot Temperature") {
-    line1 = "Hot";
-    line2 = "Temperature";
-  } else if (labelText === "Crowded Space") {
-    line1 = "Crowded";
-    line2 = "Space";
-  } else if (labelText === "Temperature Shift") {
-    line1 = "Temperature";
-    line2 = "Shift";
-  } else if (labelText === "High Humidity") {
-    line1 = "High";
-    line2 = "Humidity";
-  } else if (labelText === "Exercise / Exertion") {
-    line1 = "Exercise /";
-    line2 = "Exertion";
+const RADAR_FONT = "'Plus Jakarta Sans', sans-serif";
+const RADAR_LABEL_GAP = 6;
+
+const radarLabelLines = (labelText: string): string[] => {
+  if (labelText === "Exercise / Exertion") return ["Exercise /", "Exertion"];
+  const words = labelText.split(" ");
+  return words.length === 2 ? words : [labelText];
+};
+
+let radarMeasure: CanvasRenderingContext2D | null | undefined;
+const radarLabelWidth = (lines: string[]) => {
+  if (radarMeasure === undefined) {
+    radarMeasure = typeof document === "undefined" ? null : document.createElement("canvas").getContext("2d");
+    if (radarMeasure) radarMeasure.font = `700 11px ${RADAR_FONT}`;
   }
-  // Top and bottom corners keep a centred label; side corners push the label outward and lift
-  // it clear of the web's edge, so no ring or spoke runs through the words.
-  const lines = line2 ? [line1, line2] : [line1];
+  return Math.max(...lines.map(l => (radarMeasure ? radarMeasure.measureText(l).width * 1.04 : l.length * 6.2)));
+};
+
+// A corner counts as a side corner when it sits left or right of centre and not in the lower half.
+const isSideCorner = (sin: number, cos: number) => Math.abs(sin) > 0.15 && cos > -0.1;
+
+// The web is as large as the card allows while every side label still fits beside its corner.
+const radarRadius = (labels: string[], width: number) => {
+  let radius = Math.min(112, (width - 80) / 2);
+  labels.forEach((label, i) => {
+    const angle = (2 * Math.PI * i) / labels.length;
+    const sin = Math.sin(angle), cos = Math.cos(angle);
+    if (!isSideCorner(sin, cos)) return;
+    const room = width / 2 - 2 - RADAR_LABEL_GAP - radarLabelWidth(radarLabelLines(label));
+    radius = Math.min(radius, room / Math.abs(sin));
+  });
+  return Math.max(48, radius);
+};
+
+const renderPolarTick = ({ payload, x, y, cx, cy, width, radius }: any) => {
+  const labelText = payload.value;
+  const lines = radarLabelLines(labelText);
   const centreX = cx ?? width / 2, centreY = cy ?? 160;
-  const dx = x - centreX;
-  const side = Math.abs(dx) > 14 && y <= centreY + 10;
-  const fill = "var(--care-blueGray-900)", font = "'Plus Jakarta Sans', sans-serif";
-  if (side) {
+  const dx = x - centreX, dy = centreY - y;
+  const reach = Math.hypot(dx, dy) || 1;
+  const sin = dx / reach, cos = dy / reach;
+  const fill = "var(--care-blueGray-900)";
+  if (isSideCorner(sin, cos)) {
+    // Side corners: the label starts just outside the corner and reads away from the web,
+    // centred on the corner's own height, so it sits at the edge like the top and bottom labels.
     const dir = dx > 0 ? 1 : -1;
-    const outer = Math.max(4, Math.min(width - 4, x + dir * 34));
-    const widest = Math.max(...lines.map((l: string) => l.length)) * 6.5;
-    const overhang = Math.max(0, dir > 0 ? x - (outer - widest) : outer + widest - x);
-    const lastBaseline = y - Math.max(10, overhang * 0.75 + 6);
+    const cornerX = centreX + radius * sin, cornerY = centreY - radius * cos;
+    const firstBaseline = cornerY + 4 - (lines.length - 1) * 7.5;
     return (
-      <text data-radar-label={labelText} textAnchor={dir > 0 ? "end" : "start"} fill={fill} fontSize={11} fontWeight={700} fontFamily={font}>
-        {lines.map((l: string, i: number) => <tspan key={l} x={outer} y={lastBaseline - (lines.length - 1 - i) * 15}>{l}</tspan>)}
+      <text data-radar-label={labelText} textAnchor={dir > 0 ? "start" : "end"} fill={fill} fontSize={11} fontWeight={700} fontFamily={RADAR_FONT}>
+        {lines.map((l: string, i: number) => <tspan key={l} x={cornerX + dir * RADAR_LABEL_GAP} y={firstBaseline + i * 15}>{l}</tspan>)}
       </text>
     );
   }
   const below = y > centreY;
   const firstBaseline = below ? y + 20 : y - 8 - (lines.length - 1) * 15;
   return (
-    <text data-radar-label={labelText} textAnchor="middle" fill={fill} fontSize={11} fontWeight={700} fontFamily={font}>
+    <text data-radar-label={labelText} textAnchor="middle" fill={fill} fontSize={11} fontWeight={700} fontFamily={RADAR_FONT}>
       {lines.map((l: string, i: number) => <tspan key={l} x={Math.max(48, Math.min(width - 48, x))} y={firstBaseline + i * 15}>{l}</tspan>)}
     </text>
   );
@@ -693,6 +708,8 @@ function TriggerRadar({ triggers, onPick }: { triggers: any[]; onPick: (t: any) 
     };
   });
 
+  const radius = radarRadius(data.map(d => d.subject), chartWidth);
+
   return (
     <div ref={containerRef} className="space-y-4 mt-2 mb-3">
 
@@ -706,12 +723,12 @@ function TriggerRadar({ triggers, onPick }: { triggers: any[]; onPick: (t: any) 
       </svg>
       <div
         data-testid="trigger-radar"
-        className={`w-full h-[320px] ${isVisible ? "trigger-radar-enter" : reduced ? "" : "opacity-0"}`}
+        className={`-mx-4 sm:mx-0 h-[320px] ${isVisible ? "trigger-radar-enter" : reduced ? "" : "opacity-0"}`}
       >
         <ResponsiveContainer width="100%" height="100%" onResize={(width) => setChartWidth(width)}>
-          <RadarChart cx="50%" cy="50%" outerRadius={Math.min(112, (chartWidth - 80) / 2)} data={data} margin={{ top: 20, right: 8, bottom: 20, left: 8 }}>
+          <RadarChart cx="50%" cy="50%" outerRadius={radius} data={data} margin={{ top: 20, right: 8, bottom: 20, left: 8 }}>
             <PolarGrid stroke="var(--care-radar-grid)" strokeWidth={1.8} />
-            <PolarAngleAxis dataKey="subject" tick={(props) => renderPolarTick({ ...props, width: chartWidth })} />
+            <PolarAngleAxis dataKey="subject" tick={(props) => renderPolarTick({ ...props, width: chartWidth, radius })} />
             <PolarRadiusAxis angle={30} domain={[0, 100]} tickCount={5} tick={false} axisLine={false} />
             <Radar
               name="Triggers"
