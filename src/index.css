@@ -439,6 +439,8 @@ body {
   --care-green-700: #15803d;
   --care-tone-47: rgba(111,66,193,0.04);
   --care-page: #F3F6FA;
+  --care-lemon: #C9DB1E;
+  --care-cover-backdrop: #EFF3F6;
   --care-page-analytics: #EAF1F7;
   --care-page-guide: #FBF7F1;
   --care-tone-49: rgba(11,59,58,.40);
@@ -686,6 +688,21 @@ body {
     linear-gradient(160deg, var(--care-zone-sky) 0%, var(--care-zone-lilac) 100%);
   border: 1.5px solid var(--care-violet-200);
 }
+/* Paired Care Guide panels: heading, first card and second card line up row by row on desktop. */
+.care-page .care-pair-card { display: flex; flex-direction: column; gap: 12px; }
+@media (min-width: 768px) {
+  .care-page .care-pair-card {
+    display: grid;
+    grid-row: span 3;
+    grid-template-rows: subgrid;
+    row-gap: 14px;
+  }
+}
+.care-page .care-lemon-heading {
+  color: var(--care-lemon);
+  text-shadow: 0 1px 0 var(--care-emerald-950), 0 0 1px var(--care-emerald-950);
+}
+.care-page .care-cover-image { background: var(--care-cover-backdrop); }
 .care-page .care-trigger-card {
   background:
     radial-gradient(circle at 100% 0%, var(--care-frost-mist) 0%, transparent 52%),

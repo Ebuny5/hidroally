@@ -80,6 +80,14 @@ function MedicalTextbook({ guide }: { guide: any }) {
     }
   };
 
+  // Tapping the page turns it: the left third goes back, the rest goes forward.
+  const turnByTap = (e: React.MouseEvent<HTMLDivElement>) => {
+    if ((e.target as HTMLElement).closest("button, a")) return;
+    const box = e.currentTarget.getBoundingClientRect();
+    const goBack = e.clientX - box.left < box.width / 3;
+    changePage(goBack ? Math.max(0, page - 1) : Math.min(LAST_PAGE, page + 1));
+  };
+
   const pageNames = ["Palms", "Face", "Feet & Soles", "Chest", "Checklist"];
   const LAST_PAGE = pageNames.length - 1;
 
@@ -226,11 +234,11 @@ function MedicalTextbook({ guide }: { guide: any }) {
   );
 
   return (
-    <div className="book-perspective w-full max-w-4xl mx-auto my-8" style={{ fontFamily: BODY }}>
+    <div className="book-perspective w-full my-8" style={{ fontFamily: BODY }}>
 
 
       {!isOpen ? (
-        <div className="relative w-full max-w-md mx-auto">
+        <div className="relative w-full">
           <div aria-hidden="true" className="care-cover-firstpage absolute inset-0 rounded-2xl" />
         <Button variant="care"
           aria-label="Open Treatment Discussion Playbook"
@@ -243,7 +251,7 @@ function MedicalTextbook({ guide }: { guide: any }) {
             alt="Treatment Discussion Playbook Cover"
             width={900}
             height={1200}
-            className="w-full h-auto aspect-[3/4] object-cover rounded-2xl shadow-2xl"
+            className="care-cover-image w-full h-auto aspect-[3/4] object-cover rounded-2xl md:aspect-auto md:h-[560px] md:object-contain"
           />
           <div className={`absolute inset-x-0 bottom-6 flex justify-center pointer-events-none ${opening ? "opacity-0" : ""}`}>
             <span className="px-5 py-2.5 rounded-full bg-[var(--care-amber-500)] text-[color:var(--care-amber-950)] font-bold text-sm shadow-xl animate-bounce border border-[var(--care-amber-300)]">
@@ -276,7 +284,16 @@ function MedicalTextbook({ guide }: { guide: any }) {
             </div>
 
             <div className="relative">
-              <div className="p-6 sm:p-10 min-h-[460px]">{renderPage(page)}</div>
+              <div
+                data-testid="playbook-page"
+                onClick={turnByTap}
+                className="p-6 sm:p-10 min-h-[460px] cursor-pointer"
+              >
+                {renderPage(page)}
+                <p className="mt-6 text-center text-xs font-semibold text-[color:var(--care-amber-800)]">
+                  {page === LAST_PAGE ? "Tap the left side of the page to go back" : "Tap the page to turn it"}
+                </p>
+              </div>
               {turn && (
                 <div
                   aria-hidden="true"
@@ -330,18 +347,18 @@ const SparkleEmblem = () => (
   <svg width="64" height="64" viewBox="0 0 64 64" fill="none" xmlns="http://www.w3.org/2000/svg" className="shrink-0 drop-shadow-md">
     <defs>
       <linearGradient id="sparkleRim" x1="10" y1="8" x2="54" y2="56" gradientUnits="userSpaceOnUse">
-        <stop offset="0%" stopColor="var(--care-violet-500)" />
-        <stop offset="50%" stopColor="var(--care-violet-600)" />
-        <stop offset="100%" stopColor="var(--care-violet-800)" />
+        <stop offset="0%" stopColor="var(--care-emerald-600)" />
+        <stop offset="50%" stopColor="var(--care-emerald-800)" />
+        <stop offset="100%" stopColor="var(--care-emerald-950)" />
       </linearGradient>
       <linearGradient id="sparkleCore" x1="20" y1="20" x2="44" y2="44" gradientUnits="userSpaceOnUse">
-        <stop offset="0%" stopColor="var(--care-violet-200)" />
-        <stop offset="100%" stopColor="var(--care-violet-300)" />
+        <stop offset="0%" stopColor="var(--care-emerald-100)" />
+        <stop offset="100%" stopColor="var(--care-emerald-200)" />
       </linearGradient>
     </defs>
-    <circle cx="32" cy="32" r="26" fill="url(#sparkleRim)" stroke="var(--care-violet-100)" strokeWidth="2" />
-    <circle cx="32" cy="32" r="20" fill="url(#sparkleCore)" stroke="var(--care-violet-700)" strokeWidth="1.5" />
-    <path d="M32 20V44M20 32H44M24 24L40 40M40 24L24 40" stroke="var(--care-violet-800)" strokeWidth="2.5" strokeLinecap="round" />
+    <circle cx="32" cy="32" r="26" fill="url(#sparkleRim)" stroke="var(--care-emerald-100)" strokeWidth="2" />
+    <circle cx="32" cy="32" r="20" fill="url(#sparkleCore)" stroke="var(--care-emerald-800)" strokeWidth="1.5" />
+    <path d="M32 20V44M20 32H44M24 24L40 40M40 24L24 40" stroke="var(--care-emerald-950)" strokeWidth="2.5" strokeLinecap="round" />
   </svg>
 );
 
@@ -544,10 +561,10 @@ const Insights = () => {
           <div className="flex flex-col items-center sm:items-start text-center sm:text-left gap-4">
             <SparkleEmblem />
             <div>
-              <h3 className="text-[25px] sm:text-[30px] font-bold leading-tight uppercase tracking-[0.03em] text-[color:var(--care-teal-700)]" style={{ fontFamily: EDITORIAL }}>
+              <h3 className="text-[25px] sm:text-[30px] font-bold leading-tight uppercase tracking-[0.03em] care-lemon-heading" style={{ fontFamily: EDITORIAL }}>
                 Clinical Evidence &amp; Support
               </h3>
-              <p className="text-[18px] sm:text-[20px] font-bold leading-snug mt-2 text-[color:var(--care-emerald-800)]" style={{ fontFamily: BODY }}>
+              <p className="text-[18px] sm:text-[20px] font-bold leading-snug mt-2 text-[color:var(--care-emerald-950)]" style={{ fontFamily: BODY }}>
                 Logged Focal Patterns
               </p>
               {[...vm.pattern.support, ...vm.pattern.flags].length > 0 ? (
@@ -570,12 +587,12 @@ const Insights = () => {
 
       </div>
 
-      {/* Section C: Tailored Daily Care & Prevention Protocol (2-column grid) */}
-      <div className="grid grid-cols-1 md:grid-cols-2 gap-6">
+      {/* Section C: Tailored Daily Care & Prevention Protocol (2-column grid); inner cards share row heights on desktop */}
+      <div className="care-pair-grid grid grid-cols-1 md:grid-cols-2 gap-6">
 
         {/* Card 1: Managing [Top Trigger] with Light Pink Background & Deep Pink Icon */}
-        <Panel className="care-trigger-card">
-          <div className="text-center sm:text-left">
+        <Panel className="care-trigger-card care-pair-card text-center sm:text-left">
+          <div>
             <div className="flex justify-center sm:justify-start mb-3">
               <TriggerDialEmblem />
             </div>
@@ -585,14 +602,14 @@ const Insights = () => {
             <p className="text-sm text-[color:var(--care-tone-102)] mt-0.5 font-bold">
               {topTrigger ? "Your #1 recorded trigger factor" : "General trigger guidance"}
             </p>
-            <div className="mt-4 space-y-3 text-[15px] sm:text-[16px] text-[var(--care-blueGray-800)]">
+          </div>
               {topTrigger && TRIGGER_INDEX[topTrigger.id] ? (
                 <>
-                  <div className="p-4 rounded-2xl bg-[var(--care-paper)] border border-[var(--care-frost-edge)] shadow-sm">
+                  <div className="text-[15px] sm:text-[16px] text-[var(--care-blueGray-800)] p-4 rounded-2xl bg-[var(--care-paper)] border border-[var(--care-frost-edge)] shadow-sm">
                     <p className="font-bold text-[color:var(--care-tone-102)] mb-1">What happens:</p>
                     <p className="leading-relaxed">{plain(TRIGGER_INDEX[topTrigger.id].why)}</p>
                   </div>
-                  <div className="p-4 rounded-2xl bg-[var(--care-paper)] shadow-sm border border-[var(--care-frost-edge)]">
+                  <div className="text-[15px] sm:text-[16px] text-[var(--care-blueGray-800)] p-4 rounded-2xl bg-[var(--care-paper)] shadow-sm border border-[var(--care-frost-edge)]">
                     <p className="font-bold text-[color:var(--care-tone-102)] mb-1">Pre-emptive steps to try:</p>
                     <ul className="space-y-1.5 pl-4 list-disc text-[var(--care-blueGray-800)]">
                       {TRIGGER_INDEX[topTrigger.id].relief.slice(0, 2).map((r, i) => (
@@ -602,15 +619,13 @@ const Insights = () => {
                   </div>
                 </>
               ) : (
-                <p>Log more episodes with specific triggers to unlock tailored pre-emptive care advice.</p>
+                <p className="text-[15px] sm:text-[16px] text-[var(--care-blueGray-800)]">Log more episodes with specific triggers to unlock tailored pre-emptive care advice.</p>
               )}
-            </div>
-          </div>
         </Panel>
 
         {/* Card 2: Caring for Primary Zone */}
-        <Panel className="care-zone-card">
-          <div className="text-center sm:text-left">
+        <Panel className="care-zone-card care-pair-card text-center sm:text-left">
+          <div>
             <div className="flex justify-center sm:justify-start mb-3">
               <HydroShieldEmblem />
             </div>
@@ -620,10 +635,10 @@ const Insights = () => {
             <p className="text-sm text-[color:var(--care-violet-700)] mt-0.5 font-bold">
               {topArea ? "Primary affected body area" : "General skin barrier care"}
             </p>
-            <div className="mt-4 space-y-3 text-[15px] sm:text-[16px] text-[var(--care-blueGray-800)]">
+          </div>
               {areaCare ? (
                 <>
-                  <div className="p-4 rounded-2xl bg-[var(--care-paper)] border border-[var(--care-violet-200)] shadow-sm">
+                  <div className="text-[15px] sm:text-[16px] text-[var(--care-blueGray-800)] p-4 rounded-2xl bg-[var(--care-paper)] border border-[var(--care-violet-200)] shadow-sm">
                     <p className="font-bold text-[color:var(--care-violet-800)] mb-1">Daily Care Routine:</p>
                     <ul className="space-y-1.5 pl-4 list-disc text-[var(--care-blueGray-800)]">
                       {areaCare.care.slice(0, 2).map((c, i) => (
@@ -631,7 +646,7 @@ const Insights = () => {
                       ))}
                     </ul>
                   </div>
-                  <div className="p-4 rounded-2xl bg-[var(--care-paper)] shadow-sm border border-[var(--care-violet-200)]">
+                  <div className="text-[15px] sm:text-[16px] text-[var(--care-blueGray-800)] p-4 rounded-2xl bg-[var(--care-paper)] shadow-sm border border-[var(--care-violet-200)]">
                     <p className="font-bold text-[color:var(--care-violet-800)] mb-1">Before it strikes:</p>
                     <ul className="space-y-1.5 pl-4 list-disc text-[var(--care-blueGray-800)]">
                       {areaCare.prevent.slice(0, 2).map((p, i) => (
@@ -641,10 +656,8 @@ const Insights = () => {
                   </div>
                 </>
               ) : (
-                <p>Log body areas during episodes to receive tailored zone care protocols.</p>
+                <p className="text-[15px] sm:text-[16px] text-[var(--care-blueGray-800)]">Log body areas during episodes to receive tailored zone care protocols.</p>
               )}
-            </div>
-          </div>
         </Panel>
 
       </div>
