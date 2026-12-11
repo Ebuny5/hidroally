@@ -25,3 +25,6 @@
 - public/offline.html is fully self-contained (logo inlined as a data URI, no external files) and public/sw.js CACHE_VERSION is bumped whenever it changes — the service worker caches only that one file, so anything linked would be missing offline.
 - The unlocked Warrior badge shows BadgeCelebration (message, then confetti through a body portal) on every mount; the confetti timer lives in a ref, not the show-effect cleanup — the message ends first and would otherwise cancel the confetti removal.
 - The Care Guide page lives at /care-guide; /insights only redirects there — old links and saved shortcuts must keep working after the rename.
+- The Giftovate Band page lives at /giftovate-band (/palm-scanner redirects with its query string); its readings come from src/features/band/bandSimulation.ts in the browser and are saved as 'simulator' EDA — no server call, and simulated values never count as real wearable data.
+- BandViewer3D models only the band's outer shell, lazy-loads three.js and stops the camera at the horizon — internals must not exist in the shipped bundle, and three.js must not weigh on other pages.
+- Band console colours are the band-* Tailwind colours backed by --band-* tokens in src/index.css — keeps the imported dark design inside the design system.

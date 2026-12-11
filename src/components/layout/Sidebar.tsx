@@ -58,7 +58,7 @@ const menuItems = [
     label: "Climate Alert",
   },
   {
-    path: "/palm-scanner",
+    path: "/giftovate-band",
     icon: Hand,
     label: "Giftovate Band",
   },

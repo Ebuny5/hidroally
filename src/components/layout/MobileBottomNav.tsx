@@ -64,7 +64,7 @@ const primaryItems = [
 const moreItems = [
   { path: "/climate",      icon: CloudRainWind,    label: "Climate", },
   { path: "/achievements", icon: Medal,            label: "Achievements", },
-  { path: "/palm-scanner", icon: Hand,             label: "Giftovate Band", },
+  { path: "/giftovate-band", icon: Hand,             label: "Giftovate Band", },
   { path: "/specialist-radar", icon: MapPin,       label: "Specialist", },
   { path: "/hidro-ally",     icon: Sparkles,         label: "HidroAlly", },
   { path: "/history",      icon: History,          label: "History", },

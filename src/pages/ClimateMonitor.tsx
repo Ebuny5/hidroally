@@ -477,7 +477,7 @@ const ClimateMonitor = () => {
                 onClick={() => {
                   const eda = physiologicalData.eda;
                   const mode = eda > 10 ? 'Trigger' : eda > 5 ? 'Active' : 'Resting';
-                  navigate(`/palm-scanner?mode=${mode}`);
+                  navigate(`/giftovate-band?mode=${mode}`);
                 }}
                 className="w-full py-3 bg-white/20 hover:bg-white/30 border border-white/30 backdrop-blur-md rounded-xl transition-colors font-semibold flex items-center justify-center gap-2 text-white"
               >

@@ -31,7 +31,7 @@ import Achievements from "./pages/Achievements";
 import NotFound from "./pages/NotFound";
 import AuthCallback from "./pages/AuthCallback";
 import AuthConfirm from "./pages/AuthConfirm";
-import PalmScanner from "./pages/PalmScanner";
+import GiftovateBand from "./pages/GiftovateBand";
 import Home from "./pages/Home";
 import Contact from "./pages/Contact";
 import Feedback from "./pages/Feedback";
@@ -125,6 +125,12 @@ const PublicRoute = ({ children }: { children: React.ReactNode }) => {
   return <ErrorBoundary>{children}</ErrorBoundary>;
 };
 
+// Old links to the simulator keep working, query string included.
+const LegacyBandRedirect = () => {
+  const { search } = useLocation();
+  return <Navigate to={{ pathname: "/giftovate-band", search }} replace />;
+};
+
 const AppRoutes = () => {
   const location = useLocation();
   return (
@@ -211,11 +217,8 @@ const AppRoutes = () => {
         <Achievements />
 
     } />
-    <Route path="/palm-scanner" element={
-
-        <PalmScanner />
-
-    } />
+    <Route path="/palm-scanner" element={<LegacyBandRedirect />} />
+    <Route path="/giftovate-band" element={<GiftovateBand />} />
     <Route path="/climate" element={
 
         <ClimateMonitor />

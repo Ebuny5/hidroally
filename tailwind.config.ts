@@ -69,6 +69,23 @@ export default {
 				'professional-gray': 'hsl(var(--professional-gray))',
 				'clean-white': 'hsl(var(--clean-white))',
 				
+				// Giftovate Band console (dark instrument panel)
+				band: {
+					void: 'hsl(var(--band-void) / <alpha-value>)',
+					deep: 'hsl(var(--band-deep) / <alpha-value>)',
+					panel: 'hsl(var(--band-panel) / <alpha-value>)',
+					edge: 'hsl(var(--band-edge) / <alpha-value>)',
+					'edge-strong': 'hsl(var(--band-edge-strong) / <alpha-value>)',
+					mute: 'hsl(var(--band-mute) / <alpha-value>)',
+					soft: 'hsl(var(--band-soft) / <alpha-value>)',
+					ink: 'hsl(var(--band-ink) / <alpha-value>)',
+					teal: 'hsl(var(--band-teal) / <alpha-value>)',
+					'teal-strong': 'hsl(var(--band-teal-strong) / <alpha-value>)',
+					cyan: 'hsl(var(--band-cyan) / <alpha-value>)',
+					amber: 'hsl(var(--band-amber) / <alpha-value>)',
+					rose: 'hsl(var(--band-rose) / <alpha-value>)',
+				},
+
 				// Community colors
 				'community-purple': 'hsl(var(--community-purple))',
 				'community-success': 'hsl(var(--community-success))',

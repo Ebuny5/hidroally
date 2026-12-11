@@ -246,7 +246,7 @@ export default function NewIndex() {
               <p className="text-gray-600 text-center mb-4">
                 <span className="font-semibold">Giftovate Band Prototype:</span> Explore simulated EDA and heart rate across Resting, Active, and Trigger phases while the Giftovate Band is in prototype development.
               </p>
-              <button onClick={() => navigate('/palm-scanner')} className="w-full py-2 text-cyan-600 font-medium hover:bg-cyan-50 rounded-lg transition">Connect Sensor</button>
+              <button onClick={() => navigate('/giftovate-band')} className="w-full py-2 text-cyan-600 font-medium hover:bg-cyan-50 rounded-lg transition">Connect Sensor</button>
             </div>
 
             {/* 4. Climate Alert System */}
