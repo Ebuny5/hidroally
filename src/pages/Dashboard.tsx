@@ -19,7 +19,7 @@ import {
   buildBuckets, buildCalendar, consistency, describeRow, summaryItems, timeGrid, TIME_ROWS, GRADE_COLOR, GRADE_NAME, DRY_COLOR,
   type Bucket, type CalCell, type Period,
 } from "@/features/insights/analyticsSeries";
-import { Bar, Line, ComposedChart, AreaChart, Area, XAxis, YAxis, Tooltip, ResponsiveContainer, PieChart, Pie, Cell, Sector, RadarChart, PolarGrid, PolarAngleAxis, PolarRadiusAxis, Radar } from "recharts";
+import { Bar, Line, Rectangle, ComposedChart, AreaChart, Area, XAxis, YAxis, Tooltip, ResponsiveContainer, PieChart, Pie, Cell, Sector, RadarChart, PolarGrid, PolarAngleAxis, PolarRadiusAxis, Radar } from "recharts";
 import { buildSamplePreviewEpisodes, selectEpisodeRows } from "@/features/insights/samplePreviewData";
 
 const DISPLAY = "'Fraunces', Georgia, serif";
@@ -68,6 +68,69 @@ function Panel({ children, className = "", style = {}, entrance = "rise" }: { ch
     </section>
   );
 }
+
+/** True once the element has scrolled into view; stays true afterwards. */
+function useSeen<T extends Element>(threshold: number) {
+  const ref = useRef<T>(null);
+  const [seen, setSeen] = useState(false);
+  useEffect(() => {
+    const el = ref.current;
+    if (!el) return;
+    const obs = new IntersectionObserver(([entry]) => {
+      if (entry.isIntersecting) { setSeen(true); obs.disconnect(); }
+    }, { threshold });
+    obs.observe(el);
+    return () => obs.disconnect();
+  }, [threshold]);
+  return [ref, seen] as const;
+}
+
+/** Counts up to the real value for show; the last frame is always the exact value. */
+function useCountUp(value: number, active: boolean, instant: boolean) {
+  const [shown, setShown] = useState(instant ? value : 0);
+  useEffect(() => {
+    if (instant) { setShown(value); return; }
+    if (!active) return;
+    let raf = 0;
+    const start = performance.now();
+    const step = (now: number) => {
+      const t = Math.min(1, (now - start) / 900);
+      setShown(t === 1 ? value : Math.round(value * (1 - Math.pow(1 - t, 3))));
+      if (t < 1) raf = requestAnimationFrame(step);
+    };
+    raf = requestAnimationFrame(step);
+    return () => cancelAnimationFrame(raf);
+  }, [value, active, instant]);
+  return shown;
+}
+
+function OverviewTile({ label, value, format, sub, from, delay }: { label: string; value: number | null; format: (n: number) => string; sub: string; from: { x?: number; y?: number }; delay: number }) {
+  const reduced = useReducedMotion();
+  const [seen, setSeen] = useState(false);
+  const shown = useCountUp(value ?? 0, seen, Boolean(reduced));
+  return (
+    <motion.div
+      data-testid="overview-tile"
+      className="rounded-2xl p-3 text-center"
+      style={{ background: "var(--care-tone-66)", border: "1px solid var(--care-tone-67)" }}
+      initial={reduced ? false : { opacity: 0, ...from }}
+      whileInView={{ opacity: 1, x: 0, y: 0 }}
+      viewport={{ once: true, amount: 0.2 }}
+      onViewportEnter={() => setSeen(true)}
+      transition={{ duration: 0.65, ease: "easeOut", delay }}
+    >
+      <p className="text-[11px] uppercase tracking-normal text-[var(--care-blueGray-300)] font-medium">{label}</p>
+      <p className="text-2xl font-bold mt-1 text-[color:var(--care-paper)]" style={{ fontFamily: DISPLAY }}>{value == null ? "-" : format(shown)}</p>
+      <p className="text-[11px] text-[var(--care-blueGray-300)] mt-0.5 whitespace-normal">{sub}</p>
+    </motion.div>
+  );
+}
+
+/** A bar segment that grows from the chart baseline, so stacked segments rise as one column. */
+const RisingBar = (props: any) => {
+  const base = props.background ? props.background.y + props.background.height : props.y + props.height;
+  return <Rectangle {...props} className="bar-rise-rect" style={{ ...props.style, transformOrigin: `0px ${base}px`, animationDelay: `${(props.index ?? 0) * 70}ms` }} />;
+};
 
 const Title = ({ children, sub }: { children: React.ReactNode; sub?: string }) => (
   <div className="mb-4 text-center">
@@ -187,6 +250,9 @@ function GroupedChart({
 }) {
   const [hoverTarget, setHoverTarget] = useState<"bars" | "severity">("bars");
   const lastDotTapRef = useRef<number>(0);
+  const reduced = useReducedMotion();
+  const [wrapRef, seen] = useSeen<HTMLDivElement>(0.3);
+  const show = seen || Boolean(reduced);
 
   const data = buckets.map((b, i) => {
     const totalEps = (b.byGrade[0] || 0) + (b.byGrade[1] || 0) + (b.byGrade[2] || 0) + (b.byGrade[3] || 0);
@@ -252,8 +318,8 @@ function GroupedChart({
   };
 
   return (
-    <div className="w-full h-[300px] sm:h-[320px]">
-      <ResponsiveContainer width="100%" height="100%">
+    <div ref={wrapRef} data-testid="progress-chart" className={`w-full h-[300px] sm:h-[320px] ${show ? "bars-rise" : "bars-wait"}`}>
+      <ResponsiveContainer key={period} width="100%" height="100%">
         <ComposedChart
           data={data}
           margin={{ top: 14, right: 6, left: 6, bottom: 40 }}
@@ -307,6 +373,8 @@ function GroupedChart({
             stackId="ep"
             maxBarSize={period === "days" ? 28 : 22}
             style={{ cursor: "pointer" }}
+            shape={RisingBar}
+            isAnimationActive={false}
             onMouseEnter={() => setHoverTarget("bars")}
             onClick={(_d, idx) => { setHoverTarget("bars"); onBarSelect(idx); }}
           />
@@ -317,6 +385,8 @@ function GroupedChart({
             stackId="ep"
             maxBarSize={period === "days" ? 28 : 22}
             style={{ cursor: "pointer" }}
+            shape={RisingBar}
+            isAnimationActive={false}
             onMouseEnter={() => setHoverTarget("bars")}
             onClick={(_d, idx) => { setHoverTarget("bars"); onBarSelect(idx); }}
           />
@@ -327,6 +397,8 @@ function GroupedChart({
             stackId="ep"
             maxBarSize={period === "days" ? 28 : 22}
             style={{ cursor: "pointer" }}
+            shape={RisingBar}
+            isAnimationActive={false}
             onMouseEnter={() => setHoverTarget("bars")}
             onClick={(_d, idx) => { setHoverTarget("bars"); onBarSelect(idx); }}
           />
@@ -338,6 +410,8 @@ function GroupedChart({
             maxBarSize={period === "days" ? 28 : 22}
             radius={[6, 6, 0, 0]}
             style={{ cursor: "pointer" }}
+            shape={RisingBar}
+            isAnimationActive={false}
             onMouseEnter={() => setHoverTarget("bars")}
             onClick={(_d, idx) => { setHoverTarget("bars"); onBarSelect(idx); }}
           />
@@ -349,19 +423,26 @@ function GroupedChart({
             maxBarSize={period === "days" ? 28 : 22}
             radius={[6, 6, 0, 0]}
             style={{ cursor: "pointer" }}
+            shape={RisingBar}
+            isAnimationActive={false}
             onMouseEnter={() => setHoverTarget("bars")}
             onClick={(_d, idx) => { setHoverTarget("bars"); onBarSelect(idx); }}
           />
-          <Line
-            yAxisId="right"
-            type="monotone"
-            dataKey="Avg Severity"
-            stroke="var(--care-violet-600)"
-            strokeWidth={3}
-            connectNulls
-            dot={renderSeverityDot(false)}
-            activeDot={renderSeverityDot(true)}
-          />
+          {show && (
+            <Line
+              yAxisId="right"
+              type="monotone"
+              dataKey="Avg Severity"
+              stroke="var(--care-violet-600)"
+              strokeWidth={3}
+              connectNulls
+              dot={renderSeverityDot(false)}
+              activeDot={renderSeverityDot(true)}
+              isAnimationActive={!reduced}
+              animationBegin={data.length * 70 + 500}
+              animationDuration={1000}
+            />
+          )}
         </ComposedChart>
       </ResponsiveContainer>
     </div>
@@ -378,15 +459,26 @@ function Calendar({ cal, onPick }: { cal: CalCell[][]; onPick: (c: CalCell) => v
     const m = (d: Date) => d.toLocaleDateString(undefined, { month: "short" });
     return m(first) === m(last) ? `${m(last)} ${last.getFullYear()}` : `${m(first)} – ${m(last)} ${last.getFullYear()}`;
   }, [weeks]);
+  const reduced = useReducedMotion();
+  const [seen, setSeen] = useState(false);
+  const ringsIn = seen || Boolean(reduced);
 
   return (
     <div className="space-y-3">
-      <div className="care-desk-calendar max-w-md mx-auto">
+      <motion.div
+        data-testid="desk-calendar"
+        className="care-desk-calendar max-w-md mx-auto"
+        initial={reduced ? false : { opacity: 0, y: -48 }}
+        whileInView={{ opacity: 1, y: 0 }}
+        viewport={{ once: true, amount: 0.25 }}
+        onViewportEnter={() => setSeen(true)}
+        transition={{ duration: 0.9, ease: "easeOut", delay: 0.25 }}
+      >
       <span className="care-desk-easel" aria-hidden="true" />
       <div className="care-desk-face">
       <div className="care-desk-band">
         <div className="care-desk-rings" aria-hidden="true">
-          {Array.from({ length: 9 }, (_, i) => <span key={i} className="care-desk-ring" />)}
+          {Array.from({ length: 9 }, (_, i) => <span key={i} className={`care-desk-ring ${ringsIn ? "care-desk-ring-drop" : "opacity-0"}`} style={{ animationDelay: `${900 + i * 110}ms` }} />)}
         </div>
         <p className="care-desk-month">{span}</p>
       </div>
@@ -421,7 +513,7 @@ function Calendar({ cal, onPick }: { cal: CalCell[][]; onPick: (c: CalCell) => v
         }))}
       </div>
       </div>
-      </div>
+      </motion.div>
       <p className="text-xs text-center" style={{ color: MUTED }}>Showing recent tracking history. Tap any date cell to inspect exact logs.</p>
     </div>
   );
@@ -510,7 +602,7 @@ function RadarTooltip({ active, payload }: { active?: boolean; payload?: any[] }
 }
 
 
-const renderPolarTick = ({ payload, x, y, width }: any) => {
+const renderPolarTick = ({ payload, x, y, cx, cy, width }: any) => {
   const labelText = payload.value;
   let line1 = labelText;
   let line2 = "";
@@ -530,20 +622,31 @@ const renderPolarTick = ({ payload, x, y, width }: any) => {
     line1 = "Exercise /";
     line2 = "Exertion";
   }
-  const labelY = y > 200 ? y + 18 : y > 70 ? y - 22 : y - 8;
-  return (
-    <g transform={`translate(${Math.max(48, Math.min(width - 48, x))},${labelY})`}>
-      <text textAnchor="middle" fill="var(--care-blueGray-900)" fontSize={11} fontWeight={700} fontFamily="'Plus Jakarta Sans', sans-serif">
-        {line2 ? (
-          <>
-            <tspan x={0} dy={-4}>{line1}</tspan>
-            <tspan x={0} dy={15}>{line2}</tspan>
-          </>
-        ) : (
-          <tspan x={0} dy={4}>{line1}</tspan>
-        )}
+  // Top and bottom corners keep a centred label; side corners push the label outward and lift
+  // it clear of the web's edge, so no ring or spoke runs through the words.
+  const lines = line2 ? [line1, line2] : [line1];
+  const centreX = cx ?? width / 2, centreY = cy ?? 160;
+  const dx = x - centreX;
+  const side = Math.abs(dx) > 14 && y <= centreY + 10;
+  const fill = "var(--care-blueGray-900)", font = "'Plus Jakarta Sans', sans-serif";
+  if (side) {
+    const dir = dx > 0 ? 1 : -1;
+    const outer = Math.max(4, Math.min(width - 4, x + dir * 34));
+    const widest = Math.max(...lines.map((l: string) => l.length)) * 6.5;
+    const overhang = Math.max(0, dir > 0 ? x - (outer - widest) : outer + widest - x);
+    const lastBaseline = y - Math.max(10, overhang * 0.75 + 6);
+    return (
+      <text data-radar-label={labelText} textAnchor={dir > 0 ? "end" : "start"} fill={fill} fontSize={11} fontWeight={700} fontFamily={font}>
+        {lines.map((l: string, i: number) => <tspan key={l} x={outer} y={lastBaseline - (lines.length - 1 - i) * 15}>{l}</tspan>)}
       </text>
-    </g>
+    );
+  }
+  const below = y > centreY;
+  const firstBaseline = below ? y + 20 : y - 8 - (lines.length - 1) * 15;
+  return (
+    <text data-radar-label={labelText} textAnchor="middle" fill={fill} fontSize={11} fontWeight={700} fontFamily={font}>
+      {lines.map((l: string, i: number) => <tspan key={l} x={Math.max(48, Math.min(width - 48, x))} y={firstBaseline + i * 15}>{l}</tspan>)}
+    </text>
   );
 };
 
@@ -606,7 +709,7 @@ function TriggerRadar({ triggers, onPick }: { triggers: any[]; onPick: (t: any) 
         className={`w-full h-[320px] ${isVisible ? "trigger-radar-enter" : reduced ? "" : "opacity-0"}`}
       >
         <ResponsiveContainer width="100%" height="100%" onResize={(width) => setChartWidth(width)}>
-          <RadarChart cx="50%" cy="50%" outerRadius={Math.min(115, (chartWidth - 32) / 2)} data={data} margin={{ top: 20, right: 8, bottom: 20, left: 8 }}>
+          <RadarChart cx="50%" cy="50%" outerRadius={Math.min(112, (chartWidth - 80) / 2)} data={data} margin={{ top: 20, right: 8, bottom: 20, left: 8 }}>
             <PolarGrid stroke="var(--care-radar-grid)" strokeWidth={1.8} />
             <PolarAngleAxis dataKey="subject" tick={(props) => renderPolarTick({ ...props, width: chartWidth })} />
             <PolarRadiusAxis angle={30} domain={[0, 100]} tickCount={5} tick={false} axisLine={false} />
@@ -650,6 +753,7 @@ function TriggerRadar({ triggers, onPick }: { triggers: any[]; onPick: (t: any) 
 
 // ── Recharts Multi-layered Smooth Area Chart for Time of Day & Weekdays ──
 function TimeAreaChart({ grid }: { grid: any }) {
+  const reduced = useReducedMotion();
   const [isVisible, setIsVisible] = useState(false);
   const ref = useRef<HTMLDivElement>(null);
 
@@ -694,7 +798,7 @@ function TimeAreaChart({ grid }: { grid: any }) {
           ))}
         </defs>
       </svg>
-      <div className={`w-full h-[250px] ${isVisible ? "area-curtain-reveal" : "opacity-0"}`}>
+      <div data-testid="time-waves" className={`w-full h-[250px] transition-opacity duration-700 ${isVisible || reduced ? "opacity-100 area-wave-live" : "opacity-0"}`}>
         <ResponsiveContainer width="100%" height="100%">
           <AreaChart data={data} margin={{ top: 10, right: 10, left: -20, bottom: 0 }}>
             <XAxis dataKey="day" stroke={MUTED} tick={{ fontSize: 11, fill: MUTED }} tickLine={false} />
@@ -702,15 +806,19 @@ function TimeAreaChart({ grid }: { grid: any }) {
             <Tooltip
               contentStyle={{ background: "var(--care-paper)", borderRadius: "16px", border: "1px solid var(--care-blueGray-200)", boxShadow: "0 10px 25px var(--care-tone-61)", padding: "10px 14px" }}
             />
-            {TIME_COLORS.map(t => (
+            {(isVisible || reduced) && TIME_COLORS.map((t, i) => (
               <Area
                 key={t.key}
+                className={`area-wave area-wave-${i}`}
                 type="monotone"
                 dataKey={t.key}
                 stroke={t.color}
                 strokeWidth={2.5}
                 fillOpacity={1}
                 fill={`url(#areaGrad-${t.key})`}
+                isAnimationActive={!reduced}
+                animationBegin={i * 380}
+                animationDuration={1300}
               />
             ))}
           </AreaChart>
@@ -847,26 +955,10 @@ const Dashboard = () => {
           <p className="text-sm text-[var(--care-blueGray-300)] mt-0.5">Based on {vm.n} logged episodes and {vm.dry.total} dry days.</p>
         </div>
         <div className="w-full grid grid-cols-2 sm:grid-cols-4 gap-3 pt-3 border-t border-[var(--care-tone-27)] relative z-10">
-          <div className="rounded-2xl p-3 text-center" style={{ background: "var(--care-tone-66)", border: "1px solid var(--care-tone-67)" }}>
-            <p className="text-[11px] uppercase tracking-normal text-[var(--care-blueGray-300)] font-medium">Episodes</p>
-            <p className="text-2xl font-bold mt-1 text-[color:var(--care-paper)]" style={{ fontFamily: DISPLAY }}>{vm.n}</p>
-            <p className="text-[11px] text-[var(--care-blueGray-300)] mt-0.5 whitespace-normal">{vm.trend.kind === "unknown" ? "Logged so far" : vm.trend.text}</p>
-          </div>
-          <div className="rounded-2xl p-3 text-center" style={{ background: "var(--care-tone-66)", border: "1px solid var(--care-tone-67)" }}>
-            <p className="text-[11px] uppercase tracking-normal text-[var(--care-blueGray-300)] font-medium">Typical Severity</p>
-            <p className="text-2xl font-bold mt-1 text-[color:var(--care-paper)]" style={{ fontFamily: DISPLAY }}>{vm.typical ? `HDSS ${vm.typical}` : "-"}</p>
-            <p className="text-[11px] text-[var(--care-blueGray-300)] mt-0.5 whitespace-normal">{range ?? (vm.typical ? GRADE_NAME[vm.typical - 1] : "Not rated")}</p>
-          </div>
-          <div className="rounded-2xl p-3 text-center" style={{ background: "var(--care-tone-66)", border: "1px solid var(--care-tone-67)" }}>
-            <p className="text-[11px] uppercase tracking-normal text-[var(--care-blueGray-300)] font-medium">Dry Days</p>
-            <p className="text-2xl font-bold mt-1 text-[color:var(--care-paper)]" style={{ fontFamily: DISPLAY }}>{vm.dry.total}</p>
-            <p className="text-[11px] text-[var(--care-blueGray-300)] mt-0.5 whitespace-normal">{vm.dry.streak > 0 ? `${vm.dry.streak}-day streak` : "No streak"}</p>
-          </div>
-          <div className="rounded-2xl p-3 text-center" style={{ background: "var(--care-tone-66)", border: "1px solid var(--care-tone-67)" }}>
-            <p className="text-[11px] uppercase tracking-normal text-[var(--care-blueGray-300)] font-medium">Consistency</p>
-            <p className="text-2xl font-bold mt-1 text-[color:var(--care-paper)]" style={{ fontFamily: DISPLAY }}>{cons.pct}%</p>
-            <p className="text-[11px] text-[var(--care-blueGray-300)] mt-0.5 whitespace-normal">{cons.logged}/{cons.days} active days</p>
-          </div>
+          <OverviewTile label="Episodes" value={vm.n} format={String} sub={vm.trend.kind === "unknown" ? "Logged so far" : vm.trend.text} from={{ x: -40 }} delay={0.35} />
+          <OverviewTile label="Typical Severity" value={vm.typical || null} format={(n) => `HDSS ${n}`} sub={range ?? (vm.typical ? GRADE_NAME[vm.typical - 1] : "Not rated")} from={{ y: 36 }} delay={0.5} />
+          <OverviewTile label="Dry Days" value={vm.dry.total} format={String} sub={vm.dry.streak > 0 ? `${vm.dry.streak}-day streak` : "No streak"} from={{ y: 36 }} delay={0.65} />
+          <OverviewTile label="Consistency" value={cons.pct} format={(n) => `${n}%`} sub={`${cons.logged}/${cons.days} active days`} from={{ x: 40 }} delay={0.8} />
         </div>
       </div>
       </motion.div>

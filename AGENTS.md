@@ -29,4 +29,4 @@
 - BandViewer3D models only the band's outer shell, lazy-loads three.js and stops the camera at the horizon — internals must not exist in the shipped bundle, and three.js must not weigh on other pages.
 - Band console colours are the band-* Tailwind colours backed by --band-* tokens in src/index.css — keeps the imported dark design inside the design system.
 - Analytics radar preserves its 0–100 domain with hidden ticks; chart entrances run on visibility and pie sectors animate without changing their counts — presentation must not distort patient data.
-- Analytics card entrances run once on visibility with reduced-motion support; keep TimeAreaChart motion independent — card presentation must not alter the existing slow wave animation.
+- Analytics card and chart entrances (bars, waves, radar, calendar, overview count-up) start on visibility and stop under reduced motion; motion is presentation-only and always ends on the true plotted values — animation must never change what the patient reads.
