@@ -223,7 +223,7 @@ export function renderClinicalReport(c: ReportContent): jsPDF {
   para(c.guide.tier);
   const shown = new Set<string>();
   [...c.guide.areas, ...(c.guide.review ? [c.guide.review] : [])].forEach(a => {
-    need(60); para(a.title, { size: 11, bold: true, color: TEAL, gap: 2 }); para(a.intro, { size: 9.5, color: GREY, gap: 3 });
+    need(60); para(a.heading ?? a.title, { size: 11, bold: true, color: TEAL, gap: 2 }); para(a.intro, { size: 9.5, color: GREY, gap: 3 });
     if (a === c.guide.review && c.guide.reviewPoints.length) bullets(c.guide.reviewPoints);
     const repeats = a.options.filter(o => shown.has(o.name));
     a.options.filter(o => !shown.has(o.name)).forEach((o, i) => {

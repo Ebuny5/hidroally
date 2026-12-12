@@ -636,7 +636,7 @@ const Profile = () => {
                       if (patReading === "primary_like") {
                         readingText = `Resembles primary focal (${patConf}), based on ${patEpCount} episodes`;
                       } else if (patReading === "check_cause") {
-                        readingText = "Worth checking for an underlying cause with a doctor";
+                        readingText = "Possible secondary hyperhidrosis pattern, worth checking for an underlying cause";
                       } else if (patReading === "mixed" || patReading === "unclear") {
                         readingText = "Mixed signals so far, keep logging";
                       }
