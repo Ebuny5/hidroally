@@ -19,7 +19,7 @@ import {
   buildBuckets, buildCalendar, consistency, describeRow, summaryItems, timeGrid, TIME_ROWS, GRADE_COLOR, GRADE_NAME, DRY_COLOR,
   type Bucket, type CalCell, type Period,
 } from "@/features/insights/analyticsSeries";
-import { Bar, Line, Rectangle, ComposedChart, AreaChart, Area, XAxis, YAxis, Tooltip, ResponsiveContainer, PieChart, Pie, Cell, Sector, RadarChart, PolarGrid, PolarAngleAxis, PolarRadiusAxis, Radar } from "recharts";
+import { Bar, Line, Rectangle, ComposedChart, AreaChart, Area, XAxis, YAxis, Tooltip, ResponsiveContainer, PieChart, Pie, Cell, Sector, RadarChart, PolarAngleAxis, PolarRadiusAxis, Radar } from "recharts";
 import { buildSamplePreviewEpisodes, selectEpisodeRows } from "@/features/insights/samplePreviewData";
 
 const DISPLAY = "'Fraunces', Georgia, serif";
@@ -696,6 +696,35 @@ const renderRadarDot = (props: any) => {
   );
 };
 
+/** Each corner owns three V-shaped ring pieces; neighbours meet at each edge midpoint. */
+function RadarCornerWeb({ count, radius, width }: { count: number; radius: number; width: number }) {
+  const point = (i: number, scale: number) => {
+    const angle = 2 * Math.PI * i / count;
+    return [width / 2 + radius * scale * Math.sin(angle), 160 - radius * scale * Math.cos(angle)];
+  };
+  const cornerOrder = [1, count - 1, 2, count - 2, 0].filter((v, i, arr) => v >= 0 && v < count && arr.indexOf(v) === i);
+  return (
+    <svg className="radar-corner-web absolute inset-0 pointer-events-none" width="100%" height="320" viewBox={`0 0 ${width} 320`} aria-hidden="true">
+      {Array.from({ length: count }, (_, corner) => {
+        const order = cornerOrder.indexOf(corner);
+        const tip = point(corner, 1);
+        return <g key={corner} data-radar-corner={corner}>
+          {[1 / 3, 2 / 3, 1].map((scale, ring) => {
+            const prev = point(corner - 1, scale), here = point(corner, scale), next = point(corner + 1, scale);
+            const start = [(prev[0] + here[0]) / 2, (prev[1] + here[1]) / 2];
+            const end = [(next[0] + here[0]) / 2, (next[1] + here[1]) / 2];
+            return <path key={ring} data-radar-piece={ring} className="radar-corner-piece" pathLength={1}
+              d={`M ${start.join(' ')} L ${here.join(' ')} L ${end.join(' ')}`}
+              style={{ animationDelay: `${350 + order * 1050 + ring * 200}ms` }} />;
+          })}
+          <path className="radar-corner-piece" pathLength={1} d={`M ${width / 2} 160 L ${tip.join(' ')}`}
+            style={{ animationDelay: `${650 + order * 1050}ms` }} />
+        </g>;
+      })}
+    </svg>
+  );
+}
+
 // ── Recharts Radar (Spider) Chart for Triggers ──
 function TriggerRadar({ triggers, onPick }: { triggers: any[]; onPick: (t: any) => void }) {
   const reduced = useReducedMotion();
@@ -711,7 +740,7 @@ function TriggerRadar({ triggers, onPick }: { triggers: any[]; onPick: (t: any) 
         setIsVisible(true);
         observer.disconnect();
       }
-    }, { threshold: 0.15 });
+    }, { threshold: 0.65, rootMargin: "0px 0px -8% 0px" });
     observer.observe(el);
     return () => observer.disconnect();
   }, []);
@@ -731,7 +760,7 @@ function TriggerRadar({ triggers, onPick }: { triggers: any[]; onPick: (t: any) 
   const radius = radarRadius(data.map(d => d.subject), chartWidth);
 
   return (
-    <div ref={containerRef} className="space-y-4 mt-2 mb-3">
+    <div className="space-y-4 mt-2 mb-3">
 
       <svg style={{ height: 0, width: 0, position: "absolute" }}>
         <defs>
@@ -742,12 +771,13 @@ function TriggerRadar({ triggers, onPick }: { triggers: any[]; onPick: (t: any) 
         </defs>
       </svg>
       <div
+        ref={containerRef}
         data-testid="trigger-radar"
-        className={`-mx-4 sm:mx-0 h-[320px] ${isVisible ? "trigger-radar-enter" : reduced ? "" : "opacity-0"}`}
+        className={`relative -mx-4 sm:mx-0 h-[320px] ${isVisible ? "trigger-radar-enter" : reduced ? "" : "opacity-0"}`}
       >
+        <RadarCornerWeb count={data.length} radius={radius} width={chartWidth} />
         <ResponsiveContainer width="100%" height="100%" onResize={(width) => setChartWidth(width)}>
           <RadarChart cx="50%" cy="50%" outerRadius={radius} data={data} margin={{ top: 20, right: 8, bottom: 20, left: 8 }}>
-            <PolarGrid stroke="var(--care-radar-grid)" strokeWidth={1.8} />
             <PolarAngleAxis dataKey="subject" tick={(props) => renderPolarTick({ ...props, width: chartWidth, radius })} />
             <PolarRadiusAxis angle={30} domain={[0, 100]} tickCount={5} tick={false} axisLine={false} />
             <Radar
@@ -988,7 +1018,7 @@ const Dashboard = () => {
       <motion.div initial={reducedMotion ? false : { opacity: 0, scale: 0.94 }} whileInView={{ opacity: 1, scale: 1 }} viewport={{ once: true, amount: 0.1 }} transition={{ duration: 0.7, ease: "easeOut" }}>
       <div className="col-span-full rounded-[26px] p-6 text-[color:var(--care-paper)] shadow-xl relative overflow-hidden text-center flex flex-col items-center justify-center" style={{ background: "linear-gradient(135deg, var(--care-indigo-950) 0%, var(--care-blue-900) 55%, var(--care-teal-700) 100%)" }}>
         <div className="relative z-10 mb-4 flex flex-col items-center text-center">
-          <span className="text-xs font-semibold tracking-normal uppercase px-3 py-1 rounded-full text-[var(--care-amber-300)] border border-[var(--care-tone-26)]" style={{ background: "var(--care-tone-65)" }}>Clinical Analytics</span>
+          <span className="clinical-analytics-badge inline-flex items-center gap-2 px-4 py-2 rounded-full text-sm font-semibold"><Sparkles className="h-4 w-4 shrink-0" aria-hidden="true" />Clinical Analytics</span>
           <h2 className="text-2xl font-bold mt-2 text-[color:var(--care-paper)]" style={{ fontFamily: DISPLAY }}>{firstName}&apos;s Health Overview</h2>
           <p className="text-sm text-[var(--care-blueGray-300)] mt-0.5">Based on {vm.n} logged episodes and {vm.dry.total} dry days.</p>
         </div>

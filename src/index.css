@@ -605,42 +605,37 @@ body {
 .radial-sweep-chart {
   animation: sweepReveal 1100ms cubic-bezier(0.22, 1, 0.36, 1) forwards;
 }
-/* Trigger web assembles piece by piece: rings from the centre outward, spokes drawn out, then the data shape. */
+/* Slow corner-by-corner web assembly, then the unchanged data polygon. */
 @keyframes radarPieceGrow {
   from { transform: scale(0); opacity: 0; }
   to { transform: none; opacity: 1; }
 }
-@keyframes radarSpokeDraw {
-  from { stroke-dashoffset: 240; }
-  to { stroke-dashoffset: 0; }
+@keyframes radarCornerDraw {
+  from { stroke-dashoffset: 1; opacity: 0; }
+  15% { opacity: 1; }
+  to { stroke-dashoffset: 0; opacity: 1; }
 }
 @keyframes radarLabelFade {
   from { opacity: 0; }
   to { opacity: 1; }
 }
-.trigger-radar-enter .recharts-polar-grid-concentric > * {
-  transform-origin: center;
-  animation: radarPieceGrow 520ms cubic-bezier(0.22, 1, 0.36, 1) both;
+.radar-corner-piece {
+  fill: none;
+  stroke: var(--care-radar-grid);
+  stroke-width: 1.8;
+  stroke-linecap: round;
+  stroke-linejoin: round;
+  stroke-dasharray: 1;
 }
-.trigger-radar-enter .recharts-polar-grid-concentric > *:nth-child(2) { animation-delay: 110ms; }
-.trigger-radar-enter .recharts-polar-grid-concentric > *:nth-child(3) { animation-delay: 220ms; }
-.trigger-radar-enter .recharts-polar-grid-concentric > *:nth-child(4) { animation-delay: 330ms; }
-.trigger-radar-enter .recharts-polar-grid-concentric > *:nth-child(5) { animation-delay: 440ms; }
-.trigger-radar-enter .recharts-polar-grid-angle > * {
-  stroke-dasharray: 240;
-  animation: radarSpokeDraw 520ms ease-out both;
-  animation-delay: 620ms;
+.trigger-radar-enter .radar-corner-piece {
+  animation: radarCornerDraw 1600ms cubic-bezier(0.22, 1, 0.36, 1) both;
 }
-.trigger-radar-enter .recharts-polar-grid-angle > *:nth-child(2) { animation-delay: 740ms; }
-.trigger-radar-enter .recharts-polar-grid-angle > *:nth-child(3) { animation-delay: 860ms; }
-.trigger-radar-enter .recharts-polar-grid-angle > *:nth-child(4) { animation-delay: 980ms; }
-.trigger-radar-enter .recharts-polar-grid-angle > *:nth-child(5) { animation-delay: 1100ms; }
 .trigger-radar-enter .recharts-radar {
   transform-origin: center;
-  animation: radarPieceGrow 800ms cubic-bezier(0.22, 1, 0.36, 1) 1400ms both;
+  animation: radarPieceGrow 1400ms cubic-bezier(0.22, 1, 0.36, 1) 6600ms both;
 }
 .trigger-radar-enter .recharts-polar-angle-axis {
-  animation: radarLabelFade 600ms ease-out 2000ms both;
+  animation: radarLabelFade 900ms ease-out both;
 }
 
 /* Progression bars grow from the baseline, left to right, once the chart is on screen. */
@@ -673,8 +668,7 @@ body {
 .care-desk-ring-drop { animation: deskRingDrop 420ms cubic-bezier(0.34, 1.56, 0.64, 1) both; }
 
 @media (prefers-reduced-motion: reduce) {
-  .trigger-radar-enter .recharts-polar-grid-concentric > *,
-  .trigger-radar-enter .recharts-polar-grid-angle > *,
+  .trigger-radar-enter .radar-corner-piece,
   .trigger-radar-enter .recharts-radar,
   .trigger-radar-enter .recharts-polar-angle-axis,
   .bars-rise .bar-rise-rect,
@@ -970,3 +964,27 @@ body {
 .band-alert-in { animation: bandAlertIn 0.35s cubic-bezier(0.34, 1.4, 0.64, 1) both; }
 @keyframes bandAlertIn { from { transform: translateY(-16px); opacity: 0; } to { transform: none; opacity: 1; } }
 @media (prefers-reduced-motion: reduce) { .band-alert-in { animation: none; } }
+
+/* Light authentication surfaces and the chosen lavender Analytics label. */
+:root {
+  --auth-page: #F3E8FF;
+  --auth-card: #FAF7FF;
+  --auth-edge: #DDD6FE;
+  --auth-ink: #4C1D95;
+  --auth-action: var(--care-violet-700);
+  --auth-action-hover: var(--care-violet-800);
+  --auth-action-ink: var(--care-paper);
+  --analytics-badge-ink: var(--care-violet-300);
+  --analytics-badge-surface: color-mix(in srgb, var(--care-violet-300) 12%, transparent);
+  --analytics-badge-edge: color-mix(in srgb, var(--care-violet-300) 40%, transparent);
+}
+.auth-lilac-page { background: var(--auth-page); }
+.auth-lilac-card { background: var(--auth-card); border-color: var(--auth-edge); }
+.clinical-analytics-badge {
+  font-family: 'DM Sans', system-ui, sans-serif;
+  color: var(--analytics-badge-ink);
+  background: var(--analytics-badge-surface);
+  border: 1px solid var(--analytics-badge-edge);
+  backdrop-filter: blur(12px);
+  letter-spacing: 0;
+}
