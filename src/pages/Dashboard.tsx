@@ -553,12 +553,14 @@ function Donut({ items, onPick }: { items: { label: string; count: number; color
         setIsVisible(true);
         obs.disconnect();
       }
-    }, { threshold: 0.25 });
+    }, { threshold: 0.65, rootMargin: "0px 0px -8% 0px" });
     obs.observe(el);
     return () => obs.disconnect();
   }, []);
 
   const data = items.map((it, i) => ({ name: it.label, value: it.count, color: it.color, index: i }));
+  // Same slow pace as the trigger web beside it: slices arrive one by one and the last settles as the web's shape does.
+  const sliceGap = data.length > 1 ? (WEB_SHAPE_START - PIE_FIRST_SLICE) / (data.length - 1) : 0;
   return (
     <div ref={ref} data-testid="areas-pie" className="w-full flex items-center justify-center" style={{ height: CHART_HEIGHT }}>
       <ResponsiveContainer width="100%" height="100%">
@@ -579,7 +581,7 @@ function Donut({ items, onPick }: { items: { label: string; count: number; color
                 data-slice-index={props.index}
                 initial={reduced ? false : { opacity: 0, scale: 0, rotate: -12 }}
                 animate={{ opacity: 1, scale: 1, rotate: 0 }}
-                transition={{ duration: 0.45, delay: reduced ? 0 : 0.65 + props.index * 0.24, ease: [0.22, 1, 0.36, 1] }}
+                transition={{ duration: WEB_SHAPE_DURATION, delay: reduced ? 0 : PIE_FIRST_SLICE + props.index * sliceGap, ease: [0.22, 1, 0.36, 1] }}
                 style={{ transformOrigin: `${props.cx}px ${props.cy}px` }}
               >
                 <Sector {...props} />
@@ -625,6 +627,9 @@ function RadarTooltip({ active, payload }: { active?: boolean; payload?: any[] }
 // The web is drawn at the same size as the Affected areas pie beside it; the trigger names live in the
 // cards below and in the tap/hover reading, so nothing is written at the corners.
 const CHART_RADIUS = 115, CHART_HEIGHT = 280;
+// Seconds. The web's data shape starts growing at WEB_SHAPE_START (index.css .trigger-radar-enter .recharts-radar)
+// and the pie's last slice starts with it, so both charts finish together.
+const PIE_FIRST_SLICE = 0.35, WEB_SHAPE_START = 6.6, WEB_SHAPE_DURATION = 1.4;
 const radarRadius = (width: number) => Math.max(48, Math.min(CHART_RADIUS, (width - 24) / 2));
 
 const renderRadarDot = (props: any) => {
@@ -633,7 +638,9 @@ const renderRadarDot = (props: any) => {
   const col = TRIGGER_COLORS[index % TRIGGER_COLORS.length];
   return (
     <g key={`radar-dot-${index}`}>
-      <circle cx={cx} cy={cy} r={6.5} fill={col} stroke="var(--care-paper)" strokeWidth={2} />
+      {/* The beam is a halo only; the dot itself stays on its plotted value. */}
+      <circle className="radar-dot-beam" cx={cx} cy={cy} r={6.5} fill={col} style={{ animationDelay: `${index * 420}ms` }} />
+      <circle className="radar-dot-core" cx={cx} cy={cy} r={6.5} fill={col} stroke="var(--care-paper)" strokeWidth={2} style={{ color: col, animationDelay: `${index * 420}ms` }} />
     </g>
   );
 };
@@ -1092,13 +1099,24 @@ const Dashboard = () => {
         </Panel>
 
         {/* Row 1 Right: Your calendar */}
-        <Panel entrance="right" style={{ background: "var(--care-tone-70)", border: "1px solid var(--care-tone-71)" }}>
+        <Panel entrance="right" className="lg:flex lg:flex-col" style={{ background: "var(--care-tone-70)", border: "1px solid var(--care-tone-71)" }}>
           <Title sub="Interactive calendar view of your recent tracking history. Tap any date to inspect logs.">Your calendar</Title>
           <Calendar cal={cal} onPick={openCal} />
-          <div className="flex flex-wrap gap-x-3 gap-y-1.5 mt-4 text-xs" style={{ color: MUTED }}>
-            {GRADE_NAME.map((n, i) => <span key={n} className="inline-flex items-center gap-1.5"><span className="w-3 h-3 rounded-[3px]" style={{ background: GRADE_COLOR[i] }} />HDSS {i + 1}</span>)}
-            <span className="inline-flex items-center gap-1.5"><span className="w-3 h-3 rounded-full" style={{ background: DRY_COLOR }} />Dry day</span>
-          </div>
+          {/* On a laptop the key is a vertical list that fills the card down to the bottom of the chart card beside it. */}
+          <ul data-testid="calendar-key" className="calendar-key flex flex-wrap gap-x-3 gap-y-1.5 mt-4 p-0 text-xs lg:flex-1 lg:grid lg:grid-cols-1 lg:auto-rows-fr lg:gap-3 lg:text-sm" style={{ color: MUTED }}>
+            {GRADE_NAME.map((n, i) => (
+              <li key={n} className="calendar-key-row inline-flex items-center gap-1.5 list-none">
+                <span className="calendar-key-swatch w-3 h-3 shrink-0 rounded-[3px]" style={{ background: GRADE_COLOR[i] }} />
+                <span className="font-semibold lg:text-[color:var(--care-blueGray-900)]">HDSS {i + 1}</span>
+                <span className="hidden lg:inline lg:ml-auto">{n}</span>
+              </li>
+            ))}
+            <li className="calendar-key-row inline-flex items-center gap-1.5 list-none">
+              <span className="calendar-key-swatch w-3 h-3 shrink-0 rounded-full" style={{ background: DRY_COLOR }} />
+              <span className="font-semibold lg:text-[color:var(--care-blueGray-900)]">Dry day</span>
+              <span className="hidden lg:inline lg:ml-auto">No sweating logged</span>
+            </li>
+          </ul>
         </Panel>
 
         {/* Row 2 Left: Your triggers */}

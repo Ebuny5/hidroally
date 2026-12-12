@@ -1,6 +1,6 @@
 import { describe, expect, it } from "bun:test";
 import { buildInsightsViewModel } from "./insightsAnalytics";
-import { buildGuide, AREA_GUIDES } from "./treatmentGuide";
+import { buildGuide, pickGuideAreas, AREA_GUIDES } from "./treatmentGuide";
 import { timeGrid, timeHighlights } from "./analyticsSeries";
 
 /** 25 episodes at HDSS 3: face 19, trunk 12, chest 10, back 7; blood pressure medication in 9. */
@@ -11,25 +11,26 @@ const medicationHistory = () => Array.from({ length: 25 }, (_, i) => ({
 }));
 const guideFor = (rows: any[]) => {
   const vm = buildInsightsViewModel(rows, {}, new Date(2026, 11, 12));
-  return { vm, guide: buildGuide({ areas: vm.areas, grade: vm.typical, lean: vm.pattern.lean, n: vm.n, linked: vm.pattern.linked, review: vm.pattern.review }) };
+  return { vm, guide: buildGuide({ areas: vm.areas, grade: vm.typical, lean: vm.pattern.lean, linked: vm.pattern.linked, review: vm.pattern.review }) };
 };
 
 describe("treatment guide follows each patient's own logs", () => {
   it("keeps the logged areas, most logged first, when the logs are worth checking for a cause", () => {
     const { vm, guide } = guideFor(medicationHistory());
     expect(vm.pattern.lean).toBe("check_cause");
-    expect(JSON.stringify(guide.areas.map(a => a.title))).toBe(JSON.stringify(["Face", "Trunk", "Chest", "Back"]));
-    expect(JSON.stringify(guide.areas.map(a => a.count))).toBe(JSON.stringify([19, 12, 10, 7]));
+    // Chest and back are part of the trunk, which this patient also logged, so they get no page of their own.
+    expect(JSON.stringify(guide.areas.map(a => a.title))).toBe(JSON.stringify(["Face", "Trunk"]));
     expect(guide.areas.every(a => a.options.length >= 3)).toBe(true);
     expect(guide.review?.title).toBe("Checking for an underlying cause");
-    expect(guide.reviewPoints[0]).toBe("Blood Pressure Medication was selected in 9 of 25 episodes (36%).");
+    expect(guide.reviewPoints[0]).toBe("You logged Blood Pressure Medication and New Medication as triggers.");
+    expect(guide.reviewPoints.filter(x => /Medication/.test(x)).length).toBe(1);
   });
 
   it("states the HDSS grade for a patient with a possible cause, and adds the cause to it", () => {
     const { guide } = guideFor(medicationHistory());
     expect(guide.severity.startsWith("Your typical severity is HDSS 3")).toBe(true);
     expect(guide.severity.includes("severe")).toBe(true);
-    expect(guide.cause?.includes("Blood Pressure Medication in 9 of 25 episodes")).toBe(true);
+    expect(guide.cause).toBe("Your logs also have details worth checking for an underlying cause. A doctor will usually look into that first, alongside care for the areas you logged.");
     expect(guide.tier).toBe(`${guide.severity} ${guide.cause}`);
   });
 
@@ -45,7 +46,7 @@ describe("treatment guide follows each patient's own logs", () => {
     const { vm, guide } = guideFor(rows);
     expect(vm.pattern.lean).toBe("primary_like");
     expect(guide.mode).toBe("options");
-    expect(guide.cause?.includes("Blood Pressure Medication in 3 of 10 episodes")).toBe(true);
+    expect(guide.cause).toBe("You also logged Blood Pressure Medication as a trigger, which is worth mentioning to a doctor.");
     expect(guide.review?.title).toBe("Checking for an underlying cause");
     expect(JSON.stringify(guide.areas.map(a => a.title))).toBe(JSON.stringify(["Palms"]));
   });
@@ -61,7 +62,7 @@ describe("treatment guide follows each patient's own logs", () => {
 
   it("builds a full page for an area that has no guide of its own", () => {
     expect(AREA_GUIDES.elbows).toBe(undefined);
-    const guide = buildGuide({ areas: [{ key: "elbows", label: "Elbows", count: 5 }], grade: 2, lean: "unclear", n: 5 });
+    const guide = buildGuide({ areas: [{ key: "elbows", label: "Elbows", count: 5 }], grade: 2, lean: "unclear" });
     expect(guide.areas[0].title).toBe("Elbows");
     expect(guide.areas[0].options.length).toBe(3);
   });
@@ -70,10 +71,37 @@ describe("treatment guide follows each patient's own logs", () => {
 describe("pattern reading reads the area pattern and the possible cause separately", () => {
   it("names the logged areas and the linked medicine together", () => {
     const { vm } = guideFor(medicationHistory());
-    expect(vm.pattern.where.startsWith("Most logged: Face (19 of 25 episodes), Trunk (12) and Chest (10).")).toBe(true);
+    expect(vm.pattern.where.startsWith("Most logged: Face, Trunk and Chest.")).toBe(true);
     expect(/underlying cause/i.test(vm.pattern.title)).toBe(true);
-    expect(vm.pattern.body.includes("9 of 25 episodes (36%) were linked to Blood Pressure Medication")).toBe(true);
+    expect(vm.pattern.body).toBe("Because your logs were linked to Blood Pressure Medication and New Medication, I predict a secondary hyperhidrosis pattern. Inform your doctor to confirm it.");
     expect(JSON.stringify(vm.pattern.linked.map(l => [l.label, l.count]))).toBe(JSON.stringify([["Blood Pressure Medication", 9], ["New Medication", 5]]));
+  });
+});
+
+describe("the Care Guide is a clinical brief, not Analytics", () => {
+  it("writes no episode counts or percentages in the reading, the remark's cause note or the cause page", () => {
+    const { vm, guide } = guideFor(medicationHistory());
+    [vm.pattern.where, vm.pattern.body, guide.cause ?? "", ...guide.reviewPoints].forEach(text => expect(/\d/.test(text)).toBe(false));
+  });
+});
+
+describe("treatment book area pages", () => {
+  const keys = (list: string[]) => pickGuideAreas(list.map(key => ({ key }))).map(a => a.key).join(",");
+  it("shows only the five most-logged areas, highest first", () => {
+    expect(keys(["face", "palms", "underarms", "feet_soles", "neck", "thighs", "elbows"])).toBe("face,palms,underarms,feet_soles,neck");
+  });
+  it("gives no separate page to an area a broader logged area covers, and keeps whole body", () => {
+    expect(keys(["face", "trunk", "chest", "back", "whole_body"])).toBe("face,trunk,whole_body");
+  });
+  it("lets the covered areas free up room for the next most-logged ones", () => {
+    expect(keys(["trunk", "chest", "back", "face", "palms", "underarms", "neck", "thighs"])).toBe("trunk,face,palms,underarms,neck");
+  });
+  it("uses the broader area's page even when a narrower one was logged more", () => {
+    expect(keys(["chest", "trunk", "back"])).toBe("trunk");
+    expect(keys(["face", "scalp", "face_scalp"])).toBe("face_scalp");
+  });
+  it("keeps chest and back as their own pages when the trunk was never logged", () => {
+    expect(keys(["chest", "back"])).toBe("chest,back");
   });
 });
 

@@ -28,7 +28,7 @@
 - The Giftovate Band page lives at /giftovate-band (/palm-scanner redirects with its query string); its readings come from src/features/band/bandSimulation.ts in the browser and are saved as 'simulator' EDA — no server call, and simulated values never count as real wearable data.
 - BandViewer3D models only the band's outer shell, lazy-loads three.js and stops the camera at the horizon — internals must not exist in the shipped bundle, and three.js must not weigh on other pages.
 - Band console colours are the band-* Tailwind colours backed by --band-* tokens in src/index.css — keeps the imported dark design inside the design system.
-- Analytics radar preserves its 0–100 domain with hidden ticks; chart entrances run on visibility and pie sectors animate without changing their counts — presentation must not distort patient data.
+- Analytics radar keeps its 0–100 domain with hidden ticks — presentation must not distort patient data.
 - Analytics card and chart entrances (bars, waves, radar, calendar, overview count-up) start on visibility and stop under reduced motion; motion is presentation-only and always ends on the true plotted values — animation must never change what the patient reads.
 - The trigger web writes no names at its corners and shares CHART_RADIUS / CHART_HEIGHT with the Affected areas pie in Dashboard.tsx; names live in the cards below and the tap reading — long names shrank the web and the two charts must match on desktop.
 - Small Analytics items (legend pills, Summary, trigger cards, area rows) enter through the Enter helper in Dashboard.tsx with alternating directions, ending untransformed — keeps per-item motion consistent and reduced-motion safe.
@@ -36,7 +36,8 @@
 - Trigger radar draws three midpoint-to-corner ring paths per vertex in a pointer-transparent SVG over the shared Recharts coordinates; start at 65% chart visibility, then reveal the unchanged data polygon — avoids off-screen completion and preserves the domain and tooltips.
 - Login and registration share global auth surface tokens; presentation changes never alter their authentication handlers — keeps both screens consistent without changing account flows.
 - Analytics overview peak-time text uses the shared InsightsVM peak and its time-window label, with a neutral fallback; numeric tiles retain count-up motion and text values never pass through numeric formatting — keeps the overview consistent with the clinical report without fabricating patterns.
-- The Care Guide playbook builds its pages from guide.areas, then guide.review, then the checklist (rules in src/features/insights/AGENTS.md) — fixed body-area pages showed users areas they never logged.
+- Care Guide playbook pages: guide.areas, guide.review, then the checklist, nothing after it, opening at page one (rules in src/features/insights/AGENTS.md) — fixed or leaked pages confused users.
+- Pie slice timing ends with the trigger web (WEB_SHAPE_START mirrors the CSS delay) — they finish together.
 - Analytics overview values wrap only between whole words (container-query sizes in index.css); a tapped bar or dot reading renders between the chart and its legend — mid-word breaks and readings below the fold confused laptop users.
 - "When it happened" covers every timed episode and says so in its tooltip, scope line and timeHighlights cards — counts were read as clock times and as a 14-day view.
 

@@ -83,6 +83,29 @@ const CAUSE_REVIEW: AreaGuide = G("Checking for an underlying cause",
   "Your logs have details a doctor will usually want to look into, alongside care for the areas you logged.",
   [CAUSE_FIRST, MEDICINE_REVIEW]);
 
+/** The book shows at most this many area pages, most logged first. */
+export const MAX_GUIDE_AREAS = 5;
+/** A broader logged area whose page already covers these narrower ones, so they get no page of their own. */
+const COVERS: Record<string, string[]> = {
+  trunk: ["chest", "back", "upper_back", "lower_back", "abdomen", "stomach", "belly", "groin"],
+  head: ["face_scalp", "face", "scalp"],
+  face_scalp: ["face", "scalp"],
+  hands: ["palms", "fingers"],
+  feet_soles: ["toes"],
+};
+/** Most logged first; a narrower area is represented by the broadest logged area that covers it, once. */
+export function pickGuideAreas<T extends { key: string }>(areas: T[]): T[] {
+  const byKey = new Map(areas.map(a => [a.key, a]));
+  const broadest = (key: string): string => {
+    const up = Object.keys(COVERS).find(b => byKey.has(b) && COVERS[b].includes(key));
+    return up ? broadest(up) : key;
+  };
+  const picked: T[] = [];
+  areas.forEach(a => { const rep = byKey.get(broadest(a.key))!; if (!picked.includes(rep)) picked.push(rep); });
+  return picked.slice(0, MAX_GUIDE_AREAS);
+}
+const listNames = (xs: string[]) => (xs.length > 1 ? `${xs.slice(0, -1).join(", ")} and ${xs[xs.length - 1]}` : xs[0] ?? "");
+
 export const TELL_YOUR_DERMATOLOGIST = [
   "If you are pregnant, breastfeeding or trying to conceive.",
   "Any heart rhythm problem, pacemaker or metal implant (this matters for iontophoresis).",
@@ -112,7 +135,7 @@ export interface Guide {
   cause: string | null;
   /** severity + cause as one paragraph (doctor's report). */
   tier: string;
-  /** One guide per area the patient logged, most logged first. */
+  /** The patient's five most-logged areas, most logged first; an area covered by a broader logged area has no page of its own. */
   areas: AreaGuide[];
   /** The underlying-cause page, when the logs call for one. */
   review: AreaGuide | null;
@@ -122,25 +145,26 @@ export interface GuideInput {
   areas: { key: string; label: string; count?: number }[];
   grade: number | null;
   lean: string;
-  /** Total episodes, for "x of n" wording. */
-  n?: number;
   /** Logged triggers that can point to a cause (medicines, hormones, illness). */
-  linked?: { label: string; count: number }[];
+  linked?: { label: string }[];
   /** Plain sentences describing what in the logs is worth checking. */
   review?: string[];
 }
 export function buildGuide(args: GuideInput): Guide {
-  const { areas, grade, lean, n = 0, linked = [], review = [] } = args;
-  const logged = areas.map(a => ({ ...(AREA_GUIDES[a.key] ?? otherArea(a.label)), key: a.key, count: a.count }));
+  const { areas, grade, lean, linked = [], review = [] } = args;
+  const logged = pickGuideAreas(areas).map(a => ({ ...(AREA_GUIDES[a.key] ?? otherArea(a.label)), key: a.key, count: a.count }));
   const g = grade ? Math.max(1, Math.min(4, Math.round(grade))) : 0;
   const severity = g ? HDSS_REMARK[g] : "Rate the severity of your episodes when you log them and your HDSS grade will appear here.";
-  const names = linked.map(l => (n ? `${l.label} in ${l.count} of ${n} episodes` : l.label)).join(", ");
+  // The Care Guide is a clinical brief: it names the triggers, and leaves the counts to Analytics.
+  const names = listNames(linked.map(l => l.label));
   // A logged medicine, hormone or illness trigger is always worth a doctor's attention, even when the area pattern looks primary.
   const checkCause = lean === "check_cause";
   const worthAsking = checkCause || (lean !== "too_early" && (linked.length > 0 || (lean === "mixed" && review.length > 0)));
   const cause = checkCause
-    ? `Your logs also have details worth checking for an underlying cause${names ? ` (${names})` : ""}. A doctor will usually look into that first, alongside care for the areas you logged.`
-    : worthAsking ? `One detail in your logs is also worth mentioning to a doctor${names ? ` (${names})` : ""}.` : null;
+    ? "Your logs also have details worth checking for an underlying cause. A doctor will usually look into that first, alongside care for the areas you logged."
+    : !worthAsking ? null
+    : names ? `You also logged ${names} as ${linked.length > 1 ? "triggers" : "a trigger"}, which is worth mentioning to a doctor.`
+    : "One detail in your logs is also worth mentioning to a doctor.";
   return {
     mode: checkCause ? "cause_first" : "options", severity, cause, tier: cause ? `${severity} ${cause}` : severity,
     areas: logged, review: worthAsking ? CAUSE_REVIEW : null, reviewPoints: worthAsking ? review : [],

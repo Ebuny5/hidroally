@@ -51,10 +51,7 @@ const declaredFrom = (d?: string | null): UserProfileInput["declaredType"] =>
   /primary/i.test(d || "") ? "primary" : /secondary/i.test(d || "") ? "secondary" : "unsure";
 
 
-/** Areas beyond this many share the last page, so the book never grows without limit. */
-const MAX_AREA_PAGES = 6;
-
-function MedicalTextbook({ guide, episodeCount }: { guide: Guide; episodeCount: number }) {
+function MedicalTextbook({ guide }: { guide: Guide }) {
   const [isOpen, setIsOpen] = useState(false);
   const [page, setPage] = useState(0);
   // The sheet that is mid-turn: the page being lifted away (next) or laid back down (prev).
@@ -66,6 +63,8 @@ function MedicalTextbook({ guide, episodeCount }: { guide: Guide; episodeCount: 
 
   const openBook = () => {
     if (opening) return;
+    // A reopened book always starts at its first page, not where the reader left off.
+    setPage(0); setTurn(null);
     if (prefersStill()) { setIsOpen(true); return; }
     setOpening(true);
     setTimeout(() => { setIsOpen(true); setOpening(false); }, 650);
@@ -95,10 +94,9 @@ function MedicalTextbook({ guide, episodeCount }: { guide: Guide; episodeCount: 
     changePage(goBack ? Math.max(0, page - 1) : Math.min(LAST_PAGE, page + 1));
   };
 
-  // One page per area this person logged (most logged first), then the underlying-cause page when
-  // their logs call for one, then the checklist. Nothing here is fixed to a particular body area.
-  const areaPages: any[] = guide.areas.slice(0, MAX_AREA_PAGES);
-  const moreAreas: any[] = guide.areas.slice(MAX_AREA_PAGES);
+  // One page per area buildGuide picked for this person (their five most logged, broader areas covering
+  // narrower ones), then the underlying-cause page when their logs call for one, then the checklist.
+  const areaPages: any[] = guide.areas;
   const pages: { kind: "area" | "review" | "checklist"; area?: any }[] = [
     ...areaPages.map(area => ({ kind: "area" as const, area })),
     ...(guide.review ? [{ kind: "review" as const, area: guide.review }] : []),
@@ -134,10 +132,9 @@ function MedicalTextbook({ guide, episodeCount }: { guide: Guide; episodeCount: 
     const current = pages[Math.min(p, LAST_PAGE)];
     if (current.kind === "area") {
       const a = current.area;
-      const logged = a.count && episodeCount ? ` · logged in ${a.count} of ${episodeCount} episodes` : "";
       return (
         <div className="space-y-5" data-testid="playbook-area-page">
-          {pageHead(`Your area ${p + 1} of ${areaPages.length}${logged}`, `${a.title}: treatment options`, a.intro)}
+          {pageHead(`Your area ${p + 1} of ${areaPages.length}`, `${a.title}: treatment options`, a.intro)}
           <div className="space-y-4">{optionCards(a.options)}</div>
         </div>
       );
@@ -172,12 +169,6 @@ function MedicalTextbook({ guide, episodeCount }: { guide: Guide; episodeCount: 
               ))}
             </ul>
           </div>
-          {moreAreas.map((a: any) => (
-            <section key={a.key ?? a.title} className="py-4 border-t border-border">
-              <h4 className="text-xl font-bold">{a.title}</h4><p>{a.intro}</p>
-              {a.options.map((o: any) => <div key={o.name} className="mt-4"><p className="font-bold">{o.name}</p><p>{plain(o.plain)}</p><p className="mt-2 italic">Ask your doctor: {o.ask}</p></div>)}
-            </section>
-          ))}
           <p className="text-xs text-[color:var(--care-coolGray-500)] italic mt-6">{GUIDE_SOURCES}</p>
           <div className="flex justify-end pt-2">
             <Button variant="care"
@@ -410,7 +401,7 @@ const Insights = () => {
   }, [user]);
 
   const vm = useMemo(() => buildInsightsViewModel(rows, profile as AnalyticsProfile), [rows, profile]);
-  const guide = useMemo(() => buildGuide({ areas: vm.areas, grade: vm.typical, lean: vm.pattern.lean, n: vm.n, linked: vm.pattern.linked, review: vm.pattern.review }), [vm]);
+  const guide = useMemo(() => buildGuide({ areas: vm.areas, grade: vm.typical, lean: vm.pattern.lean, linked: vm.pattern.linked, review: vm.pattern.review }), [vm]);
 
   const shell = (children: React.ReactNode) => (
     <AppLayout>
@@ -643,7 +634,7 @@ const Insights = () => {
           These are options to discuss with your dermatologist, not instructions for self-treatment.
         </p>
       </div>
-      <MedicalTextbook guide={guide} episodeCount={vm.n} />
+      <MedicalTextbook guide={guide} />
 
       {/* Section E: Clinical Export & Assistant Action Banners */}
       <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">

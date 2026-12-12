@@ -225,28 +225,32 @@ export function buildInsightsViewModel(rows: any[], profile: UserProfileInput = 
     // so a possible cause never hides the pattern the logs show.
     const shape = a.focalShare == null ? null : a.focalShare >= 0.6 ? "focal" : a.focalShare <= 0.4 ? "wide" : "both";
     const linked = triggers.filter(t => TRIGGER_INDEX[t.id]?.flag).map(t => ({ label: t.label, count: t.count, share: t.share }));
-    const topAreas = areas.slice(0, 3).map((x, i) => (i === 0 ? `${x.label} (${x.count} of ${n} episodes)` : `${x.label} (${x.count})`));
-    const listed = topAreas.length > 1 ? `${topAreas.slice(0, -1).join(", ")} and ${topAreas[topAreas.length - 1]}` : topAreas[0];
+    // The Care Guide names areas and triggers without counts; the numbers live in Analytics.
+    const list = (xs: string[]) => (xs.length > 1 ? `${xs.slice(0, -1).join(", ")} and ${xs[xs.length - 1]}` : xs[0]);
+    const topAreas = areas.slice(0, 3).map(x => x.label);
+    const listed = list(topAreas);
     const where = !topAreas.length ? "" : `Most logged: ${listed}. ${shape === "focal" ? "These are mostly the classic focal zones of primary hyperhidrosis."
       : shape === "wide" ? "These are mostly the trunk or wider body areas, not the classic focal zones."
       : shape === "both" ? "This mixes classic focal zones with the trunk or wider body areas." : ""}`.trim();
-    const linkedText = linked.map((l, i) => (i === 0 ? `${l.count} of ${n} episodes (${Math.round(l.share * 100)}%) were linked to ${l.label}` : `${l.count} to ${l.label}`));
-    const why = linked.length
-      ? `${linkedText.length > 1 ? `${linkedText.slice(0, -1).join(", ")} and ${linkedText[linkedText.length - 1]}` : linkedText[0]}. ${linked.length > 1 ? "These can cause sweating in their own right, so they are" : "This can cause sweating in its own right, so it is"} worth raising with a doctor.`
-      : "Some details in your logs are worth raising with a doctor.";
+    const names = list(linked.map(l => l.label));
+    const because = linked.length ? `Because your logs were linked to ${names}` : "Because of details in your logs";
+    // A focal area pattern with a flagged trigger is not called secondary outright; the title already says it resembles primary.
+    const reading = shape === "focal" ? `${because}, a secondary cause is possible. Inform your doctor to confirm it.`
+      : `${because}, I predict a secondary hyperhidrosis pattern. Inform your doctor to confirm it.`;
+    const also = linked.length ? ` You also logged ${names} as ${linked.length > 1 ? "triggers" : "a trigger"}. Inform your doctor about ${linked.length > 1 ? "them" : "it"}.` : "";
     const causeTitle = shape === "focal" ? "Resembles primary focal hyperhidrosis, with an underlying cause worth checking"
       : shape === "wide" ? "Resembles secondary hyperhidrosis, worth checking for an underlying cause"
       : shape === "both" ? "Mixed focal and trunk pattern, worth checking for an underlying cause" : "Worth checking for an underlying cause";
     const T: Record<string, [string, string]> = {
       too_early: ["Keep logging", "A first pattern reading unlocks at 4 episodes."],
-      primary_like: ["Resembles primary focal hyperhidrosis", `Your logs fit the usual primary pattern. Only a doctor can confirm it.${linked.length ? ` ${why}` : ""}`],
-      check_cause: [causeTitle, `${why} This is common, and often very treatable. Only a doctor can confirm the cause.`],
-      mixed: ["Mixed signals so far", `Some details fit primary, others are worth a closer look. Keep logging.${linked.length ? ` ${why}` : ""}`],
-      unclear: ["No clear lean yet", `Your logs do not point clearly either way yet.${linked.length ? ` ${why}` : ""}`],
+      primary_like: ["Resembles primary focal hyperhidrosis", `Your logs fit the usual primary pattern. Only a doctor can confirm it.${also}`],
+      check_cause: [causeTitle, reading],
+      mixed: ["Mixed signals so far", `Some details fit primary, others are worth a closer look. Keep logging.${also}`],
+      unclear: ["No clear lean yet", `Your logs do not point clearly either way yet.${also}`],
     };
     const sentence = (x: string) => { const t = plain(x).trim(); return `${t.charAt(0).toUpperCase()}${t.slice(1)}${/[.!?]$/.test(t) ? "" : "."}`; };
     const review = [
-      ...linked.map(l => `${l.label} was selected in ${l.count} of ${n} episodes (${Math.round(l.share * 100)}%).`),
+      ...(linked.length ? [`You logged ${names} as ${linked.length > 1 ? "triggers" : "a trigger"}.`] : []),
       ...a.flags.filter(f => !/^you linked this episode/i.test(f)).map(sentence),
     ];
     pattern = { lean: a.lean, confidence, title: a.lean === "check_cause" ? T[a.lean][0] : plain(T[a.lean][0]), body: T[a.lean][1], support: a.support.slice(0, 2), flags: a.flags.slice(0, 2), where, linked, review };

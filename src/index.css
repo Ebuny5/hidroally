@@ -638,6 +638,38 @@ body {
   animation: radarLabelFade 900ms ease-out both;
 }
 
+/* Trigger web dots keep beaming: a halo spreads from each dot while the dot stays on its value. */
+@keyframes radarDotBeam {
+  0% { transform: scale(1); opacity: 0.55; }
+  70%, 100% { transform: scale(2.9); opacity: 0; }
+}
+@keyframes radarDotGlow {
+  0%, 100% { filter: drop-shadow(0 0 1px currentColor); }
+  50% { filter: drop-shadow(0 0 7px currentColor); }
+}
+.radar-dot-beam {
+  transform-box: fill-box;
+  transform-origin: center;
+  pointer-events: none;
+  opacity: 0;
+  animation: radarDotBeam 2200ms ease-out infinite;
+}
+.radar-dot-core { animation: radarDotGlow 2200ms ease-in-out infinite; }
+
+/* Calendar key rows on a laptop: stacked cards that share the leftover height. */
+@media (min-width: 1024px) {
+  .calendar-key-row {
+    display: flex;
+    min-height: 56px;
+    gap: 0.75rem;
+    padding: 0.5rem 1rem;
+    border-radius: 1rem;
+    background: var(--care-tone-19);
+    border: 1px solid var(--care-teal-100);
+  }
+  .calendar-key-swatch { width: 1rem; height: 1rem; }
+}
+
 /* Progression bars grow from the baseline, left to right, once the chart is on screen. */
 @keyframes barRise {
   from { transform: scaleY(0); }
@@ -671,6 +703,8 @@ body {
   .trigger-radar-enter .radar-corner-piece,
   .trigger-radar-enter .recharts-radar,
   .trigger-radar-enter .recharts-polar-angle-axis,
+  .radar-dot-beam,
+  .radar-dot-core,
   .bars-rise .bar-rise-rect,
   .area-wave-live .area-wave,
   .care-desk-ring-drop { animation: none; }
