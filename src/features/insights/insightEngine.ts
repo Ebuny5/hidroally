@@ -264,10 +264,10 @@ export function assess(eps: NEp[], s: Stats, p: UserProfileInput): Assessment {
   const n = s.n; const support: string[] = []; const flags: string[] = []; let strong = false;
   let fc = 0, tc = 0;
   for (const [a, c] of Object.entries(s.areaC)) { if (FOCAL.has(a)) fc += c; if (TRUNCAL.has(a)) tc += c; }
-  if (fc + tc && fc / (fc + tc) >= 0.6) support.push(`most of the areas you log (${fc} of ${fc + tc}) are classic focal zones`);
+  if (fc + tc && fc / (fc + tc) >= 0.6) support.push("most of the areas you log are classic focal zones");
   for (const [a, c] of mostCommon(s.areaC)) {
     if (FOCAL.has(a) && c >= 3 && c / n >= 0.4) {
-      support.push(`sweating on your ${a} has come up in ${c} of ${n} episodes, and primary hyperhidrosis tends to return to the same spots`); break;
+      support.push(`sweating on your ${a} keeps coming up in your episodes, and primary hyperhidrosis tends to return to the same spots`); break;
     }
   }
   const emo = eps.filter(e => e.tids.some(t => ["emotional", "none"].includes(TRIGGER_INDEX[t]?.kind))).length;

@@ -72,9 +72,29 @@ describe("pattern reading reads the area pattern and the possible cause separate
   it("names the logged areas and the linked medicine together", () => {
     const { vm } = guideFor(medicationHistory());
     expect(vm.pattern.where.startsWith("Most logged: Face, Trunk and Chest.")).toBe(true);
-    expect(/underlying cause/i.test(vm.pattern.title)).toBe(true);
-    expect(vm.pattern.body).toBe("Because your logs were linked to Blood Pressure Medication and New Medication, I predict a secondary hyperhidrosis pattern. Inform your doctor to confirm it.");
+    expect(vm.pattern.title).toBe("Possible secondary hyperhidrosis pattern, worth checking for an underlying cause");
+    expect(vm.pattern.body).toBe("Because your logs were linked to Medications, this points to a secondary hyperhidrosis pattern rather than a primary one. Discuss this when you see your dermatologist.");
     expect(JSON.stringify(vm.pattern.linked.map(l => [l.label, l.count]))).toBe(JSON.stringify([["Blood Pressure Medication", 9], ["New Medication", 5]]));
+  });
+});
+
+describe("pattern reading wording follows the cause, not the body map", () => {
+  const rows = (areas: string[], triggers: string[]) => Array.from({ length: 10 }, (_, i) => ({ id: `r-${i}`, datetime: new Date(2026, 9, 1 + i, 14).toISOString(), severity: 3, body_areas: areas, triggers }));
+  it("reads focal sweating linked to medicines and hormones as a possible secondary pattern", () => {
+    const { vm } = guideFor(rows(["Palms"], ["Insulin / Diabetes Medication", "Hormonal / Menopause"]));
+    expect(vm.pattern.lean).toBe("check_cause");
+    expect(vm.pattern.title).toBe("Possible secondary hyperhidrosis pattern, worth checking for an underlying cause");
+    expect(vm.pattern.body).toBe("Because your logs were linked to Hormonal Changes and Medications, this points to a secondary hyperhidrosis pattern rather than a primary one. Discuss this when you see your dermatologist.");
+  });
+  it("words the primary reading in standard English", () => {
+    const { vm } = guideFor(rows(["Palms", "Feet"], ["Stress"]));
+    expect(vm.pattern.title).toBe("Resembles primary focal hyperhidrosis (excessive sweating in specific spots, without an underlying medical condition)");
+    expect(vm.pattern.body).toBe("Your logs fit the usual primary pattern. Discuss this when you see your dermatologist.");
+  });
+  it("titles each book page with the clinical name of the logged area", () => {
+    const { guide } = guideFor(medicationHistory());
+    expect(guide.areas.map(a => a.heading).join(" | ")).toBe("Facial Hyperhidrosis Options | Truncal Hyperhidrosis Options");
+    expect(buildGuide({ areas: [{ key: "palms", label: "Palms" }, { key: "elbows", label: "Elbows" }], grade: 2, lean: "unclear" }).areas.map(a => a.heading).join(" | ")).toBe("Palmar Hyperhidrosis Options | Elbows Hyperhidrosis Options");
   });
 });
 

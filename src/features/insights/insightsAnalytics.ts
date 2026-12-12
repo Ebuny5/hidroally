@@ -52,7 +52,7 @@ export interface InsightsVM {
     /** Where the sweating is logged, in the patient's own areas; empty until a reading unlocks. */
     where: string;
     /** Logged triggers that can point to a cause of their own (medicines, hormones, illness). */
-    linked: { label: string; count: number; share: number }[];
+    linked: { id: string; label: string; count: number; share: number }[];
     /** What in the logs is worth checking with a doctor, as plain sentences. */
     review: string[];
   };
@@ -80,6 +80,11 @@ export function canonArea(raw: any): { key: string; label: string } | null {
   return { key, label: AREA_LABELS[key] ?? s.replace(/\b\w/g, c => c.toUpperCase()) };
 }
 const DAY = 864e5;
+/** The reading names the kind of cause, not each logged trigger; a flagged trigger missing here is named by its own label. */
+const CAUSE_GROUP: Record<string, string> = {
+  blood_pressure_meds: "Medications", insulin_diabetes_meds: "Medications", new_medication: "Medications", supplements_herbal: "Medications",
+  hormonal_menopause: "Hormonal Changes", fever_infection: "Fever or Infection",
+};
 
 const validDate = (v: any): Date | null => {
   if (!v) return null; const d = v instanceof Date ? v : new Date(v);
@@ -224,7 +229,7 @@ export function buildInsightsViewModel(rows: any[], profile: UserProfileInput = 
     // Where it sweats (from the logged areas) and what may sit behind it (from the logged triggers) are read separately,
     // so a possible cause never hides the pattern the logs show.
     const shape = a.focalShare == null ? null : a.focalShare >= 0.6 ? "focal" : a.focalShare <= 0.4 ? "wide" : "both";
-    const linked = triggers.filter(t => TRIGGER_INDEX[t.id]?.flag).map(t => ({ label: t.label, count: t.count, share: t.share }));
+    const linked = triggers.filter(t => TRIGGER_INDEX[t.id]?.flag).map(t => ({ id: t.id, label: t.label, count: t.count, share: t.share }));
     // The Care Guide names areas and triggers without counts; the numbers live in Analytics.
     const list = (xs: string[]) => (xs.length > 1 ? `${xs.slice(0, -1).join(", ")} and ${xs[xs.length - 1]}` : xs[0]);
     const topAreas = areas.slice(0, 3).map(x => x.label);
@@ -233,17 +238,17 @@ export function buildInsightsViewModel(rows: any[], profile: UserProfileInput = 
       : shape === "wide" ? "These are mostly the trunk or wider body areas, not the classic focal zones."
       : shape === "both" ? "This mixes classic focal zones with the trunk or wider body areas." : ""}`.trim();
     const names = list(linked.map(l => l.label));
-    const because = linked.length ? `Because your logs were linked to ${names}` : "Because of details in your logs";
-    // A focal area pattern with a flagged trigger is not called secondary outright; the title already says it resembles primary.
-    const reading = shape === "focal" ? `${because}, a secondary cause is possible. Inform your doctor to confirm it.`
-      : `${because}, I predict a secondary hyperhidrosis pattern. Inform your doctor to confirm it.`;
-    const also = linked.length ? ` You also logged ${names} as ${linked.length > 1 ? "triggers" : "a trigger"}. Inform your doctor about ${linked.length > 1 ? "them" : "it"}.` : "";
-    const causeTitle = shape === "focal" ? "Resembles primary focal hyperhidrosis, with an underlying cause worth checking"
-      : shape === "wide" ? "Resembles secondary hyperhidrosis, worth checking for an underlying cause"
-      : shape === "both" ? "Mixed focal and trunk pattern, worth checking for an underlying cause" : "Worth checking for an underlying cause";
+    // Primary or secondary is about the cause, not where on the body it shows: a linked medicine, hormone change or illness
+    // reads as secondary whether the sweating is focal or widespread.
+    const causes = list(Array.from(new Set(linked.map(l => CAUSE_GROUP[l.id] ?? l.label))));
+    const because = linked.length ? `Because your logs were linked to ${causes}`
+      : shape === "wide" ? "Because your sweating is logged mostly on the trunk or wider body" : "Because of details in your logs and profile";
+    const reading = `${because}, this points to a secondary hyperhidrosis pattern rather than a primary one. Discuss this when you see your dermatologist.`;
+    const also = linked.length ? ` You also logged ${names} as ${linked.length > 1 ? "triggers" : "a trigger"}. Mention ${linked.length > 1 ? "them" : "it"} at that visit.` : "";
+    const causeTitle = "Possible secondary hyperhidrosis pattern, worth checking for an underlying cause";
     const T: Record<string, [string, string]> = {
       too_early: ["Keep logging", "A first pattern reading unlocks at 4 episodes."],
-      primary_like: ["Resembles primary focal hyperhidrosis", `Your logs fit the usual primary pattern. Only a doctor can confirm it.${also}`],
+      primary_like: ["Resembles primary focal hyperhidrosis", `Your logs fit the usual primary pattern. Discuss this when you see your dermatologist.${also}`],
       check_cause: [causeTitle, reading],
       mixed: ["Mixed signals so far", `Some details fit primary, others are worth a closer look. Keep logging.${also}`],
       unclear: ["No clear lean yet", `Your logs do not point clearly either way yet.${also}`],

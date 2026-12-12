@@ -912,12 +912,12 @@ export const GLOSSARY: Array<[string, string, string]> = [
   [
     "primary",
     "primary (?:focal )?hyperhidrosis",
-    "excess sweating in specific spots, with no other medical cause behind it"
+    "excessive sweating in specific spots, without an underlying medical condition"
   ],
   [
     "secondary",
     "secondary hyperhidrosis",
-    "excess sweating that is a side effect of something else, such as a medicine, hormones or a health condition"
+    "excessive sweating caused by an underlying medical condition or a medicine"
   ],
   [
     "focal",

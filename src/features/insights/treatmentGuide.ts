@@ -10,7 +10,7 @@
  * question to ask. HAVE A DERMATOLOGIST REVIEW THIS TEXT BEFORE LAUNCH.
  */
 export interface TreatmentOption { name: string; plain: string; ask: string }
-export interface AreaGuide { cluster: string; title: string; intro: string; options: TreatmentOption[]; key?: string; count?: number }
+export interface AreaGuide { cluster: string; title: string; intro: string; options: TreatmentOption[]; key?: string; count?: number; /** Clinical page title, e.g. "Facial Hyperhidrosis Options". */ heading?: string }
 
 const ANTIPERSPIRANT: TreatmentOption = {
   name: "Prescription-strength antiperspirant",
@@ -83,6 +83,14 @@ const CAUSE_REVIEW: AreaGuide = G("Checking for an underlying cause",
   "Your logs have details a doctor will usually want to look into, alongside care for the areas you logged.",
   [CAUSE_FIRST, MEDICINE_REVIEW]);
 
+/** Clinical name of each logged area for its page title; the logged name itself stays on the line above the title. */
+const CLINICAL_AREA: Record<string, string> = {
+  palms: "Palmar", hands: "Palmar (Hand)", fingers: "Digital (Finger)", feet_soles: "Plantar", toes: "Plantar (Toe)", underarms: "Axillary",
+  face: "Facial", face_scalp: "Craniofacial", scalp: "Scalp", head: "Cranial", neck: "Cervical (Neck)",
+  trunk: "Truncal", chest: "Chest", back: "Back", groin: "Inguinal (Groin)", thighs: "Thigh", whole_body: "Generalized",
+};
+export const areaHeading = (key: string, label: string) => `${CLINICAL_AREA[key] ?? label} Hyperhidrosis Options`;
+
 /** The book shows at most this many area pages, most logged first. */
 export const MAX_GUIDE_AREAS = 5;
 /** Only an already-selected Trunk page may cover subsequent torso areas. */
@@ -146,7 +154,7 @@ export interface GuideInput {
 }
 export function buildGuide(args: GuideInput): Guide {
   const { areas, grade, lean, linked = [], review = [] } = args;
-  const logged = pickGuideAreas(areas).map(a => ({ ...(AREA_GUIDES[a.key] ?? otherArea(a.label)), key: a.key, count: a.count }));
+  const logged = pickGuideAreas(areas).map(a => ({ ...(AREA_GUIDES[a.key] ?? otherArea(a.label)), key: a.key, count: a.count, heading: areaHeading(a.key, a.label) }));
   const g = grade ? Math.max(1, Math.min(4, Math.round(grade))) : 0;
   const severity = g ? HDSS_REMARK[g] : "Rate the severity of your episodes when you log them and your HDSS grade will appear here.";
   // The Care Guide is a clinical brief: it names the triggers, and leaves the counts to Analytics.

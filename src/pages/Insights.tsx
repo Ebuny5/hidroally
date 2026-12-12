@@ -134,7 +134,7 @@ function MedicalTextbook({ guide }: { guide: Guide }) {
       const a = current.area;
       return (
         <div className="space-y-5" data-testid="playbook-area-page">
-          {pageHead(`Your area ${p + 1} of ${areaPages.length}`, `${a.title}: treatment options`, a.intro)}
+          {pageHead(`Your area ${p + 1} of ${areaPages.length} · ${a.title}`, a.heading ?? `${a.title} Hyperhidrosis Options`, a.intro)}
           <div className="space-y-4">{optionCards(a.options)}</div>
         </div>
       );
@@ -401,6 +401,8 @@ const Insights = () => {
   }, [user]);
 
   const vm = useMemo(() => buildInsightsViewModel(rows, profile as AnalyticsProfile), [rows, profile]);
+  // A possible-secondary reading lists only what points to a cause; other readings list what fits primary first.
+  const evidence = vm.pattern.lean === "check_cause" ? vm.pattern.flags : [...vm.pattern.support, ...vm.pattern.flags];
   const guide = useMemo(() => buildGuide({ areas: vm.areas, grade: vm.typical, lean: vm.pattern.lean, linked: vm.pattern.linked, review: vm.pattern.review }), [vm]);
 
   const shell = (children: React.ReactNode) => (
@@ -504,11 +506,6 @@ const Insights = () => {
               <p data-testid="pattern-title" className="text-[18px] sm:text-[20px] font-bold leading-snug mt-3 text-[color:var(--care-violet-700)]" style={{ fontFamily: BODY }}>
                 {vm.pattern.title}
               </p>
-              {vm.pattern.lean !== "too_early" && vm.pattern.where && (
-                <p data-testid="pattern-where" className="text-[15px] sm:text-[16px] leading-relaxed mt-2 font-semibold text-[var(--care-blueGray-900)]">
-                  {vm.pattern.where}
-                </p>
-              )}
               <p data-testid="pattern-body" className="text-[15px] sm:text-[16px] leading-relaxed mt-2 text-[var(--care-blueGray-800)]">
                 {vm.pattern.body}
               </p>
@@ -525,12 +522,12 @@ const Insights = () => {
                 Clinical Evidence &amp; Support
               </h3>
               <p className="text-[18px] sm:text-[20px] font-bold leading-snug mt-2 text-[color:var(--care-emerald-950)]" style={{ fontFamily: BODY }}>
-                Logged Focal Patterns
+                {vm.pattern.lean === "check_cause" ? "Secondary Pattern Indicators" : "Logged Focal Patterns"}
               </p>
-              {[...vm.pattern.support, ...vm.pattern.flags].length > 0 ? (
+              {evidence.length > 0 ? (
                 <ul className="list-disc pl-5 mt-3 space-y-1.5 text-[15px] sm:text-[16px] text-[var(--care-blueGray-800)] text-left">
-                  {[...vm.pattern.support, ...vm.pattern.flags].map(x => (
-                    <li key={x}>{plain(x)}</li>
+                  {evidence.map(x => (
+                    <li key={x}>{plain(x.replace(/^you linked this episode to/i, "you linked episodes to"))}</li>
                   ))}
                 </ul>
               ) : (
@@ -624,11 +621,10 @@ const Insights = () => {
 
       {/* Section D: Golden-Brown Textbook with User's Exact Cover Image & 850ms 3D Page Turn */}
       <div className="care-treatment-guidance text-base sm:text-lg leading-relaxed font-medium">
-        {/* Every patient reads their own HDSS grade first; a possible cause is added to it, never shown instead of it. */}
+        {/* Every patient reads their own HDSS grade (red or purple), then the options line; the possible cause lives in the pattern reading and the book. */}
         <p data-testid="hdss-remark" className={vm.typical ? (vm.typical >= 3 ? "care-hdss-high" : "care-hdss-low") : "care-guidance-options"}>
           {guide.severity}
         </p>
-        {guide.cause && <p data-testid="cause-remark" className="care-guidance-options mt-3">{guide.cause}</p>}
         <p className="care-guidance-options mt-3">
           {guide.areas.length > 0 && "The options below are only for the areas you have logged. "}
           These are options to discuss with your dermatologist, not instructions for self-treatment.

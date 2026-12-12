@@ -30,3 +30,5 @@ Current verification: 11 Edge Function tests and 7 sensor/climate tests passed; 
 
 - [x] Remove counts from Care Guide wording, one sentence for linked triggers, book limited to five most-logged areas with broader areas covering narrower ones, no text after the checklist, book reopens at page one; pie paced with the trigger web, beaming web dots, vertical calendar key on laptops. 33 focused tests passed; guest sample checked at 1366px and 360px. The medicine wording was checked by tests only, not on a real account.
 - [x] Preserve Analytics area names/order in the guide with torso-only deduplication; enlarge radar upper reach and synchronize fill/dot beaming. 35 focused tests passed; isolated Face-first history, chart geometry, synchronized pulse, reduced motion and overflow checks passed at 1280px and 360px. Real-account browser verification remains unavailable.
+
+- [x] Apply the owner's exact secondary pattern reading for every user, remove the cause paragraph under the HDSS line, and title book pages with clinical area names. 38 focused tests passed; stand-in medicine and primary histories checked at 360px and 1280px. Real accounts were not opened.
