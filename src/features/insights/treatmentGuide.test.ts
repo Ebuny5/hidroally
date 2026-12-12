@@ -1,5 +1,5 @@
 import { describe, expect, it } from "bun:test";
-import { buildInsightsViewModel } from "./insightsAnalytics";
+import { buildInsightsViewModel, canonArea } from "./insightsAnalytics";
 import { buildGuide, pickGuideAreas, AREA_GUIDES } from "./treatmentGuide";
 import { timeGrid, timeHighlights } from "./analyticsSeries";
 
@@ -118,8 +118,8 @@ describe("treatment book area pages", () => {
   });
   it("never promotes a lower-ranked broader area over the most-logged area", () => {
     expect(keys(["chest", "trunk", "back"])).toBe("chest,trunk");
-    expect(keys(["face", "scalp", "face_scalp", "head"])).toBe("face,scalp,face_scalp,head");
-    expect(keys(["palms", "hands", "fingers", "feet_soles", "toes"])).toBe("palms,hands,fingers,feet_soles,toes");
+    expect(keys(["face", "scalp", "face_scalp", "head"])).toBe("face");
+    expect(keys(["palms", "hands", "fingers", "feet_soles", "toes"])).toBe("palms,feet_soles");
   });
   it("keeps Face first for a history with 19 Face records and two Head records", () => {
     const rows = medicationHistory().map((row, i) => ({ ...row, body_areas: [...row.body_areas, ...(i < 2 ? ["head"] : []), ...(i < 3 ? ["face_scalp", "scalp"] : [])] }));
@@ -128,11 +128,48 @@ describe("treatment book area pages", () => {
     expect(guide.areas[0].key).toBe("face");
     expect(guide.areas[0].title).toBe("Face");
     expect(guide.areas[0].count).toBe(19);
-    expect(guide.areas.map(a => a.key).join(",")).toBe("face,trunk,face_scalp,scalp,head");
+    expect(guide.areas.map(a => a.key).join(",")).toBe("face,trunk");
   });
   it("never invents an unlogged area and preserves the incoming ranking", () => {
     const input = ["face", "neck", "palms", "head", "underarms", "trunk"];
-    expect(keys(input)).toBe(input.slice(0, 5).join(","));
+    expect(keys(input)).toBe("face,neck,palms,underarms,trunk");
+  });
+  it("keeps only Face, Trunk and Whole body without padding to five", () => {
+    expect(keys(["face", "trunk", "chest", "back", "whole_body", "face_scalp", "scalp", "head"])).toBe("face,trunk,whole_body");
+  });
+  it("uses whichever craniofacial name ranks first in this user's Analytics", () => {
+    for (const first of ["face", "face_scalp", "scalp", "head"]) {
+      expect(keys([first, "face", "face_scalp", "scalp", "head", "neck"])).toBe(`${first},neck`);
+    }
+  });
+  it("uses the first-ranked hand and foot names without adding covered pages", () => {
+    expect(keys(["hands", "palms", "fingers", "toes", "feet_soles"])).toBe("hands,toes");
+    expect(keys(["fingers", "hands", "palms", "feet_soles", "toes"])).toBe("fingers,feet_soles");
+  });
+  it("does not merge independent torso parts when Trunk was not yet selected", () => {
+    expect(keys(["back", "chest", "trunk", "abdomen"])).toBe("back,chest,trunk");
+  });
+  it("keeps empty and single-cluster histories short", () => {
+    expect(keys([])).toBe("");
+    expect(keys(["scalp", "head", "face_scalp"])).toBe("scalp");
+  });
+  it("recomputes from each individual's logs, without changing Analytics or retaining another user's pages", () => {
+    const firstRows = medicationHistory().map((row, i) => ({ ...row, body_areas: [...row.body_areas, ...(i < 4 ? ["Entire body"] : []), ...(i < 3 ? ["Face & scalp", "Scalp"] : []), ...(i < 2 ? ["Head"] : [])] }));
+    const { vm: firstVM, guide: firstGuide } = guideFor(firstRows);
+    expect(firstGuide.areas.map(a => a.key).join(",")).toBe("face,trunk,whole_body");
+    expect(firstVM.areas.map(a => a.key).join(",")).toBe("face,trunk,chest,back,whole_body,face_scalp,scalp,head");
+    const secondRows = Array.from({ length: 10 }, (_, i) => ({ id: `other-${i}`, datetime: new Date(2026, 10, i + 1, 9).toISOString(), severity: 2, body_areas: ["Hands", ...(i < 8 ? ["Palms"] : []), ...(i < 6 ? ["Fingers"] : []), ...(i < 4 ? ["Toes"] : []), ...(i < 2 ? ["Feet"] : [])], triggers: ["Stress"] }));
+    const { guide: secondGuide } = guideFor(secondRows);
+    expect(secondGuide.areas.map(a => a.key).join(",")).toBe("hands,toes");
+    expect(secondGuide.severity.includes("HDSS 2")).toBe(true);
+    expect(firstGuide.areas.map(a => a.key).join(",")).toBe("face,trunk,whole_body");
+    expect(guideFor([]).guide.areas.length).toBe(0);
+  });
+  it("recognizes the displayed Face & scalp and Feet & soles spellings as their existing areas", () => {
+    expect(canonArea("Face & scalp")?.key).toBe("face_scalp");
+    expect(canonArea("Feet & soles")?.key).toBe("feet_soles");
+    const rows = [{ id: "spelling", severity: 2, body_areas: ["Face & scalp", "Face and scalp", "Feet & soles", "Feet and soles"] }];
+    expect(guideFor(rows).vm.areas.map(a => `${a.key}:${a.count}`).join(",")).toBe("face_scalp:1,feet_soles:1");
   });
   it("keeps chest and back as their own pages when the trunk was never logged", () => {
     expect(keys(["chest", "back"])).toBe("chest,back");

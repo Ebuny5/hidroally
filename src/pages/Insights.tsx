@@ -94,7 +94,7 @@ function MedicalTextbook({ guide }: { guide: Guide }) {
     changePage(goBack ? Math.max(0, page - 1) : Math.min(LAST_PAGE, page + 1));
   };
 
-  // Keep Analytics order/names (up to five), skipping later torso parts only after Trunk is selected;
+  // Keep this user's distinct Analytics-ranked areas (at most five), with covered names skipped;
   // then the underlying-cause page when needed, and finally the checklist.
   const areaPages: any[] = guide.areas;
   const pages: { kind: "area" | "review" | "checklist"; area?: any }[] = [

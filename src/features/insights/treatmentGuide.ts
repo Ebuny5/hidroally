@@ -93,13 +93,20 @@ export const areaHeading = (key: string, label: string) => `${CLINICAL_AREA[key]
 
 /** The book shows at most this many area pages, most logged first. */
 export const MAX_GUIDE_AREAS = 5;
-/** Only an already-selected Trunk page may cover subsequent torso areas. */
+/** Keep the first Analytics-ranked representative, not one page per overlapping name. */
+const AREA_CLUSTERS = [
+  new Set(["face", "face_scalp", "scalp", "head"]),
+  new Set(["palms", "hands", "fingers"]),
+  new Set(["feet_soles", "toes"]),
+];
+/** Trunk covers later torso parts, but must not replace an earlier Chest or Back. */
 const TRUNK_PARTS = new Set(["chest", "back", "upper_back", "lower_back", "abdomen", "stomach", "belly", "groin"]);
-/** Preserve Analytics order and names; never promote a lower-ranked broader area. */
+/** At most five distinct pages from this user's Analytics ranking; never pad with covered areas. */
 export function pickGuideAreas<T extends { key: string }>(areas: T[]): T[] {
   const picked: T[] = [];
   for (const area of areas) {
     if (picked.some(a => a.key === area.key)) continue;
+    if (AREA_CLUSTERS.some(cluster => cluster.has(area.key) && picked.some(a => cluster.has(a.key)))) continue;
     if (picked.some(a => a.key === "trunk") && TRUNK_PARTS.has(area.key)) continue;
     picked.push(area);
     if (picked.length === MAX_GUIDE_AREAS) break;
@@ -137,7 +144,7 @@ export interface Guide {
   cause: string | null;
   /** severity + cause as one paragraph (doctor's report). */
   tier: string;
-  /** The patient's five most-logged areas, most logged first; an area covered by a broader logged area has no page of its own. */
+  /** Up to five distinct areas from this patient's Analytics ranking; overlapping names never pad the count. */
   areas: AreaGuide[];
   /** The underlying-cause page, when the logs call for one. */
   review: AreaGuide | null;

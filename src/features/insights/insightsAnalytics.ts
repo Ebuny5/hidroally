@@ -64,9 +64,9 @@ export const AREA_LABELS: Record<string, string> = {
   feet_soles: "Feet & soles", toes: "Toes", underarms: "Underarms", trunk: "Trunk", chest: "Chest", back: "Back", groin: "Groin", thighs: "Thighs", whole_body: "Whole body",
 };
 const AREA_MAP: Record<string, string> = {
-  face: "face", "face scalp": "face_scalp", "face and scalp": "face_scalp", "scalp face": "face_scalp", scalp: "scalp", head: "head", neck: "neck",
+  face: "face", "face scalp": "face_scalp", "face and scalp": "face_scalp", "face & scalp": "face_scalp", "scalp face": "face_scalp", scalp: "scalp", head: "head", neck: "neck",
   palm: "palms", palms: "palms", hand: "hands", hands: "hands", finger: "fingers", fingers: "fingers",
-  feet: "feet_soles", foot: "feet_soles", sole: "feet_soles", soles: "feet_soles", "feet soles": "feet_soles", "feet and soles": "feet_soles",
+  feet: "feet_soles", foot: "feet_soles", sole: "feet_soles", soles: "feet_soles", "feet soles": "feet_soles", "feet and soles": "feet_soles", "feet & soles": "feet_soles",
   toe: "toes", toes: "toes", underarm: "underarms", underarms: "underarms", armpit: "underarms", armpits: "underarms", axillary: "underarms",
   chest: "chest", back: "back", groin: "groin", thigh: "thighs", thighs: "thighs",
   trunk: "trunk", torso: "trunk", "full torso": "trunk", "trunk / full torso": "trunk", "trunk/full torso": "trunk", "trunk full torso": "trunk",
