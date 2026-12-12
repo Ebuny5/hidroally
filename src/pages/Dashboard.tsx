@@ -16,7 +16,7 @@ import { useEngagement } from "@/hooks/useEngagement";
 import { buildInsightsViewModel } from "@/features/insights/insightsAnalytics";
 import { hdssRound } from "@/features/insights/insightEngine";
 import {
-  buildBuckets, buildCalendar, consistency, describeRow, summaryItems, timeGrid, TIME_ROWS, GRADE_COLOR, GRADE_NAME, DRY_COLOR,
+  buildBuckets, buildCalendar, describeRow, summaryItems, timeGrid, TIME_ROWS, GRADE_COLOR, GRADE_NAME, DRY_COLOR,
   type Bucket, type CalCell, type Period,
 } from "@/features/insights/analyticsSeries";
 import { Bar, Line, Rectangle, ComposedChart, AreaChart, Area, XAxis, YAxis, Tooltip, ResponsiveContainer, PieChart, Pie, Cell, Sector, RadarChart, PolarAngleAxis, PolarRadiusAxis, Radar } from "recharts";
@@ -104,14 +104,14 @@ function useCountUp(value: number, active: boolean, instant: boolean) {
   return shown;
 }
 
-function OverviewTile({ label, value, format, sub, from, delay }: { label: string; value: number | null; format: (n: number) => string; sub: string; from: { x?: number; y?: number }; delay: number }) {
+function OverviewTile({ label, value, text, format = String, sub, from, delay }: { label: string; value?: number | null; text?: string; format?: (n: number) => string; sub: string; from: { x?: number; y?: number }; delay: number }) {
   const reduced = useReducedMotion();
   const [seen, setSeen] = useState(false);
   const shown = useCountUp(value ?? 0, seen, Boolean(reduced));
   return (
     <motion.div
       data-testid="overview-tile"
-      className="rounded-2xl p-3 text-center"
+      className="analytics-overview-tile rounded-2xl p-3 text-center grid grid-rows-[2rem_2.75rem_minmax(2rem,auto)] items-center"
       style={{ background: "var(--care-tone-66)", border: "1px solid var(--care-tone-67)" }}
       initial={reduced ? false : { opacity: 0, ...from }}
       whileInView={{ opacity: 1, x: 0, y: 0 }}
@@ -119,9 +119,9 @@ function OverviewTile({ label, value, format, sub, from, delay }: { label: strin
       onViewportEnter={() => setSeen(true)}
       transition={{ duration: 0.65, ease: "easeOut", delay }}
     >
-      <p className="text-[11px] uppercase tracking-normal text-[var(--care-blueGray-300)] font-medium">{label}</p>
-      <p className="text-2xl font-bold mt-1 text-[color:var(--care-paper)]" style={{ fontFamily: DISPLAY }}>{value == null ? "-" : format(shown)}</p>
-      <p className="text-[11px] text-[var(--care-blueGray-300)] mt-0.5 whitespace-normal">{sub}</p>
+      <p className="analytics-overview-label text-[11px] uppercase tracking-normal font-bold leading-4">{label}</p>
+      <p className={`analytics-overview-value font-bold leading-tight ${text != null || label === "Typical Severity" ? "text-xl sm:text-2xl" : "text-2xl sm:text-3xl"}`}>{text ?? (value == null ? "—" : format(shown))}</p>
+      <p className="analytics-overview-label text-[11px] font-medium leading-4 whitespace-normal">{sub}</p>
     </motion.div>
   );
 }
@@ -926,7 +926,7 @@ const Dashboard = () => {
   useEffect(() => {
     if (document.getElementById("lagoon-fonts")) return;
     const l = document.createElement("link"); l.id = "lagoon-fonts"; l.rel = "stylesheet";
-    l.href = "https://fonts.googleapis.com/css2?family=DM+Sans:wght@400;500;600;700&family=Fraunces:opsz,wght@9..144,500;9..144,600&display=swap";
+    l.href = "https://fonts.googleapis.com/css2?family=DM+Sans:wght@400;500;600;700&family=Fraunces:opsz,wght@9..144,500;9..144,600&family=Plus+Jakarta+Sans:wght@700;800&display=swap";
     document.head.appendChild(l);
   }, []);
 
@@ -935,7 +935,6 @@ const Dashboard = () => {
   const vm = useMemo(() => buildInsightsViewModel(rows, { declaredType: declaredFrom(diagnosis) }), [rows, diagnosis]);
   const buckets = useMemo(() => buildBuckets(rows, period), [rows, period]);
   const cal = useMemo(() => buildCalendar(rows), [rows]);
-  const cons = useMemo(() => consistency(rows), [rows]);
   const grid = useMemo(() => timeGrid(rows), [rows]);
   useEffect(() => { setSel(null); }, [period]);
 
@@ -1018,15 +1017,16 @@ const Dashboard = () => {
       <motion.div initial={reducedMotion ? false : { opacity: 0, scale: 0.94 }} whileInView={{ opacity: 1, scale: 1 }} viewport={{ once: true, amount: 0.1 }} transition={{ duration: 0.7, ease: "easeOut" }}>
       <div className="col-span-full rounded-[26px] p-6 text-[color:var(--care-paper)] shadow-xl relative overflow-hidden text-center flex flex-col items-center justify-center" style={{ background: "linear-gradient(135deg, var(--care-indigo-950) 0%, var(--care-blue-900) 55%, var(--care-teal-700) 100%)" }}>
         <div className="relative z-10 mb-4 flex flex-col items-center text-center">
-          <span className="clinical-analytics-badge inline-flex items-center gap-2 px-4 py-2 rounded-full text-sm font-semibold"><Sparkles className="h-4 w-4 shrink-0" aria-hidden="true" />Clinical Analytics</span>
-          <h2 className="text-2xl font-bold mt-2 text-[color:var(--care-paper)]" style={{ fontFamily: DISPLAY }}>{firstName}&apos;s Health Overview</h2>
-          <p className="text-sm text-[var(--care-blueGray-300)] mt-0.5">Based on {vm.n} logged episodes and {vm.dry.total} dry days.</p>
+          <h1 className="clinical-analytics-title text-2xl sm:text-[32px] font-extrabold uppercase leading-tight">Clinical Analytics</h1>
+          <span className="analytics-overview-title-rule mt-3 mb-2 h-0.5 w-12 rounded-full" aria-hidden="true" />
+          <h2 className="analytics-overview-label text-lg sm:text-xl font-bold leading-snug">{firstName}&apos;s Health Overview</h2>
+          <p className="analytics-overview-value text-sm font-bold mt-2 leading-5">Based on {vm.n} logged episodes and {vm.dry.total} dry days.</p>
         </div>
         <div className="w-full grid grid-cols-2 sm:grid-cols-4 gap-3 pt-3 border-t border-[var(--care-tone-27)] relative z-10">
-          <OverviewTile label="Episodes" value={vm.n} format={String} sub={vm.trend.kind === "unknown" ? "Logged so far" : vm.trend.text} from={{ x: -40 }} delay={0.35} />
+          <OverviewTile label="Episodes" value={vm.n} format={String} sub="Logged so far" from={{ x: -40 }} delay={0.35} />
           <OverviewTile label="Typical Severity" value={vm.typical || null} format={(n) => `HDSS ${n}`} sub={range ?? (vm.typical ? GRADE_NAME[vm.typical - 1] : "Not rated")} from={{ y: 36 }} delay={0.5} />
-          <OverviewTile label="Dry Days" value={vm.dry.total} format={String} sub={vm.dry.streak > 0 ? `${vm.dry.streak}-day streak` : "No streak"} from={{ y: 36 }} delay={0.65} />
-          <OverviewTile label="Consistency" value={cons.pct} format={(n) => `${n}%`} sub={`${cons.logged}/${cons.days} active days`} from={{ x: 40 }} delay={0.8} />
+          <OverviewTile label="Peak Time" text={vm.peak?.short ?? "Not yet clear"} sub={vm.peak ? vm.peak.label.replace(`${vm.peak.short} (`, "").replace(")", "") : "No clear time pattern"} from={{ y: 36 }} delay={0.65} />
+          <OverviewTile label="Dry Days" value={vm.dry.total} format={String} sub={vm.dry.streak > 0 ? `${vm.dry.streak}-day streak` : "No streak"} from={{ x: 40 }} delay={0.8} />
         </div>
       </div>
       </motion.div>

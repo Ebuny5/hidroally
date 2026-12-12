@@ -988,3 +988,12 @@ body {
   backdrop-filter: blur(12px);
   letter-spacing: 0;
 }
+.clinical-analytics-title {
+  font-family: 'Plus Jakarta Sans', 'DM Sans', system-ui, sans-serif;
+  color: var(--care-paper);
+  letter-spacing: 0;
+}
+.analytics-overview-title-rule { background: var(--analytics-badge-ink); }
+.analytics-overview-label { color: var(--analytics-badge-ink); }
+.analytics-overview-value { color: var(--care-paper); }
+.analytics-overview-tile { font-family: 'DM Sans', system-ui, sans-serif; min-width: 0; }

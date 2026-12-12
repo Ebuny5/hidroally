@@ -35,3 +35,4 @@
 
 - Trigger radar draws three midpoint-to-corner ring paths per vertex in a pointer-transparent SVG over the shared Recharts coordinates; start at 65% chart visibility, then reveal the unchanged data polygon — avoids off-screen completion and preserves labels, domain and tooltips.
 - Login and registration share global auth surface tokens; presentation changes never alter their authentication handlers — keeps both screens consistent without changing account flows.
+- Analytics overview peak-time text uses the shared InsightsVM peak and its time-window label, with a neutral fallback; numeric tiles retain count-up motion and text values never pass through numeric formatting — keeps the overview consistent with the clinical report without fabricating patterns.
