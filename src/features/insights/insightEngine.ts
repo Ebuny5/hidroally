@@ -255,7 +255,11 @@ export function buildStats(eps: NEp[]): Stats {
 const labelOf = (s: Stats, tid: string) => s.labels[tid] || TRIGGER_INDEX[tid]?.label || tid;
 
 // ───────────────────────────── Primary vs secondary ─────────────────────────────
-export interface Assessment { lean: "too_early" | "check_cause" | "mixed" | "primary_like" | "unclear"; support: string[]; flags: string[]; missing: string[] }
+export interface Assessment {
+  lean: "too_early" | "check_cause" | "mixed" | "primary_like" | "unclear"; support: string[]; flags: string[]; missing: string[];
+  /** Share of logged areas that are classic focal zones (rest: trunk or wider body); null when no known area is logged. */
+  focalShare: number | null;
+}
 export function assess(eps: NEp[], s: Stats, p: UserProfileInput): Assessment {
   const n = s.n; const support: string[] = []; const flags: string[] = []; let strong = false;
   let fc = 0, tc = 0;
@@ -289,13 +293,14 @@ export function assess(eps: NEp[], s: Stats, p: UserProfileInput): Assessment {
   if (n === 1) lean = "too_early";
   else if (strong || flags.length >= 2) lean = "check_cause";
   else if (flags.length && support.length < 2) lean = "mixed";
-  else if (support.length >= 2) lean = "primary_like";
+  // Sweating logged mostly on the trunk or wider body is not the primary focal picture, whatever else fits.
+  else if (support.length >= 2) lean = fc + tc && fc / (fc + tc) <= 0.4 ? "mixed" : "primary_like";
   else lean = "unclear";
   const missing: string[] = [];
   if (p.nightSweats == null) missing.push("whether you ever wake up drenched at night");
   if (p.familyHistory == null) missing.push("whether anyone in your family sweats a lot");
   if (p.onsetAge == null) missing.push("roughly how old you were when it started");
-  return { lean, support, flags, missing };
+  return { lean, support, flags, missing, focalShare: fc + tc ? fc / (fc + tc) : null };
 }
 
 // ───────────────────────────── Relief & lifestyle ─────────────────────────────

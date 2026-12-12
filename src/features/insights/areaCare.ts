@@ -62,6 +62,11 @@ export const AREA_CARE: Record<string, AreaCare> = {
     prevent: ["Apply antiperspirant to dry skin at night, when sweat glands are least active.", "Keep a spare top or absorbent pads in your bag."],
     manage: ["Raise your arms in a ventilated spot for 90 seconds, then press a cool cloth under each arm.", "Blot dry and change a damp top as soon as you can."],
   },
+  trunk: {
+    care: ["Shower in lukewarm water, dry your chest, back and any skin folds well, then wear loose, breathable tops.", "Change out of a damp top promptly and wash it before wearing it again."],
+    prevent: ["Wear cotton or moisture-wicking layers and avoid tight synthetic tops in the heat.", "Eat lighter meals and keep a fan or open window nearby before hot or stressful situations."],
+    manage: ["Peel your top away from your skin and fan your chest and back for 1 to 2 minutes.", "Sip cold water slowly and move somewhere cool and ventilated."],
+  },
   chest: {
     care: ["Wear loose, breathable tops and wash damp clothes promptly.", "Dry under any skin folds well."],
     prevent: ["Avoid tight synthetic clothing in the heat.", "Eat lighter meals before hot or stressful situations."],

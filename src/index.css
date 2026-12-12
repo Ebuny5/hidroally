@@ -997,3 +997,10 @@ body {
 .analytics-overview-label { color: var(--analytics-badge-ink); }
 .analytics-overview-value { color: var(--care-paper); }
 .analytics-overview-tile { font-family: 'DM Sans', system-ui, sans-serif; min-width: 0; }
+/* Values scale with their own tile and only ever wrap between whole words, so a word such as
+   "Morning" or "HDSS 3" can never split or run into the line beneath it. */
+.analytics-overview-tile { container-type: inline-size; }
+.analytics-overview-tile > p { overflow-wrap: normal; word-break: keep-all; hyphens: none; min-width: 0; }
+.analytics-overview-value { text-wrap: balance; }
+.analytics-overview-value-number { font-size: clamp(1.5rem, 15cqw, 1.875rem); }
+.analytics-overview-value-text { font-size: clamp(1.0625rem, 11cqw, 1.5rem); }

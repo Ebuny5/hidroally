@@ -22,7 +22,7 @@ import {
   buildInsightsViewModel, plain, type UserProfileInput as AnalyticsProfile,
 } from "@/features/insights/insightsAnalytics";
 import { downloadClinicalReport, patientFromProfile } from "@/features/insights/clinicalReportPdf";
-import { buildGuide, GUIDE_SOURCES, TELL_YOUR_DERMATOLOGIST } from "@/features/insights/treatmentGuide";
+import { buildGuide, GUIDE_SOURCES, TELL_YOUR_DERMATOLOGIST, type Guide } from "@/features/insights/treatmentGuide";
 import { AREA_CARE, AREA_CARE_DEFAULT } from "@/features/insights/areaCare";
 import { Reveal, TypewriterTitle, type RevealKind } from "@/components/insights/CareMotion";
 import { buildSamplePreviewEpisodes, selectEpisodeRows } from "@/features/insights/samplePreviewData";
@@ -51,9 +51,12 @@ const declaredFrom = (d?: string | null): UserProfileInput["declaredType"] =>
   /primary/i.test(d || "") ? "primary" : /secondary/i.test(d || "") ? "secondary" : "unsure";
 
 
-function MedicalTextbook({ guide }: { guide: any }) {
+/** Areas beyond this many share the last page, so the book never grows without limit. */
+const MAX_AREA_PAGES = 6;
+
+function MedicalTextbook({ guide, episodeCount }: { guide: Guide; episodeCount: number }) {
   const [isOpen, setIsOpen] = useState(false);
-  const [page, setPage] = useState(0); // 0 to 4
+  const [page, setPage] = useState(0);
   // The sheet that is mid-turn: the page being lifted away (next) or laid back down (prev).
   const [turn, setTurn] = useState<{ sheet: number; dir: "next" | "prev" } | null>(null);
   const [opening, setOpening] = useState(false);
@@ -92,150 +95,102 @@ function MedicalTextbook({ guide }: { guide: any }) {
     changePage(goBack ? Math.max(0, page - 1) : Math.min(LAST_PAGE, page + 1));
   };
 
-  const pageNames = ["Palms", "Face", "Feet & Soles", "Chest", "Checklist"];
-  const LAST_PAGE = pageNames.length - 1;
+  // One page per area this person logged (most logged first), then the underlying-cause page when
+  // their logs call for one, then the checklist. Nothing here is fixed to a particular body area.
+  const areaPages: any[] = guide.areas.slice(0, MAX_AREA_PAGES);
+  const moreAreas: any[] = guide.areas.slice(MAX_AREA_PAGES);
+  const pages: { kind: "area" | "review" | "checklist"; area?: any }[] = [
+    ...areaPages.map(area => ({ kind: "area" as const, area })),
+    ...(guide.review ? [{ kind: "review" as const, area: guide.review }] : []),
+    { kind: "checklist" as const },
+  ];
+  const LAST_PAGE = pages.length - 1;
+  // A new log can shorten the book while it is open; never leave the reader past the last page.
+  useEffect(() => { if (page > LAST_PAGE) setPage(LAST_PAGE); }, [page, LAST_PAGE]);
 
-  const renderPage = (p: number) => (
-    <>
-              {p === 0 && (
-                <div className="space-y-5">
-                  <div className="border-b border-[var(--care-tone-88)] pb-4">
-                    <span className="text-xs uppercase tracking-normal font-bold text-[color:var(--care-amber-800)]">Zone 1 · Palms & Hands</span>
-                    <h3 className="text-2xl sm:text-3xl font-bold text-[var(--care-blueGray-900)] mt-1" style={{ fontFamily: DISPLAY, fontSize: 28 }}>Palmar Hyperhidrosis Options</h3>
-                    <p className="text-base text-[color:var(--care-coolGray-700)] mt-1 book-text-body">Review these clinical treatment tiers with your dermatologist during your consultation.</p>
-                  </div>
-                  <div className="space-y-4">
-                    {guide.areas.find((a: any) => /palm/i.test(a.cluster) || /hand/i.test(a.cluster))?.options.map((o: any, i: number) => (
-                      <div key={o.name} className="p-5 rounded-2xl bg-[var(--care-tone-121)] border border-[var(--care-tone-122)] shadow-sm">
-                        <div className="flex items-start gap-4">
-                          <span className="w-7 h-7 rounded-full bg-[var(--care-amber-900)] text-[color:var(--care-paper)] text-xs font-bold flex items-center justify-center shrink-0 mt-0.5 shadow-sm">{i + 1}</span>
-                          <div className="flex-1 min-w-0">
-                            <p className="font-bold text-[var(--care-blueGray-900)] text-lg">{o.name}</p>
-                            <p className="book-text-body mt-1 text-[var(--care-blueGray-800)]">{plain(o.plain)}</p>
-                            <p className="text-[14px] font-bold text-[var(--care-amber-800)] mt-2 italic bg-[var(--care-tone-90)] p-2.5 rounded-xl border border-[var(--care-tone-91)] inline-block">
-                              Ask your doctor: {o.ask}
-                            </p>
-                          </div>
-                        </div>
-                      </div>
-                    )) || <p className="book-text-body text-[color:var(--care-coolGray-700)]">Standard palmar protocols apply. Discuss prescription antiperspirants, iontophoresis, and botulinum toxin with your specialist.</p>}
-                  </div>
-                </div>
-              )}
-
-              {p === 1 && (
-                <div className="space-y-5">
-                  <div className="border-b border-[var(--care-tone-88)] pb-4">
-                    <span className="text-xs uppercase tracking-normal font-bold text-[color:var(--care-amber-800)]">Zone 2 · Face & Cranial</span>
-                    <h3 className="text-2xl sm:text-3xl font-bold text-[var(--care-blueGray-900)] mt-1" style={{ fontFamily: DISPLAY, fontSize: 28 }}>Facial & Cranial Protocols</h3>
-                    <p className="text-base text-[color:var(--care-coolGray-700)] mt-1 book-text-body">Specialized considerations for facial sweating and sensitive skin zones.</p>
-                  </div>
-                  <div className="space-y-4">
-                    {guide.areas.find((a: any) => /face/i.test(a.cluster))?.options.map((o: any, i: number) => (
-                      <div key={o.name} className="p-5 rounded-2xl bg-[var(--care-tone-121)] border border-[var(--care-tone-122)] shadow-sm">
-                        <div className="flex items-start gap-4">
-                          <span className="w-7 h-7 rounded-full bg-[var(--care-amber-900)] text-[color:var(--care-paper)] text-xs font-bold flex items-center justify-center shrink-0 mt-0.5 shadow-sm">{i + 1}</span>
-                          <div className="flex-1 min-w-0">
-                            <p className="font-bold text-[var(--care-blueGray-900)] text-lg">{o.name}</p>
-                            <p className="book-text-body mt-1 text-[var(--care-blueGray-800)]">{plain(o.plain)}</p>
-                            <p className="text-[14px] font-bold text-[var(--care-amber-800)] mt-2 italic bg-[var(--care-tone-90)] p-2.5 rounded-xl border border-[var(--care-tone-91)] inline-block">
-                              Ask your doctor: {o.ask}
-                            </p>
-                          </div>
-                        </div>
-                      </div>
-                    )) || <p className="book-text-body text-[color:var(--care-coolGray-700)]">Discuss topical glycopyrrolate wipes or systemic options suitable for facial hyperhidrosis.</p>}
-                  </div>
-                </div>
-              )}
-
-              {p === 2 && (
-                <div className="space-y-5">
-                  <div className="border-b border-[var(--care-tone-88)] pb-4">
-                    <span className="text-xs uppercase tracking-normal font-bold text-[color:var(--care-amber-800)]">Zone 3 · Feet & Soles</span>
-                    <h3 className="text-2xl sm:text-3xl font-bold text-[var(--care-blueGray-900)] mt-1" style={{ fontFamily: DISPLAY, fontSize: 28 }}>Plantar (Feet) Management</h3>
-                    <p className="text-base text-[color:var(--care-coolGray-700)] mt-1 book-text-body">Protocols for soles, footwear compatibility, and iontophoresis success.</p>
-                  </div>
-                  <div className="space-y-4">
-                    {guide.areas.find((a: any) => /feet/i.test(a.cluster) || /sole/i.test(a.cluster))?.options.map((o: any, i: number) => (
-                      <div key={o.name} className="p-5 rounded-2xl bg-[var(--care-tone-121)] border border-[var(--care-tone-122)] shadow-sm">
-                        <div className="flex items-start gap-4">
-                          <span className="w-7 h-7 rounded-full bg-[var(--care-amber-900)] text-[color:var(--care-paper)] text-xs font-bold flex items-center justify-center shrink-0 mt-0.5 shadow-sm">{i + 1}</span>
-                          <div className="flex-1 min-w-0">
-                            <p className="font-bold text-[var(--care-blueGray-900)] text-lg">{o.name}</p>
-                            <p className="book-text-body mt-1 text-[var(--care-blueGray-800)]">{plain(o.plain)}</p>
-                            <p className="text-[14px] font-bold text-[var(--care-amber-800)] mt-2 italic bg-[var(--care-tone-90)] p-2.5 rounded-xl border border-[var(--care-tone-91)] inline-block">
-                              Ask your doctor: {o.ask}
-                            </p>
-                          </div>
-                        </div>
-                      </div>
-                    )) || <p className="book-text-body text-[color:var(--care-coolGray-700)]">Plantar hyperhidrosis often responds well to high-strength aluminum chloride or specialized foot iontophoresis trays.</p>}
-                  </div>
-                </div>
-              )}
-
-              {p === 3 && (
-                <div className="space-y-5">
-                  <div className="border-b border-[var(--care-tone-88)] pb-4">
-                    <span className="text-xs uppercase tracking-normal font-bold text-[color:var(--care-amber-800)]">Zone 4 · Chest & Trunk</span>
-                    <h3 className="text-2xl sm:text-3xl font-bold text-[var(--care-blueGray-900)] mt-1" style={{ fontFamily: DISPLAY, fontSize: 28 }}>Truncal & Chest Care</h3>
-                    <p className="text-base text-[color:var(--care-coolGray-700)] mt-1 book-text-body">Underlying cause checks and specialized topical care protocols.</p>
-                  </div>
-                  <div className="space-y-4">
-                    {guide.areas.find((a: any) => /chest/i.test(a.cluster) || /trunk/i.test(a.cluster))?.options.map((o: any, i: number) => (
-                      <div key={o.name} className="p-5 rounded-2xl bg-[var(--care-tone-121)] border border-[var(--care-tone-122)] shadow-sm">
-                        <div className="flex items-start gap-4">
-                          <span className="w-7 h-7 rounded-full bg-[var(--care-amber-900)] text-[color:var(--care-paper)] text-xs font-bold flex items-center justify-center shrink-0 mt-0.5 shadow-sm">{i + 1}</span>
-                          <div className="flex-1 min-w-0">
-                            <p className="font-bold text-[var(--care-blueGray-900)] text-lg">{o.name}</p>
-                            <p className="book-text-body mt-1 text-[var(--care-blueGray-800)]">{plain(o.plain)}</p>
-                            <p className="text-[14px] font-bold text-[var(--care-amber-800)] mt-2 italic bg-[var(--care-tone-90)] p-2.5 rounded-xl border border-[var(--care-tone-91)] inline-block">
-                              Ask your doctor: {o.ask}
-                            </p>
-                          </div>
-                        </div>
-                      </div>
-                    )) || <p className="book-text-body text-[color:var(--care-coolGray-700)]">Ensure any secondary causes of truncal sweating are evaluated by your physician.</p>}
-                  </div>
-                </div>
-              )}
-
-              {p === 4 && (
-                <div className="space-y-5">
-                  <div className="border-b border-[var(--care-tone-88)] pb-4">
-                    <span className="text-xs uppercase tracking-normal font-bold text-[color:var(--care-amber-800)]">Pre-Visit Checklist</span>
-                    <h3 className="text-2xl sm:text-3xl font-bold text-[var(--care-blueGray-900)] mt-1" style={{ fontFamily: DISPLAY, fontSize: 28 }}>Tell Your Dermatologist</h3>
-                    <p className="text-base text-[color:var(--care-coolGray-700)] mt-1 book-text-body">Crucial medical history and safety checklist for your dermatologist visit.</p>
-                  </div>
-                  <div className="space-y-4">
-                    <div className="p-5 rounded-2xl bg-[var(--care-tone-90)] border border-[var(--care-amber-200)] shadow-sm">
-                      <ul className="space-y-3 pl-5 list-disc book-text-body text-[var(--care-blueGray-800)] font-medium">
-                        {TELL_YOUR_DERMATOLOGIST.map((x, i) => (
-                          <li key={i}>{x}</li>
-                        ))}
-                      </ul>
-                    </div>
-                    {guide.areas.filter((a: any) => !/palm|hand|face|feet|sole|chest|trunk/i.test(a.cluster)).map((a: any) => (
-                      <section key={a.cluster} className="py-4 border-t border-border">
-                        <h4 className="text-xl font-bold">{a.title}</h4><p>{a.intro}</p>
-                        {a.options.map((o: any) => <div key={o.name} className="mt-4"><p className="font-bold">{o.name}</p><p>{plain(o.plain)}</p><p className="mt-2 italic">Ask your doctor: {o.ask}</p></div>)}
-                      </section>
-                    ))}
-                    <p className="text-xs text-[color:var(--care-coolGray-500)] italic mt-6">{GUIDE_SOURCES}</p>
-                    <div className="flex justify-end pt-2">
-                      <Button variant="care"
-                        onClick={() => setIsOpen(false)}
-                        className="px-6 py-3 rounded-2xl bg-[var(--care-amber-900)] text-[color:var(--care-amber-50)] text-[15px] font-semibold shadow-md hover:bg-[var(--care-amber-800)] transition-all active:scale-95"
-                      >
-                        Close Book
-                      </Button>
-                    </div>
-                  </div>
-                </div>
-              )}
-    </>
+  const pageHead = (eyebrow: string, title: string, sub: string) => (
+    <div className="border-b border-[var(--care-tone-88)] pb-4">
+      <span className="text-xs uppercase tracking-normal font-bold text-[color:var(--care-amber-800)]">{eyebrow}</span>
+      <h3 className="text-2xl sm:text-3xl font-bold text-[var(--care-blueGray-900)] mt-1" style={{ fontFamily: DISPLAY, fontSize: 28 }}>{title}</h3>
+      <p className="text-base text-[color:var(--care-coolGray-700)] mt-1 book-text-body">{sub}</p>
+    </div>
   );
+  const optionCards = (options: any[]) => options.map((o: any, i: number) => (
+    <div key={o.name} className="p-5 rounded-2xl bg-[var(--care-tone-121)] border border-[var(--care-tone-122)] shadow-sm">
+      <div className="flex items-start gap-4">
+        <span className="w-7 h-7 rounded-full bg-[var(--care-amber-900)] text-[color:var(--care-paper)] text-xs font-bold flex items-center justify-center shrink-0 mt-0.5 shadow-sm">{i + 1}</span>
+        <div className="flex-1 min-w-0">
+          <p className="font-bold text-[var(--care-blueGray-900)] text-lg">{o.name}</p>
+          <p className="book-text-body mt-1 text-[var(--care-blueGray-800)]">{plain(o.plain)}</p>
+          <p className="text-[14px] font-bold text-[var(--care-amber-800)] mt-2 italic bg-[var(--care-tone-90)] p-2.5 rounded-xl border border-[var(--care-tone-91)] inline-block">
+            Ask your doctor: {o.ask}
+          </p>
+        </div>
+      </div>
+    </div>
+  ));
+
+  const renderPage = (p: number) => {
+    const current = pages[Math.min(p, LAST_PAGE)];
+    if (current.kind === "area") {
+      const a = current.area;
+      const logged = a.count && episodeCount ? ` · logged in ${a.count} of ${episodeCount} episodes` : "";
+      return (
+        <div className="space-y-5" data-testid="playbook-area-page">
+          {pageHead(`Your area ${p + 1} of ${areaPages.length}${logged}`, `${a.title}: treatment options`, a.intro)}
+          <div className="space-y-4">{optionCards(a.options)}</div>
+        </div>
+      );
+    }
+    if (current.kind === "review") {
+      return (
+        <div className="space-y-5" data-testid="playbook-review-page">
+          {pageHead("From your logs", current.area.title, current.area.intro)}
+          {guide.reviewPoints.length > 0 && (
+            <div className="p-5 rounded-2xl bg-[var(--care-tone-90)] border border-[var(--care-amber-200)] shadow-sm">
+              <p className="font-bold text-[var(--care-blueGray-900)] text-lg">What your logs show</p>
+              <ul className="space-y-2 pl-5 mt-2 list-disc book-text-body text-[var(--care-blueGray-800)] font-medium">
+                {guide.reviewPoints.map((x: string) => <li key={x}>{x}</li>)}
+              </ul>
+            </div>
+          )}
+          <div className="space-y-4">{optionCards(current.area.options)}</div>
+        </div>
+      );
+    }
+    return (
+      <div className="space-y-5" data-testid="playbook-checklist-page">
+        {pageHead("Pre-Visit Checklist", "Tell Your Dermatologist", "Crucial medical history and safety checklist for your dermatologist visit.")}
+        <div className="space-y-4">
+          {areaPages.length === 0 && (
+            <p className="book-text-body text-[color:var(--care-coolGray-700)]">Pick the body areas when you log an episode and a treatment page for each of your areas will appear in this book.</p>
+          )}
+          <div className="p-5 rounded-2xl bg-[var(--care-tone-90)] border border-[var(--care-amber-200)] shadow-sm">
+            <ul className="space-y-3 pl-5 list-disc book-text-body text-[var(--care-blueGray-800)] font-medium">
+              {TELL_YOUR_DERMATOLOGIST.map((x, i) => (
+                <li key={i}>{x}</li>
+              ))}
+            </ul>
+          </div>
+          {moreAreas.map((a: any) => (
+            <section key={a.key ?? a.title} className="py-4 border-t border-border">
+              <h4 className="text-xl font-bold">{a.title}</h4><p>{a.intro}</p>
+              {a.options.map((o: any) => <div key={o.name} className="mt-4"><p className="font-bold">{o.name}</p><p>{plain(o.plain)}</p><p className="mt-2 italic">Ask your doctor: {o.ask}</p></div>)}
+            </section>
+          ))}
+          <p className="text-xs text-[color:var(--care-coolGray-500)] italic mt-6">{GUIDE_SOURCES}</p>
+          <div className="flex justify-end pt-2">
+            <Button variant="care"
+              onClick={() => setIsOpen(false)}
+              className="px-6 py-3 rounded-2xl bg-[var(--care-amber-900)] text-[color:var(--care-amber-50)] text-[15px] font-semibold shadow-md hover:bg-[var(--care-amber-800)] transition-all active:scale-95"
+            >
+              Close Book
+            </Button>
+          </div>
+        </div>
+      </div>
+    );
+  };
 
   return (
     <div className="book-perspective w-full my-8" style={{ fontFamily: BODY }}>
@@ -455,7 +410,7 @@ const Insights = () => {
   }, [user]);
 
   const vm = useMemo(() => buildInsightsViewModel(rows, profile as AnalyticsProfile), [rows, profile]);
-  const guide = useMemo(() => buildGuide({ areas: vm.areas, grade: vm.typical, lean: vm.pattern.lean }), [vm]);
+  const guide = useMemo(() => buildGuide({ areas: vm.areas, grade: vm.typical, lean: vm.pattern.lean, n: vm.n, linked: vm.pattern.linked, review: vm.pattern.review }), [vm]);
 
   const shell = (children: React.ReactNode) => (
     <AppLayout>
@@ -555,10 +510,15 @@ const Insights = () => {
                   {vm.pattern.confidence} confidence
                 </span>
               )}
-              <p className="text-[18px] sm:text-[20px] font-bold leading-snug mt-3 text-[color:var(--care-violet-700)]" style={{ fontFamily: BODY }}>
+              <p data-testid="pattern-title" className="text-[18px] sm:text-[20px] font-bold leading-snug mt-3 text-[color:var(--care-violet-700)]" style={{ fontFamily: BODY }}>
                 {vm.pattern.title}
               </p>
-              <p className="text-[15px] sm:text-[16px] leading-relaxed mt-2 text-[var(--care-blueGray-800)]">
+              {vm.pattern.lean !== "too_early" && vm.pattern.where && (
+                <p data-testid="pattern-where" className="text-[15px] sm:text-[16px] leading-relaxed mt-2 font-semibold text-[var(--care-blueGray-900)]">
+                  {vm.pattern.where}
+                </p>
+              )}
+              <p data-testid="pattern-body" className="text-[15px] sm:text-[16px] leading-relaxed mt-2 text-[var(--care-blueGray-800)]">
                 {vm.pattern.body}
               </p>
             </div>
@@ -673,15 +633,17 @@ const Insights = () => {
 
       {/* Section D: Golden-Brown Textbook with User's Exact Cover Image & 850ms 3D Page Turn */}
       <div className="care-treatment-guidance text-base sm:text-lg leading-relaxed font-medium">
-        <p className={guide.mode === "options" && vm.typical ? (vm.typical >= 3 ? "care-hdss-high" : "care-hdss-low") : "care-guidance-options"}>
-          {guide.tier.split(" The options below")[0]}
+        {/* Every patient reads their own HDSS grade first; a possible cause is added to it, never shown instead of it. */}
+        <p data-testid="hdss-remark" className={vm.typical ? (vm.typical >= 3 ? "care-hdss-high" : "care-hdss-low") : "care-guidance-options"}>
+          {guide.severity}
         </p>
+        {guide.cause && <p data-testid="cause-remark" className="care-guidance-options mt-3">{guide.cause}</p>}
         <p className="care-guidance-options mt-3">
-          {guide.tier.includes(" The options below") && "The options below are only for the areas you have logged. "}
+          {guide.areas.length > 0 && "The options below are only for the areas you have logged. "}
           These are options to discuss with your dermatologist, not instructions for self-treatment.
         </p>
       </div>
-      <MedicalTextbook guide={guide} />
+      <MedicalTextbook guide={guide} episodeCount={vm.n} />
 
       {/* Section E: Clinical Export & Assistant Action Banners */}
       <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">

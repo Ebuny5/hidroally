@@ -10,7 +10,7 @@
  * question to ask. HAVE A DERMATOLOGIST REVIEW THIS TEXT BEFORE LAUNCH.
  */
 export interface TreatmentOption { name: string; plain: string; ask: string }
-export interface AreaGuide { cluster: string; title: string; intro: string; options: TreatmentOption[] }
+export interface AreaGuide { cluster: string; title: string; intro: string; options: TreatmentOption[]; key?: string; count?: number }
 
 const ANTIPERSPIRANT: TreatmentOption = {
   name: "Prescription-strength antiperspirant",
@@ -38,6 +38,12 @@ const CAUSE_FIRST: TreatmentOption = {
   ask: "Which tests or medicine reviews should I have first?",
 };
 
+const MEDICINE_REVIEW: TreatmentOption = {
+  name: "A review of your medicines",
+  plain: "Some medicines, including some for blood pressure, diabetes, mood and pain, can cause sweating as a side effect. Your doctor can check whether the timing, the dose or an alternative would help. Never stop or change a prescribed medicine on your own.",
+  ask: "Could any of my medicines or supplements be adding to my sweating?",
+};
+
 const MILD_ANTIPERSPIRANT: TreatmentOption = { ...ANTIPERSPIRANT, plain: "Often used on more sensitive skin too, but at a gentler strength, because strong products can irritate. Your dermatologist will choose what suits you." };
 const TOPICAL_MEDICINE: TreatmentOption = {
   name: "Medicated cream or wipes",
@@ -62,12 +68,20 @@ export const AREA_GUIDES: Record<string, AreaGuide> = {
   scalp: G("Scalp", "The scalp has hair, so your dermatologist will choose products that work on hair-bearing skin.", [TOPICAL_MEDICINE, BOTOX("On the scalp and forehead, your doctor will explain the specific risks."), TABLETS]),
   head: G("Head", "Your dermatologist will choose gentler products for the skin of the head.", [TOPICAL_MEDICINE, BOTOX("Your doctor will explain the specific risks for this area."), TABLETS]),
   neck: G("Neck", "The skin of the neck is thin and can be sensitive.", [MILD_ANTIPERSPIRANT, TOPICAL_MEDICINE, TABLETS]),
-  chest: G("Chest", "Sweating here is common in heat, so doctors usually look for causes first.", [CAUSE_FIRST, ANTIPERSPIRANT]),
-  back: G("Back", "Sweating here is common in heat, so doctors usually look for causes first.", [CAUSE_FIRST, ANTIPERSPIRANT]),
+  trunk: G("Trunk", "The trunk is the whole torso, front and back. Sweating here is common in heat, so doctors usually look for causes first.", [CAUSE_FIRST, ANTIPERSPIRANT, TOPICAL_MEDICINE, TABLETS]),
+  chest: G("Chest", "Sweating here is common in heat, so doctors usually look for causes first.", [CAUSE_FIRST, ANTIPERSPIRANT, TOPICAL_MEDICINE, TABLETS]),
+  back: G("Back", "Sweating here is common in heat, so doctors usually look for causes first.", [CAUSE_FIRST, ANTIPERSPIRANT, TOPICAL_MEDICINE, TABLETS]),
   groin: G("Groin", "Sweating here is common in heat and from friction, so doctors usually look for causes first.", [CAUSE_FIRST, ANTIPERSPIRANT]),
   thighs: G("Thighs", "Sweating here is common in heat and from friction, so doctors usually look for causes first.", [CAUSE_FIRST, ANTIPERSPIRANT]),
-  whole_body: G("Whole body", "Sweating all over the body is usually checked for a cause before any treatment is chosen.", [CAUSE_FIRST]),
+  whole_body: G("Whole body", "Sweating all over the body is usually checked for a cause before any treatment is chosen.", [CAUSE_FIRST, MEDICINE_REVIEW, TABLETS]),
 };
+/** An area the patient typed or picked that has no guide of its own still gets a full page. */
+const otherArea = (label: string): AreaGuide => G(label,
+  `There is no single standard route for the ${label.toLowerCase()}, so your dermatologist will choose based on your skin and how much the sweating affects you.`,
+  [ANTIPERSPIRANT, TOPICAL_MEDICINE, TABLETS]);
+const CAUSE_REVIEW: AreaGuide = G("Checking for an underlying cause",
+  "Your logs have details a doctor will usually want to look into, alongside care for the areas you logged.",
+  [CAUSE_FIRST, MEDICINE_REVIEW]);
 
 export const TELL_YOUR_DERMATOLOGIST = [
   "If you are pregnant, breastfeeding or trying to conceive.",
@@ -81,19 +95,54 @@ export const TELL_YOUR_DERMATOLOGIST = [
 export const GUIDE_SOURCES =
   "Based on stepwise guidance from the American Academy of Family Physicians and the Merck Manual. Licensing, availability and cost differ by country.";
 
+/** The four HDSS grades in the scale's own words; 3 and 4 count as severe. */
+export const HDSS_REMARK: Record<number, string> = {
+  1: "Your typical severity is HDSS 1: your sweating is never noticeable and never interferes with your daily activities. This is mild. Self-care is usually enough, and these are options to know about in case it gets worse.",
+  2: "Your typical severity is HDSS 2: your sweating is tolerable but sometimes interferes with your daily activities. This is mild to moderate. Self-care and a standard antiperspirant are usually the first steps.",
+  3: "Your typical severity is HDSS 3: your sweating is barely tolerable and frequently interferes with your daily activities. This is severe, and a dermatologist visit is worth booking.",
+  4: "Your typical severity is HDSS 4: your sweating is intolerable and always interferes with your daily activities. This is severe, and a dermatologist visit is worth booking soon.",
+};
+
 export interface Guide {
+  /** cause_first only changes the order of the conversation; the patient's own areas are always kept. */
   mode: "options" | "cause_first";
-  tier: string; areas: AreaGuide[];
+  /** HDSS statement, present for every patient whatever the pattern reading says. */
+  severity: string;
+  /** Extra note when the logs are worth checking for an underlying cause. */
+  cause: string | null;
+  /** severity + cause as one paragraph (doctor's report). */
+  tier: string;
+  /** One guide per area the patient logged, most logged first. */
+  areas: AreaGuide[];
+  /** The underlying-cause page, when the logs call for one. */
+  review: AreaGuide | null;
+  reviewPoints: string[];
 }
-export function buildGuide(args: { areas: { key: string; label: string }[]; grade: number | null; lean: string }): Guide {
-  const { areas, grade, lean } = args;
-  if (lean === "check_cause") {
-    return { mode: "cause_first", areas: [AREA_GUIDES.whole_body],
-      tier: "Your logs have details worth checking for an underlying cause. A doctor will usually look for that first, before choosing a treatment." };
-  }
-  const logged = areas.filter(a => AREA_GUIDES[a.key]).slice(0, 4).map(a => AREA_GUIDES[a.key]);
-  const tier = !grade ? "These are options to know about before a dermatologist visit."
-    : grade >= 3 ? "At HDSS 3 or 4, sweating is getting in the way of daily life, which is when a dermatologist visit is worth booking."
-    : "At this level, self-care and a standard antiperspirant are usually the first steps. These are options to know about in case it gets worse.";
-  return { mode: "options", tier: logged.length ? `${tier} The options below are only for the areas you have logged.` : tier, areas: logged };
+export interface GuideInput {
+  areas: { key: string; label: string; count?: number }[];
+  grade: number | null;
+  lean: string;
+  /** Total episodes, for "x of n" wording. */
+  n?: number;
+  /** Logged triggers that can point to a cause (medicines, hormones, illness). */
+  linked?: { label: string; count: number }[];
+  /** Plain sentences describing what in the logs is worth checking. */
+  review?: string[];
+}
+export function buildGuide(args: GuideInput): Guide {
+  const { areas, grade, lean, n = 0, linked = [], review = [] } = args;
+  const logged = areas.map(a => ({ ...(AREA_GUIDES[a.key] ?? otherArea(a.label)), key: a.key, count: a.count }));
+  const g = grade ? Math.max(1, Math.min(4, Math.round(grade))) : 0;
+  const severity = g ? HDSS_REMARK[g] : "Rate the severity of your episodes when you log them and your HDSS grade will appear here.";
+  const names = linked.map(l => (n ? `${l.label} in ${l.count} of ${n} episodes` : l.label)).join(", ");
+  // A logged medicine, hormone or illness trigger is always worth a doctor's attention, even when the area pattern looks primary.
+  const checkCause = lean === "check_cause";
+  const worthAsking = checkCause || (lean !== "too_early" && (linked.length > 0 || (lean === "mixed" && review.length > 0)));
+  const cause = checkCause
+    ? `Your logs also have details worth checking for an underlying cause${names ? ` (${names})` : ""}. A doctor will usually look into that first, alongside care for the areas you logged.`
+    : worthAsking ? `One detail in your logs is also worth mentioning to a doctor${names ? ` (${names})` : ""}.` : null;
+  return {
+    mode: checkCause ? "cause_first" : "options", severity, cause, tier: cause ? `${severity} ${cause}` : severity,
+    areas: logged, review: worthAsking ? CAUSE_REVIEW : null, reviewPoints: worthAsking ? review : [],
+  };
 }

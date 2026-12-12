@@ -49,13 +49,19 @@ export interface InsightsVM {
     lean: "too_early" | "check_cause" | "mixed" | "primary_like" | "unclear";
     confidence: "none" | "early" | "moderate" | "strong";
     title: string; body: string; support: string[]; flags: string[];
+    /** Where the sweating is logged, in the patient's own areas; empty until a reading unlocks. */
+    where: string;
+    /** Logged triggers that can point to a cause of their own (medicines, hormones, illness). */
+    linked: { label: string; count: number; share: number }[];
+    /** What in the logs is worth checking with a doctor, as plain sentences. */
+    review: string[];
   };
 }
 
 // ───────────────────────────── Row helpers ─────────────────────────────
 export const AREA_LABELS: Record<string, string> = {
   face: "Face", face_scalp: "Face & scalp", scalp: "Scalp", head: "Head", neck: "Neck", palms: "Palms", hands: "Hands", fingers: "Fingers",
-  feet_soles: "Feet & soles", toes: "Toes", underarms: "Underarms", chest: "Chest", back: "Back", groin: "Groin", thighs: "Thighs", whole_body: "Whole body",
+  feet_soles: "Feet & soles", toes: "Toes", underarms: "Underarms", trunk: "Trunk", chest: "Chest", back: "Back", groin: "Groin", thighs: "Thighs", whole_body: "Whole body",
 };
 const AREA_MAP: Record<string, string> = {
   face: "face", "face scalp": "face_scalp", "face and scalp": "face_scalp", "scalp face": "face_scalp", scalp: "scalp", head: "head", neck: "neck",
@@ -63,6 +69,7 @@ const AREA_MAP: Record<string, string> = {
   feet: "feet_soles", foot: "feet_soles", sole: "feet_soles", soles: "feet_soles", "feet soles": "feet_soles", "feet and soles": "feet_soles",
   toe: "toes", toes: "toes", underarm: "underarms", underarms: "underarms", armpit: "underarms", armpits: "underarms", axillary: "underarms",
   chest: "chest", back: "back", groin: "groin", thigh: "thighs", thighs: "thighs",
+  trunk: "trunk", torso: "trunk", "full torso": "trunk", "trunk / full torso": "trunk", "trunk/full torso": "trunk", "trunk full torso": "trunk",
   "entire body": "whole_body", "whole body": "whole_body", "full body": "whole_body", generalized: "whole_body", generalised: "whole_body",
 };
 /** The area exactly as the patient logged it. Only spelling variants (palm/palms) and feet+soles share a key. */
@@ -209,19 +216,40 @@ export function buildInsightsViewModel(rows: any[], profile: UserProfileInput = 
   }
 
   // ── pattern reading (primary / secondary) ──
-  let pattern: InsightsVM["pattern"] = { lean: "too_early", confidence: "none", title: "Keep logging", body: "A first pattern reading unlocks at 4 episodes.", support: [], flags: [] };
+  let pattern: InsightsVM["pattern"] = { lean: "too_early", confidence: "none", title: "Keep logging", body: "A first pattern reading unlocks at 4 episodes.", support: [], flags: [], where: "", linked: [], review: [] };
   if (n > 0) {
     const stats = buildStats(eps); const a = assess(eps, stats, profile);
     const span = stats.stamps.length ? Math.floor((Math.max(...stats.stamps.map(d => d.getTime())) - Math.min(...stats.stamps.map(d => d.getTime()))) / DAY) : 0;
     const confidence = n < 4 ? "none" : n >= 15 && span >= 14 ? "strong" : n >= 8 && span >= 14 ? "moderate" : "early";
+    // Where it sweats (from the logged areas) and what may sit behind it (from the logged triggers) are read separately,
+    // so a possible cause never hides the pattern the logs show.
+    const shape = a.focalShare == null ? null : a.focalShare >= 0.6 ? "focal" : a.focalShare <= 0.4 ? "wide" : "both";
+    const linked = triggers.filter(t => TRIGGER_INDEX[t.id]?.flag).map(t => ({ label: t.label, count: t.count, share: t.share }));
+    const topAreas = areas.slice(0, 3).map((x, i) => (i === 0 ? `${x.label} (${x.count} of ${n} episodes)` : `${x.label} (${x.count})`));
+    const listed = topAreas.length > 1 ? `${topAreas.slice(0, -1).join(", ")} and ${topAreas[topAreas.length - 1]}` : topAreas[0];
+    const where = !topAreas.length ? "" : `Most logged: ${listed}. ${shape === "focal" ? "These are mostly the classic focal zones of primary hyperhidrosis."
+      : shape === "wide" ? "These are mostly the trunk or wider body areas, not the classic focal zones."
+      : shape === "both" ? "This mixes classic focal zones with the trunk or wider body areas." : ""}`.trim();
+    const linkedText = linked.map((l, i) => (i === 0 ? `${l.count} of ${n} episodes (${Math.round(l.share * 100)}%) were linked to ${l.label}` : `${l.count} to ${l.label}`));
+    const why = linked.length
+      ? `${linkedText.length > 1 ? `${linkedText.slice(0, -1).join(", ")} and ${linkedText[linkedText.length - 1]}` : linkedText[0]}. ${linked.length > 1 ? "These can cause sweating in their own right, so they are" : "This can cause sweating in its own right, so it is"} worth raising with a doctor.`
+      : "Some details in your logs are worth raising with a doctor.";
+    const causeTitle = shape === "focal" ? "Resembles primary focal hyperhidrosis, with an underlying cause worth checking"
+      : shape === "wide" ? "Resembles secondary hyperhidrosis, worth checking for an underlying cause"
+      : shape === "both" ? "Mixed focal and trunk pattern, worth checking for an underlying cause" : "Worth checking for an underlying cause";
     const T: Record<string, [string, string]> = {
       too_early: ["Keep logging", "A first pattern reading unlocks at 4 episodes."],
-      primary_like: ["Resembles primary focal hyperhidrosis", "Your logs fit the usual primary pattern. Only a doctor can confirm it."],
-      check_cause: ["Worth checking for an underlying cause", "Some details in your logs are worth raising with a doctor. This is common, and often very treatable."],
-      mixed: ["Mixed signals so far", "Some details fit primary, others are worth a closer look. Keep logging."],
-      unclear: ["No clear lean yet", "Your logs do not point clearly either way yet."],
+      primary_like: ["Resembles primary focal hyperhidrosis", `Your logs fit the usual primary pattern. Only a doctor can confirm it.${linked.length ? ` ${why}` : ""}`],
+      check_cause: [causeTitle, `${why} This is common, and often very treatable. Only a doctor can confirm the cause.`],
+      mixed: ["Mixed signals so far", `Some details fit primary, others are worth a closer look. Keep logging.${linked.length ? ` ${why}` : ""}`],
+      unclear: ["No clear lean yet", `Your logs do not point clearly either way yet.${linked.length ? ` ${why}` : ""}`],
     };
-    pattern = { lean: a.lean, confidence, title: plain(T[a.lean][0]), body: T[a.lean][1], support: a.support.slice(0, 2), flags: a.flags.slice(0, 2) };
+    const sentence = (x: string) => { const t = plain(x).trim(); return `${t.charAt(0).toUpperCase()}${t.slice(1)}${/[.!?]$/.test(t) ? "" : "."}`; };
+    const review = [
+      ...linked.map(l => `${l.label} was selected in ${l.count} of ${n} episodes (${Math.round(l.share * 100)}%).`),
+      ...a.flags.filter(f => !/^you linked this episode/i.test(f)).map(sentence),
+    ];
+    pattern = { lean: a.lean, confidence, title: a.lean === "check_cause" ? T[a.lean][0] : plain(T[a.lean][0]), body: T[a.lean][1], support: a.support.slice(0, 2), flags: a.flags.slice(0, 2), where, linked, review };
     if (n < 4) pattern.lean = "too_early";
   }
 

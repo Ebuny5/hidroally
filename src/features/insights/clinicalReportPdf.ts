@@ -114,7 +114,7 @@ export function buildReportContent(args: { rows: any[]; patient: PatientInfo; pr
   });
   selfCare.push("If a prescription or clinical-strength topical is already in use, moisturise treated areas on non-treatment nights to protect the skin barrier.");
 
-  const guide = buildGuide({ areas: vm.areas, grade: vm.typical, lean: vm.pattern.lean });
+  const guide = buildGuide({ areas: vm.areas, grade: vm.typical, lean: vm.pattern.lean, n: vm.n, linked: vm.pattern.linked, review: vm.pattern.review });
 
   const facts = [
     `${vm.n} flare-up episodes and ${vm.dry.total} dry days logged between ${fmtDate(first)} and ${fmtDate(last)}.`,
@@ -125,7 +125,7 @@ export function buildReportContent(args: { rows: any[]; patient: PatientInfo; pr
     ...reviewPoints,
   ];
   const notCaptured = ["Age when sweating started", "Family history of heavy sweating", "Regular medicines, supplements and health conditions", "Pregnancy or breastfeeding status", "Treatments already tried and their results", "Sweating during sleep (only inferred from logged times)"];
-  const discuss = guide.areas.map(a => `${a.title}: ${a.options.map(o => o.name).join("; ")}.`);
+  const discuss = [...guide.areas, ...(guide.review ? [guide.review] : [])].map(a => `${a.title}: ${a.options.map(o => o.name).join("; ")}.`);
 
   return {
     patient: args.patient, reportDate: fmtDate(now), reportId: `HA-${Math.floor(now.getTime() / 1000).toString(36).toUpperCase()}`,
@@ -222,8 +222,9 @@ export function renderClinicalReport(c: ReportContent): jsPDF {
   banner("For discussion with a dermatologist. Not for self-treatment. AI-generated from the patient's logs. These are options to talk through, not prescriptions.", AMBER);
   para(c.guide.tier);
   const shown = new Set<string>();
-  c.guide.areas.forEach(a => {
+  [...c.guide.areas, ...(c.guide.review ? [c.guide.review] : [])].forEach(a => {
     need(60); para(a.title, { size: 11, bold: true, color: TEAL, gap: 2 }); para(a.intro, { size: 9.5, color: GREY, gap: 3 });
+    if (a === c.guide.review && c.guide.reviewPoints.length) bullets(c.guide.reviewPoints);
     const repeats = a.options.filter(o => shown.has(o.name));
     a.options.filter(o => !shown.has(o.name)).forEach((o, i) => {
       shown.add(o.name); need(60);

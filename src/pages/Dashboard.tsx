@@ -16,7 +16,7 @@ import { useEngagement } from "@/hooks/useEngagement";
 import { buildInsightsViewModel } from "@/features/insights/insightsAnalytics";
 import { hdssRound } from "@/features/insights/insightEngine";
 import {
-  buildBuckets, buildCalendar, describeRow, summaryItems, timeGrid, TIME_ROWS, GRADE_COLOR, GRADE_NAME, DRY_COLOR,
+  buildBuckets, buildCalendar, describeRow, summaryItems, timeGrid, timeHighlights, TIME_ROWS, GRADE_COLOR, GRADE_NAME, DRY_COLOR,
   type Bucket, type CalCell, type Period,
 } from "@/features/insights/analyticsSeries";
 import { Bar, Line, Rectangle, ComposedChart, AreaChart, Area, XAxis, YAxis, Tooltip, ResponsiveContainer, PieChart, Pie, Cell, Sector, RadarChart, PolarAngleAxis, PolarRadiusAxis, Radar } from "recharts";
@@ -111,7 +111,7 @@ function OverviewTile({ label, value, text, format = String, sub, from, delay }:
   return (
     <motion.div
       data-testid="overview-tile"
-      className="analytics-overview-tile rounded-2xl p-3 text-center grid grid-rows-[2rem_2.75rem_minmax(2rem,auto)] items-center"
+      className="analytics-overview-tile rounded-2xl p-3 text-center grid grid-rows-[auto_1fr_auto] gap-1.5 items-center"
       style={{ background: "var(--care-tone-66)", border: "1px solid var(--care-tone-67)" }}
       initial={reduced ? false : { opacity: 0, ...from }}
       whileInView={{ opacity: 1, x: 0, y: 0 }}
@@ -120,7 +120,7 @@ function OverviewTile({ label, value, text, format = String, sub, from, delay }:
       transition={{ duration: 0.65, ease: "easeOut", delay }}
     >
       <p className="analytics-overview-label text-[11px] uppercase tracking-normal font-bold leading-4">{label}</p>
-      <p className={`analytics-overview-value font-bold leading-tight ${text != null || label === "Typical Severity" ? "text-xl sm:text-2xl" : "text-2xl sm:text-3xl"}`}>{text ?? (value == null ? "—" : format(shown))}</p>
+      <p className={`analytics-overview-value font-bold leading-tight ${text != null || label === "Typical Severity" ? "analytics-overview-value-text" : "analytics-overview-value-number"}`}>{text ?? (value == null ? "—" : format(shown))}</p>
       <p className="analytics-overview-label text-[11px] font-medium leading-4 whitespace-normal">{sub}</p>
     </motion.div>
   );
@@ -560,7 +560,7 @@ function Donut({ items, onPick }: { items: { label: string; count: number; color
 
   const data = items.map((it, i) => ({ name: it.label, value: it.count, color: it.color, index: i }));
   return (
-    <div ref={ref} data-testid="areas-pie" className="w-full h-[280px] flex items-center justify-center">
+    <div ref={ref} data-testid="areas-pie" className="w-full flex items-center justify-center" style={{ height: CHART_HEIGHT }}>
       <ResponsiveContainer width="100%" height="100%">
         <PieChart>
           {(isVisible || reduced) && <Pie
@@ -570,7 +570,7 @@ function Donut({ items, onPick }: { items: { label: string; count: number; color
             cx="50%"
             cy="50%"
             innerRadius={0}
-            outerRadius={115}
+            outerRadius={CHART_RADIUS}
             paddingAngle={2}
             isAnimationActive={false}
             activeIndex={data.map((_, index) => index)}
@@ -622,68 +622,10 @@ function RadarTooltip({ active, payload }: { active?: boolean; payload?: any[] }
 }
 
 
-const RADAR_FONT = "'Plus Jakarta Sans', sans-serif";
-const RADAR_LABEL_GAP = 6;
-
-const radarLabelLines = (labelText: string): string[] => {
-  if (labelText === "Exercise / Exertion") return ["Exercise /", "Exertion"];
-  const words = labelText.split(" ");
-  return words.length === 2 ? words : [labelText];
-};
-
-let radarMeasure: CanvasRenderingContext2D | null | undefined;
-const radarLabelWidth = (lines: string[]) => {
-  if (radarMeasure === undefined) {
-    radarMeasure = typeof document === "undefined" ? null : document.createElement("canvas").getContext("2d");
-    if (radarMeasure) radarMeasure.font = `700 11px ${RADAR_FONT}`;
-  }
-  return Math.max(...lines.map(l => (radarMeasure ? radarMeasure.measureText(l).width * 1.04 : l.length * 6.2)));
-};
-
-// A corner counts as a side corner when it sits left or right of centre and not in the lower half.
-const isSideCorner = (sin: number, cos: number) => Math.abs(sin) > 0.15 && cos > -0.1;
-
-// The web is as large as the card allows while every side label still fits beside its corner.
-const radarRadius = (labels: string[], width: number) => {
-  let radius = Math.min(112, (width - 80) / 2);
-  labels.forEach((label, i) => {
-    const angle = (2 * Math.PI * i) / labels.length;
-    const sin = Math.sin(angle), cos = Math.cos(angle);
-    if (!isSideCorner(sin, cos)) return;
-    const room = width / 2 - 2 - RADAR_LABEL_GAP - radarLabelWidth(radarLabelLines(label));
-    radius = Math.min(radius, room / Math.abs(sin));
-  });
-  return Math.max(48, radius);
-};
-
-const renderPolarTick = ({ payload, x, y, cx, cy, width, radius }: any) => {
-  const labelText = payload.value;
-  const lines = radarLabelLines(labelText);
-  const centreX = cx ?? width / 2, centreY = cy ?? 160;
-  const dx = x - centreX, dy = centreY - y;
-  const reach = Math.hypot(dx, dy) || 1;
-  const sin = dx / reach, cos = dy / reach;
-  const fill = "var(--care-blueGray-900)";
-  if (isSideCorner(sin, cos)) {
-    // Side corners: the label starts just outside the corner and reads away from the web,
-    // centred on the corner's own height, so it sits at the edge like the top and bottom labels.
-    const dir = dx > 0 ? 1 : -1;
-    const cornerX = centreX + radius * sin, cornerY = centreY - radius * cos;
-    const firstBaseline = cornerY + 4 - (lines.length - 1) * 7.5;
-    return (
-      <text data-radar-label={labelText} textAnchor={dir > 0 ? "start" : "end"} fill={fill} fontSize={11} fontWeight={700} fontFamily={RADAR_FONT}>
-        {lines.map((l: string, i: number) => <tspan key={l} x={cornerX + dir * RADAR_LABEL_GAP} y={firstBaseline + i * 15}>{l}</tspan>)}
-      </text>
-    );
-  }
-  const below = y > centreY;
-  const firstBaseline = below ? y + 20 : y - 8 - (lines.length - 1) * 15;
-  return (
-    <text data-radar-label={labelText} textAnchor="middle" fill={fill} fontSize={11} fontWeight={700} fontFamily={RADAR_FONT}>
-      {lines.map((l: string, i: number) => <tspan key={l} x={Math.max(48, Math.min(width - 48, x))} y={firstBaseline + i * 15}>{l}</tspan>)}
-    </text>
-  );
-};
+// The web is drawn at the same size as the Affected areas pie beside it; the trigger names live in the
+// cards below and in the tap/hover reading, so nothing is written at the corners.
+const CHART_RADIUS = 115, CHART_HEIGHT = 280;
+const radarRadius = (width: number) => Math.max(48, Math.min(CHART_RADIUS, (width - 24) / 2));
 
 const renderRadarDot = (props: any) => {
   const { cx, cy, index } = props;
@@ -698,13 +640,14 @@ const renderRadarDot = (props: any) => {
 
 /** Each corner owns three V-shaped ring pieces; neighbours meet at each edge midpoint. */
 function RadarCornerWeb({ count, radius, width }: { count: number; radius: number; width: number }) {
+  const cy = CHART_HEIGHT / 2;
   const point = (i: number, scale: number) => {
     const angle = 2 * Math.PI * i / count;
-    return [width / 2 + radius * scale * Math.sin(angle), 160 - radius * scale * Math.cos(angle)];
+    return [width / 2 + radius * scale * Math.sin(angle), cy - radius * scale * Math.cos(angle)];
   };
   const cornerOrder = [1, count - 1, 2, count - 2, 0].filter((v, i, arr) => v >= 0 && v < count && arr.indexOf(v) === i);
   return (
-    <svg className="radar-corner-web absolute inset-0 pointer-events-none" width="100%" height="320" viewBox={`0 0 ${width} 320`} aria-hidden="true">
+    <svg className="radar-corner-web absolute inset-0 pointer-events-none" width="100%" height={CHART_HEIGHT} viewBox={`0 0 ${width} ${CHART_HEIGHT}`} aria-hidden="true">
       {Array.from({ length: count }, (_, corner) => {
         const order = cornerOrder.indexOf(corner);
         const tip = point(corner, 1);
@@ -717,7 +660,7 @@ function RadarCornerWeb({ count, radius, width }: { count: number; radius: numbe
               d={`M ${start.join(' ')} L ${here.join(' ')} L ${end.join(' ')}`}
               style={{ animationDelay: `${350 + order * 1050 + ring * 200}ms` }} />;
           })}
-          <path className="radar-corner-piece" pathLength={1} d={`M ${width / 2} 160 L ${tip.join(' ')}`}
+          <path className="radar-corner-piece" pathLength={1} d={`M ${width / 2} ${cy} L ${tip.join(' ')}`}
             style={{ animationDelay: `${650 + order * 1050}ms` }} />
         </g>;
       })}
@@ -757,10 +700,10 @@ function TriggerRadar({ triggers, onPick }: { triggers: any[]; onPick: (t: any) 
     };
   });
 
-  const radius = radarRadius(data.map(d => d.subject), chartWidth);
+  const radius = radarRadius(chartWidth);
 
   return (
-    <div className="space-y-4 mt-2 mb-3">
+    <div className="space-y-4 mt-2 mb-3 lg:flex-1 lg:flex lg:flex-col">
 
       <svg style={{ height: 0, width: 0, position: "absolute" }}>
         <defs>
@@ -773,12 +716,14 @@ function TriggerRadar({ triggers, onPick }: { triggers: any[]; onPick: (t: any) 
       <div
         ref={containerRef}
         data-testid="trigger-radar"
-        className={`relative -mx-4 sm:mx-0 h-[320px] ${isVisible ? "trigger-radar-enter" : reduced ? "" : "opacity-0"}`}
+        role="img"
+        aria-label={`Trigger web: ${data.map(d => `${d.subject} ${d.value}%`).join(", ")}`}
+        className={`relative h-[280px] shrink-0 ${isVisible ? "trigger-radar-enter" : reduced ? "" : "opacity-0"}`}
       >
         <RadarCornerWeb count={data.length} radius={radius} width={chartWidth} />
         <ResponsiveContainer width="100%" height="100%" onResize={(width) => setChartWidth(width)}>
-          <RadarChart cx="50%" cy="50%" outerRadius={radius} data={data} margin={{ top: 20, right: 8, bottom: 20, left: 8 }}>
-            <PolarAngleAxis dataKey="subject" tick={(props) => renderPolarTick({ ...props, width: chartWidth, radius })} />
+          <RadarChart cx="50%" cy="50%" outerRadius={radius} data={data} margin={{ top: 0, right: 0, bottom: 0, left: 0 }}>
+            <PolarAngleAxis dataKey="subject" tick={false} axisLine={false} />
             <PolarRadiusAxis angle={30} domain={[0, 100]} tickCount={5} tick={false} axisLine={false} />
             <Radar
               name="Triggers"
@@ -793,22 +738,22 @@ function TriggerRadar({ triggers, onPick }: { triggers: any[]; onPick: (t: any) 
           </RadarChart>
         </ResponsiveContainer>
       </div>
-      <div className="grid grid-cols-2 sm:grid-cols-3 gap-2.5 pt-1">
-        {triggers.slice(0, 5).map((t, idx) => {
+      <div data-testid="trigger-cards" className="grid grid-cols-2 gap-3 pt-1 lg:flex-1 lg:auto-rows-fr">
+        {triggers.slice(0, 5).map((t, idx, all) => {
           const col = TRIGGER_COLORS[idx % TRIGGER_COLORS.length];
           const sharePct = Math.round(t.share * 100);
           let lbl = t.label;
           if (/^high\s+umidity$/i.test(lbl) || lbl === "High umidity") lbl = "High Humidity";
           return (
-            <Enter key={t.id} from={CARD_FROM[idx % 4]} delay={0.1 + idx * 0.08} className="flex">
+            <Enter key={t.id} from={CARD_FROM[idx % 4]} delay={0.1 + idx * 0.08} className={`flex ${all.length % 2 === 1 && idx === all.length - 1 ? "col-span-2" : ""}`}>
             <Button variant="care"
               onClick={() => onPick(t)}
-              className="w-full text-left p-3 rounded-xl border border-[var(--care-teal-100)] bg-[var(--care-tone-17)] hover:bg-[var(--care-tone-18)] transition-all shadow-xs flex items-center gap-2.5 cursor-pointer"
+              className="w-full text-left px-4 py-3 rounded-2xl border border-[var(--care-teal-100)] bg-[var(--care-tone-17)] hover:bg-[var(--care-tone-18)] transition-all shadow-sm flex items-center gap-3 cursor-pointer"
             >
               <span className="w-3.5 h-3.5 rounded-full shrink-0 shadow-xs" style={{ background: col }} />
               <div className="min-w-0 flex-1">
-                <p className="text-xs font-bold whitespace-normal leading-tight" style={{ color: INK, fontFamily: "'Plus Jakarta Sans', sans-serif" }}>{lbl}</p>
-                <p className="text-[11px] mt-0.5" style={{ color: MUTED }}>{plural(t.count, "episode")} · {sharePct}%</p>
+                <p className="text-xs lg:text-[15px] font-bold whitespace-normal leading-tight" style={{ color: INK, fontFamily: "'Plus Jakarta Sans', sans-serif" }}>{lbl}</p>
+                <p className="text-[11px] lg:text-sm mt-0.5 lg:mt-1" style={{ color: MUTED }}>{plural(t.count, "episode")} · {sharePct}%</p>
               </div>
             </Button>
             </Enter>
@@ -820,7 +765,14 @@ function TriggerRadar({ triggers, onPick }: { triggers: any[]; onPick: (t: any) 
 }
 
 // ── Recharts Multi-layered Smooth Area Chart for Time of Day & Weekdays ──
-function TimeAreaChart({ grid }: { grid: any }) {
+function TimeAreaChart({ grid, last14 }: { grid: any; last14: number }) {
+  const highlights = timeHighlights(grid);
+  const named = (h: { names: string[]; count: number }) => (h.names.length === 1 ? h.names[0] : h.names.length === 2 ? h.names.join(" and ") : "No single one stands out");
+  const facts = [
+    { label: "Busiest day", value: named(highlights.day), sub: plural(highlights.day.count, "episode") + (highlights.day.names.length === 2 ? " each" : "") },
+    { label: "Most common time of day", value: named(highlights.part), sub: `${plural(highlights.part.count, "episode")}${highlights.part.names.length === 2 ? " each" : ""} · ${pct(highlights.part.count / Math.max(1, grid.timed))} of timed episodes` },
+    { label: "Busiest single slot", value: named(highlights.slot), sub: plural(highlights.slot.count, "episode") + (highlights.slot.names.length === 2 ? " each" : "") },
+  ];
   const reduced = useReducedMotion();
   const [isVisible, setIsVisible] = useState(false);
   const ref = useRef<HTMLDivElement>(null);
@@ -856,6 +808,9 @@ function TimeAreaChart({ grid }: { grid: any }) {
 
   return (
     <div ref={ref} className="space-y-3">
+      <p data-testid="time-scope" className="mx-auto w-fit max-w-full text-center text-xs font-semibold px-3 py-1.5 rounded-full bg-[var(--care-tone-19)] border border-[var(--care-blueGray-200)]" style={{ color: INK }}>
+        All-time pattern · {plural(grid.timed, "timed episode")} · the numbers are episode counts, not clock times
+      </p>
       <svg style={{ height: 0, width: 0, position: "absolute" }}>
         <defs>
           {TIME_COLORS.map(t => (
@@ -872,6 +827,8 @@ function TimeAreaChart({ grid }: { grid: any }) {
             <XAxis dataKey="day" stroke={MUTED} tick={{ fontSize: 11, fill: MUTED }} tickLine={false} />
             <YAxis stroke={MUTED} tick={{ fontSize: 11, fill: MUTED }} tickLine={false} allowDecimals={false} />
             <Tooltip
+              labelFormatter={(day) => `${WEEKDAYS[weekdays.indexOf(String(day))] ?? day}s · all your logs`}
+              formatter={(value, name) => [plural(Number(value), "episode"), name]}
               contentStyle={{ background: "var(--care-paper)", borderRadius: "16px", border: "1px solid var(--care-blueGray-200)", boxShadow: "0 10px 25px var(--care-tone-61)", padding: "10px 14px" }}
             />
             {(isVisible || reduced) && TIME_COLORS.map((t, i) => (
@@ -900,6 +857,20 @@ function TimeAreaChart({ grid }: { grid: any }) {
           </div>
         ))}
       </div>
+      <div data-testid="time-facts" className="grid grid-cols-1 sm:grid-cols-3 gap-3 pt-2">
+        {facts.map((f, i) => (
+          <Enter key={f.label} from={CARD_FROM[i % 4]} delay={i * 0.1} className="rounded-2xl bg-[var(--care-tone-19)] border border-[var(--care-blueGray-200)] p-4 text-center">
+            <p className="text-xs font-semibold" style={{ color: TONE.violet }}>{f.label}</p>
+            <p className="text-[17px] font-semibold leading-snug mt-1" style={{ color: INK }}>{f.value}</p>
+            <p className="text-xs mt-1" style={{ color: MUTED }}>{f.sub}</p>
+          </Enter>
+        ))}
+      </div>
+      <p data-testid="time-recent" className="text-sm text-center" style={{ color: MUTED }}>
+        {last14 > 0
+          ? `${plural(last14, "episode")} in the last 14 days. They are shown here together with all your earlier logs.`
+          : "No episodes in the last 14 days. This chart still shows the pattern from your earlier logs."}
+      </p>
     </div>
   );
 }
@@ -937,6 +908,11 @@ const Dashboard = () => {
   const cal = useMemo(() => buildCalendar(rows), [rows]);
   const grid = useMemo(() => timeGrid(rows), [rows]);
   useEffect(() => { setSel(null); }, [period]);
+  const readingRef = useRef<HTMLDivElement>(null);
+  useEffect(() => {
+    if (sel === null) return;
+    readingRef.current?.scrollIntoView({ block: "nearest", behavior: reducedMotion ? "auto" : "smooth" });
+  }, [sel, selKind, reducedMotion]);
 
   const firstName = String((profile as any)?.display_name || user?.email?.split("@")[0] || "Warrior").split(" ")[0];
   const shell = (children: React.ReactNode) => (
@@ -1022,9 +998,9 @@ const Dashboard = () => {
           <h2 className="analytics-overview-label text-lg sm:text-xl font-bold leading-snug">{firstName}&apos;s Health Overview</h2>
           <p className="analytics-overview-value text-sm font-bold mt-2 leading-5">Based on {vm.n} logged episodes and {vm.dry.total} dry days.</p>
         </div>
-        <div className="w-full grid grid-cols-2 sm:grid-cols-4 gap-3 pt-3 border-t border-[var(--care-tone-27)] relative z-10">
+        <div className="w-full grid grid-cols-2 lg:grid-cols-4 gap-3 pt-3 border-t border-[var(--care-tone-27)] relative z-10">
           <OverviewTile label="Episodes" value={vm.n} format={String} sub="Logged so far" from={{ x: -40 }} delay={0.35} />
-          <OverviewTile label="Typical Severity" value={vm.typical || null} format={(n) => `HDSS ${n}`} sub={range ?? (vm.typical ? GRADE_NAME[vm.typical - 1] : "Not rated")} from={{ y: 36 }} delay={0.5} />
+          <OverviewTile label="Typical Severity" value={vm.typical || null} format={(n) => `HDSS\u00A0${n}`} sub={range ?? (vm.typical ? GRADE_NAME[vm.typical - 1] : "Not rated")} from={{ y: 36 }} delay={0.5} />
           <OverviewTile label="Peak Time" text={vm.peak?.short ?? "Not yet clear"} sub={vm.peak ? vm.peak.label.replace(`${vm.peak.short} (`, "").replace(")", "") : "No clear time pattern"} from={{ y: 36 }} delay={0.65} />
           <OverviewTile label="Dry Days" value={vm.dry.total} format={String} sub={vm.dry.streak > 0 ? `${vm.dry.streak}-day streak` : "No streak"} from={{ x: 40 }} delay={0.8} />
         </div>
@@ -1054,20 +1030,9 @@ const Dashboard = () => {
               else { setSel(i); setSelKind("severity"); }
             }}
           />
-          <div className="grid grid-cols-2 gap-2 mt-3">
-            {GRADE_NAME.map((n, i) => (
-              <Enter as="span" key={n} from={LEGEND_FROM[i % 4]} delay={i * 0.1} className="grid min-w-0 min-h-[72px] grid-cols-[12px_minmax(0,1fr)] grid-rows-[16px_32px] content-center gap-x-2 gap-y-1 text-xs font-medium px-3 py-2 rounded-full bg-[var(--care-tone-19)] border border-[var(--care-teal-100)]">
-                <span className="col-start-1 row-start-2 w-3 h-3 self-end mb-0.5 rounded-sm" style={{ background: GRADE_COLOR[i] }} />
-                <span className="col-start-2 row-start-1 font-semibold whitespace-nowrap leading-4">HDSS {i + 1}</span>
-                <span className="col-start-2 row-start-2 flex items-end leading-4">{n}</span>
-              </Enter>
-            ))}
-            <Enter as="span" from={{ x: -24 }} delay={0.4} className="flex min-w-0 items-center gap-1.5 text-xs font-medium px-2.5 py-2 rounded-full bg-[var(--care-tone-19)] border border-[var(--care-teal-100)]"><span className="w-3 h-3 shrink-0 rounded-sm" style={{ background: DRY_COLOR }} /><span>Dry days</span></Enter>
-            <Enter as="span" from={{ x: 24 }} delay={0.5} className="flex min-w-0 items-center gap-1.5 text-xs font-medium px-2.5 py-2 rounded-full bg-[var(--care-tone-30)] border border-[var(--care-purple-200)] text-[color:var(--care-purple-900)]"><span className="w-3 h-3 shrink-0 rounded-full bg-[var(--care-purple-600)]" /><span>Avg severity line</span></Enter>
-          </div>
-
+          {/* The reading for a tapped bar or dot opens right under the chart, where the tap happened. */}
           {selB && selKind === "severity" && (
-            <div className="mt-4 rounded-2xl bg-[var(--care-tone-30)] border border-[var(--care-purple-200)] p-4">
+            <div ref={readingRef} data-testid="chart-reading" className="mt-3 scroll-mt-24 rounded-2xl bg-[var(--care-tone-30)] border border-[var(--care-purple-200)] p-4">
               <div className="flex items-start justify-between gap-2 mb-2">
                 <div>
                   <p className="text-xs font-semibold uppercase tracking-normal text-[color:var(--care-purple-700)]">Average severity reading</p>
@@ -1092,7 +1057,7 @@ const Dashboard = () => {
           )}
 
           {selB && selKind === "bars" && (
-            <div className="mt-4 rounded-2xl bg-[var(--care-tone-28)] p-3.5">
+            <div ref={readingRef} data-testid="chart-reading" className="mt-3 scroll-mt-24 rounded-2xl bg-[var(--care-tone-28)] p-3.5">
               <div className="flex items-start justify-between gap-2 mb-2">
                 <div><p className="font-semibold text-lg" style={{ fontFamily: DISPLAY }}>{cap(selB.full)}</p>
                   <p className="text-sm" style={{ color: MUTED }}>{plural(selB.count, "episode")}{selB.dry ? ` · ${plural(selB.dry, "dry day")}` : ""}</p></div>
@@ -1104,6 +1069,18 @@ const Dashboard = () => {
               </ul>
               {selB.rows.length > 8 && <p className="text-sm mt-2" style={{ color: MUTED }}>Showing the first 8 of {selB.rows.length} entries.</p>}
             </div>)}
+
+          <div className="grid grid-cols-2 gap-2 mt-3">
+            {GRADE_NAME.map((n, i) => (
+              <Enter as="span" key={n} from={LEGEND_FROM[i % 4]} delay={i * 0.1} className="grid min-w-0 min-h-[72px] grid-cols-[12px_minmax(0,1fr)] grid-rows-[16px_32px] content-center gap-x-2 gap-y-1 text-xs font-medium px-3 py-2 rounded-full bg-[var(--care-tone-19)] border border-[var(--care-teal-100)]">
+                <span className="col-start-1 row-start-2 w-3 h-3 self-end mb-0.5 rounded-sm" style={{ background: GRADE_COLOR[i] }} />
+                <span className="col-start-2 row-start-1 font-semibold whitespace-nowrap leading-4">HDSS {i + 1}</span>
+                <span className="col-start-2 row-start-2 flex items-end leading-4">{n}</span>
+              </Enter>
+            ))}
+            <Enter as="span" from={{ x: -24 }} delay={0.4} className="flex min-w-0 items-center gap-1.5 text-xs font-medium px-2.5 py-2 rounded-full bg-[var(--care-tone-19)] border border-[var(--care-teal-100)]"><span className="w-3 h-3 shrink-0 rounded-sm" style={{ background: DRY_COLOR }} /><span>Dry days</span></Enter>
+            <Enter as="span" from={{ x: 24 }} delay={0.5} className="flex min-w-0 items-center gap-1.5 text-xs font-medium px-2.5 py-2 rounded-full bg-[var(--care-tone-30)] border border-[var(--care-purple-200)] text-[color:var(--care-purple-900)]"><span className="w-3 h-3 shrink-0 rounded-full bg-[var(--care-purple-600)]" /><span>Avg severity line</span></Enter>
+          </div>
 
           <Enter from={{ y: 28, scale: 0.96 }} delay={0.15} className="mt-4 rounded-2xl bg-[var(--care-tone-19)] border border-[var(--care-teal-100)] p-4 text-center">
             <p className="flex items-center justify-center gap-2 text-xs font-semibold mb-2" style={{ color: "var(--care-teal-700)" }}><Sparkles className="h-4 w-4" />Summary</p>
@@ -1125,8 +1102,8 @@ const Dashboard = () => {
         </Panel>
 
         {/* Row 2 Left: Your triggers */}
-        <Panel entrance="left" style={{ background: "var(--care-tone-72)", border: "1px solid var(--care-tone-73)" }}>
-          <Title sub={vm.leader ? `${vm.leader.label} is your most consistent trigger. Tap a vertex or pill for details.` : "No single trigger clearly leads yet. Tap for details."}>Your triggers</Title>
+        <Panel entrance="left" className="lg:flex lg:flex-col" style={{ background: "var(--care-tone-72)", border: "1px solid var(--care-tone-73)" }}>
+          <Title sub={vm.leader ? `${vm.leader.label} is your most consistent trigger. Tap a corner or a card for details.` : "No single trigger clearly leads yet. Tap a corner or a card for details."}>Your triggers</Title>
           <TriggerRadar triggers={vm.triggers} onPick={openTrigger} />
           {vm.n < 10 && <p className="text-sm mt-3" style={{ color: MUTED }}>Log {10 - vm.n} more episodes to unlock deeper trigger insights.</p>}
         </Panel>
@@ -1149,9 +1126,9 @@ const Dashboard = () => {
 
       {/* Row 3 Full Width: When it happened */}
       <Panel className="col-span-full" style={{ background: "var(--care-tone-76)", border: "1px solid var(--care-tone-77)" }}>
-        <Title sub={grid.timed >= 10 ? "Smooth multi-layered trends across days of the week by time of day." : `Unlocks at 10 episodes with a time (you have ${grid.timed})`}>When it happened</Title>
+        <Title sub={grid.timed >= 10 ? "Every episode you have logged with a time, grouped by weekday and time of day. This is your whole history, not only the last 14 days." : `Unlocks at 10 episodes with a time (you have ${grid.timed})`}>When it happened</Title>
         {grid.timed >= 10 ? (
-          <TimeAreaChart grid={grid} />
+          <TimeAreaChart grid={grid} last14={vm.trend.last14} />
         ) : <div className="h-20 rounded-2xl bg-[var(--care-tone-34)] flex items-center justify-center text-[15px]" style={{ color: MUTED }}>Log the time of your episodes to see this.</div>}
       </Panel>
 

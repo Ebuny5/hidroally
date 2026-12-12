@@ -100,6 +100,23 @@ export function timeGrid(rows: any[]) {
   return { grid, timed, max: Math.max(1, ...grid.flat()) };
 }
 
+const WEEKDAY_NAMES = ["Monday", "Tuesday", "Wednesday", "Thursday", "Friday", "Saturday", "Sunday"];
+export interface TimeHighlight { names: string[]; count: number }
+/**
+ * The busiest weekday, part of the day and single slot in the "When it happened" grid.
+ * Covers every timed episode ever logged. Ties are all returned, so nothing is named the busiest by accident.
+ */
+export function timeHighlights(g: { grid: number[][]; timed: number }): { day: TimeHighlight; part: TimeHighlight; slot: TimeHighlight } {
+  const best = (values: number[], names: string[]): TimeHighlight => {
+    const count = Math.max(0, ...values);
+    return { count, names: count ? names.filter((_, i) => values[i] === count) : [] };
+  };
+  const byDay = WEEKDAY_NAMES.map((_, ci) => g.grid.reduce((s, row) => s + row[ci], 0));
+  const byPart = g.grid.map(row => row.reduce((s, c) => s + c, 0));
+  const slotNames = g.grid.flatMap((_, ri) => WEEKDAY_NAMES.map(d => `${d} ${TIME_ROWS[ri].toLowerCase()}`));
+  return { day: best(byDay, WEEKDAY_NAMES), part: best(byPart, TIME_ROWS), slot: best(g.grid.flat(), slotNames) };
+}
+
 export interface SummaryItem { label: string; value: string; tone: "teal" | "violet" | "pink" | "green" | "amber" }
 /** Summary as labelled lines. Whole grades only, no treatment advice. */
 export function summaryItems(b: Bucket[], period: Period): SummaryItem[] {
