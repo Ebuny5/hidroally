@@ -39,3 +39,6 @@
 - The Care Guide playbook builds its pages from guide.areas, then guide.review, then the checklist (rules in src/features/insights/AGENTS.md) — fixed body-area pages showed users areas they never logged.
 - Analytics overview values wrap only between whole words (container-query sizes in index.css); a tapped bar or dot reading renders between the chart and its legend — mid-word breaks and readings below the fold confused laptop users.
 - "When it happened" covers every timed episode and says so in its tooltip, scope line and timeHighlights cards — counts were read as clock times and as a 14-day view.
+
+- Share clinical helpers; confirm saved rows.
+- Welcome uses profile/logs, not age.

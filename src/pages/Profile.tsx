@@ -8,6 +8,7 @@ import { Edit, Calendar, ArrowRight, Camera, Upload, Check, X, Pencil } from "lu
 import { useAuth } from "@/contexts/AuthContext";
 import { useNavigate } from "react-router-dom";
 import { useProfile } from "@/hooks/useProfile";
+import ClinicalProfileSection from "@/components/profile/ClinicalProfileSection";
 import { useEpisodes } from "@/hooks/useEpisodes";
 import { buildInsightsViewModel } from "@/features/insights/insightsAnalytics";
 import { consistency } from "@/features/insights/analyticsSeries";
@@ -60,7 +61,7 @@ const StatCard = ({
 // ── Main Component ──────────────────────────────────────────────────────────
 const Profile = () => {
   const { toast } = useToast();
-  const { user, signOut } = useAuth();
+  const { user, signOut, loading: authLoading } = useAuth();
   const navigate = useNavigate();
   const { profile, loading: profileLoading, updateProfile } = useProfile();
   const { episodes } = useEpisodes();
@@ -292,7 +293,7 @@ const Profile = () => {
   };
 
   // ── Derived ───────────────────────────────────────────────────────────────
-  if (profileLoading) {
+  if (profileLoading || authLoading) {
     return (
       <AppLayout>
         <div className="min-h-[70vh] flex flex-col items-center justify-center bg-gradient-to-br from-violet-50 to-pink-50">
@@ -694,6 +695,8 @@ const Profile = () => {
               )}
             </div>
           </div>
+
+          <ClinicalProfileSection />
 
           {/* ── CLINICAL REPORT DOWNLOAD ─────────────────────────────────── */}
           <div className="w-full bg-white rounded-3xl p-5 shadow-sm border border-slate-100 overflow-hidden mb-4">

@@ -56,7 +56,9 @@ export const useProfile = () => {
       const { error } = await supabase
         .from('profiles')
         .update(updates as any)
-        .eq('user_id', user.id);
+        .eq('user_id', user.id)
+        .select('*')
+        .single();
 
       if (error) {
         throw error;

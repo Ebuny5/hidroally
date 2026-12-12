@@ -11,12 +11,27 @@ import { useToast } from "@/hooks/use-toast";
 import { useProfile } from "@/hooks/useProfile";
 import { Sparkles, ArrowRight } from "lucide-react";
 import AppLayout from "@/components/layout/AppLayout";
+import { useQuery } from "@tanstack/react-query";
+import ClinicalProfileFields from "@/components/profile/ClinicalProfileFields";
+import { clinicalAnswersToSave, welcomeForAccount } from "@/utils/clinicalProfile";
 
 const MandatoryOnboarding = () => {
   const { profile } = useProfile();
   const { user } = useAuth();
   const navigate = useNavigate();
   const { toast } = useToast();
+
+  const { data: hasSavedLogs = false, isLoading: historyLoading } = useQuery({
+    queryKey: ['onboarding-existing-logs', user?.id],
+    enabled: !!user,
+    queryFn: async () => {
+      const { data, error } = await supabase.from('episodes').select('id').eq('user_id', user!.id).limit(1);
+      if (error) throw error;
+      return !!data?.length;
+    },
+    retry: false,
+  });
+  const welcome = welcomeForAccount(profile, hasSavedLogs);
 
   const [step, setStep] = useState<1 | 2>(1);
 
@@ -82,11 +97,7 @@ const MandatoryOnboarding = () => {
       };
 
       if (!skipStep2) {
-        if (formData.onset_bracket) payload.onset_bracket = formData.onset_bracket;
-        if (formData.family_history) payload.family_history = formData.family_history;
-        if (formData.night_sweats) payload.night_sweats = formData.night_sweats;
-        if (formData.on_medication) payload.on_medication = formData.on_medication === "yes";
-        if (formData.conditions.length) payload.conditions = formData.conditions;
+        Object.assign(payload, clinicalAnswersToSave(formData));
       }
 
       if (!profile?.display_name?.trim()) {
@@ -96,14 +107,16 @@ const MandatoryOnboarding = () => {
 
       const { error } = await supabase
         .from("profiles")
-        .upsert(payload as never, { onConflict: "user_id" });
+        .upsert(payload as never, { onConflict: "user_id" })
+        .select("user_id")
+        .single();
 
       if (!error) {
         markOnboarded(user.id);
         window.dispatchEvent(new CustomEvent("sweatsmart:profile-updated"));
         toast({
           title: "Profile setup complete ✨",
-          description: "Welcome to HidroAlly, your hyperhidrosis digital companion 😊",
+          description: `${welcome}, your hyperhidrosis digital companion 😊`,
         });
         navigate(werePermissionsAsked(user.id) ? "/home" : "/setup-profile", { replace: true });
       } else {
@@ -121,14 +134,6 @@ const MandatoryOnboarding = () => {
     }
   };
 
-  const toggleCondition = (cond: string) => {
-    setFormData(prev => {
-      const exists = prev.conditions.includes(cond);
-      if (exists) return { ...prev, conditions: prev.conditions.filter(c => c !== cond) };
-      return { ...prev, conditions: [...prev.conditions, cond] };
-    });
-  };
-
   return (
     <AppLayout isAuthenticated={true}>
       <div className="flex justify-center items-center min-h-[80vh] p-4 bg-[#E9E4FA]">
@@ -140,7 +145,7 @@ const MandatoryOnboarding = () => {
                   <Sparkles className="h-8 w-8 text-white" />
                 </div>
                 <CardTitle className="text-2xl font-black text-gray-800">
-                  Welcome to HidroAlly
+                  {historyLoading ? "HidroAlly" : welcome}
                 </CardTitle>
                 <CardDescription className="text-sm leading-relaxed text-gray-600">
                   To personalize your experience and insights, please tell us a little bit about yourself.
@@ -251,89 +256,8 @@ const MandatoryOnboarding = () => {
               </CardHeader>
 
               <CardContent className="space-y-4">
-                {/* Onset Age */}
-                <div className="space-y-1.5">
-                  <Label className="text-xs font-semibold text-gray-700">How old were you when the sweating started?</Label>
-                  <select
-                    value={formData.onset_bracket}
-                    onChange={(e) => setFormData({ ...formData, onset_bracket: e.target.value })}
-                    className="flex h-10 w-full rounded-xl border border-input bg-gray-50/50 px-3 py-2 text-xs"
-                  >
-                    <option value="">Select option</option>
-                    <option value="Childhood under 13">Childhood under 13</option>
-                    <option value="Teens 13-19">Teens 13-19</option>
-                    <option value="20-25">20-25</option>
-                    <option value="26-39">26-39</option>
-                    <option value="40 or older">40 or older</option>
-                    <option value="Not sure">Not sure</option>
-                  </select>
-                </div>
-
-                {/* Family History */}
-                <div className="space-y-1.5">
-                  <Label className="text-xs font-semibold text-gray-700">Does anyone in your family sweat a lot?</Label>
-                  <select
-                    value={formData.family_history}
-                    onChange={(e) => setFormData({ ...formData, family_history: e.target.value })}
-                    className="flex h-10 w-full rounded-xl border border-input bg-gray-50/50 px-3 py-2 text-xs"
-                  >
-                    <option value="">Select option</option>
-                    <option value="Yes">Yes</option>
-                    <option value="No">No</option>
-                    <option value="Not sure">Not sure</option>
-                  </select>
-                </div>
-
-                {/* Night Sweats */}
-                <div className="space-y-1.5">
-                  <Label className="text-xs font-semibold text-gray-700">Do you ever wake up with your clothes or bedsheets soaked?</Label>
-                  <select
-                    value={formData.night_sweats}
-                    onChange={(e) => setFormData({ ...formData, night_sweats: e.target.value })}
-                    className="flex h-10 w-full rounded-xl border border-input bg-gray-50/50 px-3 py-2 text-xs"
-                  >
-                    <option value="">Select option</option>
-                    <option value="Never">Never</option>
-                    <option value="Sometimes">Sometimes</option>
-                    <option value="Often">Often</option>
-                  </select>
-                </div>
-
-                {/* On Medication */}
-                <div className="space-y-1.5">
-                  <Label className="text-xs font-semibold text-gray-700">Do you take any regular medicine?</Label>
-                  <select
-                    value={formData.on_medication}
-                    onChange={(e) => setFormData({ ...formData, on_medication: e.target.value })}
-                    className="flex h-10 w-full rounded-xl border border-input bg-gray-50/50 px-3 py-2 text-xs"
-                  >
-                    <option value="">Select option</option>
-                    <option value="yes">Yes</option>
-                    <option value="no">No</option>
-                  </select>
-                </div>
-
-                {/* Health Conditions */}
-                <div className="space-y-1.5">
-                  <Label className="text-xs font-semibold text-gray-700">Any health conditions?</Label>
-                  <div className="flex flex-wrap gap-1.5 pt-1">
-                    {["Diabetes", "Thyroid problem", "High blood pressure", "Pregnancy or menopause", "Other", "None"].map(cond => {
-                      const isSel = formData.conditions.includes(cond);
-                      return (
-                        <button
-                          key={cond}
-                          type="button"
-                          onClick={() => toggleCondition(cond)}
-                          className={`px-3 py-1.5 rounded-xl text-xs font-medium border transition-colors ${
-                            isSel ? "bg-violet-600 text-white border-violet-600" : "bg-gray-50 text-gray-700 border-gray-200 hover:bg-gray-100"
-                          }`}
-                        >
-                          {cond}
-                        </button>
-                      );
-                    })}
-                  </div>
-                </div>
+                <ClinicalProfileFields value={formData} disabled={isSaving}
+                  onChange={answers => setFormData(prev => ({ ...prev, ...answers }))} />
 
                 <div className="pt-3 space-y-2">
                   <Button
