@@ -30,7 +30,7 @@
 - Band console colours are the band-* Tailwind colours backed by --band-* tokens in src/index.css — keeps the imported dark design inside the design system.
 - Analytics radar keeps its 0–100 domain with hidden ticks — presentation must not distort patient data.
 - Analytics card and chart entrances (bars, waves, radar, calendar, overview count-up) start on visibility and stop under reduced motion; motion is presentation-only and always ends on the true plotted values — animation must never change what the patient reads.
-- The trigger web writes no names at its corners and shares CHART_RADIUS / CHART_HEIGHT with the Affected areas pie in Dashboard.tsx; names live in the cards below and the tap reading — long names shrank the web and the two charts must match on desktop.
+- Trigger web has no corner names, shares chart height with the pie, and uses a width-capped larger radius for pentagon visual balance; fill and dots beam together without moving values — labels once shrank it.
 - Small Analytics items (legend pills, Summary, trigger cards, area rows) enter through the Enter helper in Dashboard.tsx with alternating directions, ending untransformed — keeps per-item motion consistent and reduced-motion safe.
 
 - Trigger radar draws three midpoint-to-corner ring paths per vertex in a pointer-transparent SVG over the shared Recharts coordinates; start at 65% chart visibility, then reveal the unchanged data polygon — avoids off-screen completion and preserves the domain and tooltips.

@@ -85,24 +85,18 @@ const CAUSE_REVIEW: AreaGuide = G("Checking for an underlying cause",
 
 /** The book shows at most this many area pages, most logged first. */
 export const MAX_GUIDE_AREAS = 5;
-/** A broader logged area whose page already covers these narrower ones, so they get no page of their own. */
-const COVERS: Record<string, string[]> = {
-  trunk: ["chest", "back", "upper_back", "lower_back", "abdomen", "stomach", "belly", "groin"],
-  head: ["face_scalp", "face", "scalp"],
-  face_scalp: ["face", "scalp"],
-  hands: ["palms", "fingers"],
-  feet_soles: ["toes"],
-};
-/** Most logged first; a narrower area is represented by the broadest logged area that covers it, once. */
+/** Only an already-selected Trunk page may cover subsequent torso areas. */
+const TRUNK_PARTS = new Set(["chest", "back", "upper_back", "lower_back", "abdomen", "stomach", "belly", "groin"]);
+/** Preserve Analytics order and names; never promote a lower-ranked broader area. */
 export function pickGuideAreas<T extends { key: string }>(areas: T[]): T[] {
-  const byKey = new Map(areas.map(a => [a.key, a]));
-  const broadest = (key: string): string => {
-    const up = Object.keys(COVERS).find(b => byKey.has(b) && COVERS[b].includes(key));
-    return up ? broadest(up) : key;
-  };
   const picked: T[] = [];
-  areas.forEach(a => { const rep = byKey.get(broadest(a.key))!; if (!picked.includes(rep)) picked.push(rep); });
-  return picked.slice(0, MAX_GUIDE_AREAS);
+  for (const area of areas) {
+    if (picked.some(a => a.key === area.key)) continue;
+    if (picked.some(a => a.key === "trunk") && TRUNK_PARTS.has(area.key)) continue;
+    picked.push(area);
+    if (picked.length === MAX_GUIDE_AREAS) break;
+  }
+  return picked;
 }
 const listNames = (xs: string[]) => (xs.length > 1 ? `${xs.slice(0, -1).join(", ")} and ${xs[xs.length - 1]}` : xs[0] ?? "");
 

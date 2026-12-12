@@ -655,6 +655,14 @@ body {
   animation: radarDotBeam 2200ms ease-out infinite;
 }
 .radar-dot-core { animation: radarDotGlow 2200ms ease-in-out infinite; }
+/* Pulse radiance only: coordinates, frequency and the entrance timing stay unchanged. */
+@keyframes radarFillBeam {
+  0%, 100% { fill-opacity: 0.72; filter: drop-shadow(0 0 1px var(--care-amber-500)); }
+  50% { fill-opacity: 1; filter: drop-shadow(0 0 7px var(--care-amber-500)); }
+}
+.trigger-radar-enter .recharts-radar-polygon {
+  animation: radarFillBeam 2200ms ease-in-out infinite;
+}
 
 /* Calendar key rows on a laptop: stacked cards that share the leftover height. */
 @media (min-width: 1024px) {
@@ -705,6 +713,7 @@ body {
   .trigger-radar-enter .recharts-polar-angle-axis,
   .radar-dot-beam,
   .radar-dot-core,
+  .trigger-radar-enter .recharts-radar-polygon,
   .bars-rise .bar-rise-rect,
   .area-wave-live .area-wave,
   .care-desk-ring-drop { animation: none; }

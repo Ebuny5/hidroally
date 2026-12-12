@@ -96,9 +96,23 @@ describe("treatment book area pages", () => {
   it("lets the covered areas free up room for the next most-logged ones", () => {
     expect(keys(["trunk", "chest", "back", "face", "palms", "underarms", "neck", "thighs"])).toBe("trunk,face,palms,underarms,neck");
   });
-  it("uses the broader area's page even when a narrower one was logged more", () => {
-    expect(keys(["chest", "trunk", "back"])).toBe("trunk");
-    expect(keys(["face", "scalp", "face_scalp"])).toBe("face_scalp");
+  it("never promotes a lower-ranked broader area over the most-logged area", () => {
+    expect(keys(["chest", "trunk", "back"])).toBe("chest,trunk");
+    expect(keys(["face", "scalp", "face_scalp", "head"])).toBe("face,scalp,face_scalp,head");
+    expect(keys(["palms", "hands", "fingers", "feet_soles", "toes"])).toBe("palms,hands,fingers,feet_soles,toes");
+  });
+  it("keeps Face first for a history with 19 Face records and two Head records", () => {
+    const rows = medicationHistory().map((row, i) => ({ ...row, body_areas: [...row.body_areas, ...(i < 2 ? ["head"] : []), ...(i < 3 ? ["face_scalp", "scalp"] : [])] }));
+    const { vm, guide } = guideFor(rows);
+    expect(vm.areas[0].key).toBe("face");
+    expect(guide.areas[0].key).toBe("face");
+    expect(guide.areas[0].title).toBe("Face");
+    expect(guide.areas[0].count).toBe(19);
+    expect(guide.areas.map(a => a.key).join(",")).toBe("face,trunk,face_scalp,scalp,head");
+  });
+  it("never invents an unlogged area and preserves the incoming ranking", () => {
+    const input = ["face", "neck", "palms", "head", "underarms", "trunk"];
+    expect(keys(input)).toBe(input.slice(0, 5).join(","));
   });
   it("keeps chest and back as their own pages when the trunk was never logged", () => {
     expect(keys(["chest", "back"])).toBe("chest,back");

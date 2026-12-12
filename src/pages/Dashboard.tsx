@@ -624,13 +624,13 @@ function RadarTooltip({ active, payload }: { active?: boolean; payload?: any[] }
 }
 
 
-// The web is drawn at the same size as the Affected areas pie beside it; the trigger names live in the
+// The web has a slightly larger radius for comparable pentagon/circle visual presence; trigger names live in the
 // cards below and in the tap/hover reading, so nothing is written at the corners.
 const CHART_RADIUS = 115, CHART_HEIGHT = 280;
 // Seconds. The web's data shape starts growing at WEB_SHAPE_START (index.css .trigger-radar-enter .recharts-radar)
 // and the pie's last slice starts with it, so both charts finish together.
 const PIE_FIRST_SLICE = 0.35, WEB_SHAPE_START = 6.6, WEB_SHAPE_DURATION = 1.4;
-const radarRadius = (width: number) => Math.max(48, Math.min(CHART_RADIUS, (width - 24) / 2));
+const radarRadius = (width: number) => Math.max(48, Math.min(128, (width - 24) / 2));
 
 const renderRadarDot = (props: any) => {
   const { cx, cy, index } = props;
@@ -639,8 +639,8 @@ const renderRadarDot = (props: any) => {
   return (
     <g key={`radar-dot-${index}`}>
       {/* The beam is a halo only; the dot itself stays on its plotted value. */}
-      <circle className="radar-dot-beam" cx={cx} cy={cy} r={6.5} fill={col} style={{ animationDelay: `${index * 420}ms` }} />
-      <circle className="radar-dot-core" cx={cx} cy={cy} r={6.5} fill={col} stroke="var(--care-paper)" strokeWidth={2} style={{ color: col, animationDelay: `${index * 420}ms` }} />
+      <circle className="radar-dot-beam" cx={cx} cy={cy} r={6.5} fill={col} />
+      <circle className="radar-dot-core" cx={cx} cy={cy} r={6.5} fill={col} stroke="var(--care-paper)" strokeWidth={2} style={{ color: col }} />
     </g>
   );
 };
