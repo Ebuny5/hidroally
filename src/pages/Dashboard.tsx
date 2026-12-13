@@ -815,9 +815,6 @@ function TimeAreaChart({ grid, last14 }: { grid: any; last14: number }) {
 
   return (
     <div ref={ref} className="space-y-3">
-      <p data-testid="time-scope" className="mx-auto w-fit max-w-full text-center text-xs font-semibold px-3 py-1.5 rounded-full bg-[var(--care-tone-19)] border border-[var(--care-blueGray-200)]" style={{ color: INK }}>
-        All-time pattern · {plural(grid.timed, "timed episode")} · the numbers are episode counts, not clock times
-      </p>
       <svg style={{ height: 0, width: 0, position: "absolute" }}>
         <defs>
           {TIME_COLORS.map(t => (
@@ -1121,7 +1118,7 @@ const Dashboard = () => {
 
         {/* Row 2 Left: Your triggers */}
         <Panel entrance="left" className="lg:flex lg:flex-col" style={{ background: "var(--care-tone-72)", border: "1px solid var(--care-tone-73)" }}>
-          <Title sub={vm.leader ? `${vm.leader.label} is your most consistent trigger. Tap a corner or a card for details.` : "No single trigger clearly leads yet. Tap a corner or a card for details."}>Your triggers</Title>
+          <Title sub={vm.leader ? `${vm.leader.label} is your most consistent trigger. Tap a card for details.` : "No single trigger clearly leads yet. Tap a card for details."}>Your triggers</Title>
           <TriggerRadar triggers={vm.triggers} onPick={openTrigger} />
           {vm.n < 10 && <p className="text-sm mt-3" style={{ color: MUTED }}>Log {10 - vm.n} more episodes to unlock deeper trigger insights.</p>}
         </Panel>
@@ -1144,7 +1141,7 @@ const Dashboard = () => {
 
       {/* Row 3 Full Width: When it happened */}
       <Panel className="col-span-full" style={{ background: "var(--care-tone-76)", border: "1px solid var(--care-tone-77)" }}>
-        <Title sub={grid.timed >= 10 ? "Every episode you have logged with a time, grouped by weekday and time of day. This is your whole history, not only the last 14 days." : `Unlocks at 10 episodes with a time (you have ${grid.timed})`}>When it happened</Title>
+        <Title sub={grid.timed >= 10 ? `All-time pattern · ${plural(grid.timed, "timed episode")}, grouped by weekday and time of day.` : `Unlocks at 10 episodes with a time (you have ${grid.timed})`}>When it happened</Title>
         {grid.timed >= 10 ? (
           <TimeAreaChart grid={grid} last14={vm.trend.last14} />
         ) : <div className="h-20 rounded-2xl bg-[var(--care-tone-34)] flex items-center justify-center text-[15px]" style={{ color: MUTED }}>Log the time of your episodes to see this.</div>}
