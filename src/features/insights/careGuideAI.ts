@@ -18,6 +18,8 @@ export interface CareGuideRequest {
   classification: string; confidence: string; appReading: string; appEvidence: string[];
   topTriggers: { name: string; percentage: number }[];
   primaryTrigger: string | null; primaryArea: string | null;
+  /** The three most logged areas in Analytics order, under their Analytics names; the reading names these, never page titles. */
+  topAreas: { name: string; percentage: number }[];
   pages: { pageTitle: string; loggedSubzones: string[]; episodePercentage: number; optionNames: string[] }[];
 }
 export interface CareGuideAI {
@@ -46,6 +48,7 @@ export function careGuideRequest(vm: InsightsVM, guide: Guide, country?: string 
     topTriggers: vm.triggers.filter(t => t.id !== "no_clear_trigger").slice(0, 5).map(t => ({ name: short(t.label, 80), percentage: pct(t.share) })),
     primaryTrigger: lead ? short(lead.label, 80) : null,
     primaryArea: vm.areas[0] ? short(vm.areas[0].label, 80) : null,
+    topAreas: vm.areas.slice(0, 3).map(a => ({ name: short(a.label, 80), percentage: pct(a.share) })),
     pages: guide.areas.map(a => ({
       pageTitle: short(a.title, 80), loggedSubzones: (a.subzones ?? [a.title]).map(x => short(x, 80)).slice(0, 8),
       episodePercentage: pct(a.share ?? 0), optionNames: a.options.map(o => short(o.name, 120)),
@@ -76,7 +79,7 @@ const namesUnlogged = (text: string, logged: string[]) => {
 
 /** Every percentage, HDSS grade and episode or dry-day count in the text must be one the app calculated. */
 function figuresOk(text: string, req: CareGuideRequest): boolean {
-  const percents = new Set([...req.pages.map(p => p.episodePercentage), ...req.topTriggers.map(t => t.percentage),
+  const percents = new Set([...req.pages.map(p => p.episodePercentage), ...req.topTriggers.map(t => t.percentage), ...req.topAreas.map(a => a.percentage),
     ...(req.peakWindow?.match(/\d+(?=%)/g) ?? []).map(Number)]);
   for (const m of text.matchAll(/(\d+(?:\.\d+)?)\s?(?:%|percent\b)/gi)) if (!percents.has(Number(m[1]))) return false;
   for (const m of text.matchAll(/\bHDSS\s*(?:grade\s*|of\s*)?(\d)/gi)) if (Number(m[1]) !== req.typicalHDSS) return false;
@@ -95,6 +98,13 @@ function agrees(summary: string, classification: string): boolean {
   return !/\b(?:primary|secondary)\b/i.test(summary);
 }
 
+/** The reading names every one of the top Analytics areas, under its Analytics name. */
+const words = (s: string) => s.toLowerCase().replace(/&/g, " and ").split(/[^a-z]+/).filter(w => w && w !== "and");
+function namesTopAreas(summary: string, req: CareGuideRequest): boolean {
+  const said = new Set(words(summary));
+  return req.topAreas.every(a => words(a.name).every(w => said.has(w)));
+}
+
 /** Keeps each part of the AI wording only when it stays inside the app's figures, reading, pages and options. */
 export function acceptCareGuide(raw: any, req: CareGuideRequest): CareGuideAI | null {
   if (!raw || typeof raw !== "object") return null;
@@ -102,9 +112,11 @@ export function acceptCareGuide(raw: any, req: CareGuideRequest): CareGuideAI | 
     const items = (Array.isArray(xs) ? xs : []).map(tidy).filter(x => safe(x, req, 15, 420) && !(zones && namesUnlogged(x, zones)));
     return items.length >= min ? items.slice(0, max) : null;
   };
+  // The reading and its evidence speak of the areas Analytics ranks, never of a rarely logged part.
+  const ranked = [...req.topAreas.map(a => a.name), ...req.pages.flatMap(p => p.loggedSubzones)];
   const text = tidy(raw.patternReading?.summary);
-  const summary = safe(text, req, 40, 700) && agrees(text, req.classification) ? text : null;
-  const evidence = list(raw.clinicalEvidenceBullets, 2, 4);
+  const summary = safe(text, req, 40, 700) && agrees(text, req.classification) && !namesUnlogged(text, ranked) && namesTopAreas(text, req) ? text : null;
+  const evidence = list(raw.clinicalEvidenceBullets, 2, 4, ranked);
 
   const cards = raw.dailyCareCards ?? {};
   const what = tidy(cards.whatHappens), steps = list(cards.preEmptiveSteps, 2, 3);

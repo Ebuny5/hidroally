@@ -126,8 +126,8 @@ describe("treatment book area pages", () => {
     const { vm, guide } = guideFor(rows);
     expect(vm.areas[0].key).toBe("face");
     expect(guide.areas[0].key).toBe("face");
-    // Scalp and Head were logged too, so they share the Face page instead of opening pages of their own.
-    expect(guide.areas[0].title).toBe("Face, Scalp & Head");
+    // Scalp (3 episodes) shares the Face page and its name; Head (2) is too rare to be named and opens no page.
+    expect(guide.areas[0].title).toBe("Face & Scalp");
     expect(guide.areas[0].count).toBe(19);
     expect(guide.areas.map(a => a.key).join(",")).toBe("face,trunk");
   });
@@ -197,6 +197,33 @@ describe("related areas share one page named after what was logged", () => {
     const guide = buildGuide({ areas: [area("face", "Face"), area("palms", "Palms"), area("trunk", "Trunk"), area("hands", "Hands"), area("chest", "Chest")], grade: 3, lean: "primary_like" });
     expect(JSON.stringify(guide.areas.map(a => a.subzones))).toBe(JSON.stringify([["Face"], ["Palms", "Hands"], ["Trunk", "Chest"]]));
     expect(guide.areas.map(a => a.heading).join(" | ")).toBe("Facial Hyperhidrosis Options | Palmar Hyperhidrosis Options | Truncal Hyperhidrosis Options");
+  });
+  it("leaves a rarely logged name out of the title, the page list and the page's figure", () => {
+    // The owner's own Analytics: 64 episodes, where Scalp, Hands, Toes and Back were each logged in fewer than 5.
+    const total = 64;
+    const logged = (key: string, label: string, count: number) => ({ key, label, count, share: count / total });
+    const areas = [logged("face", "Face", 45), logged("palms", "Palms", 45), logged("feet_soles", "Feet & soles", 34), logged("chest", "Chest", 11),
+      logged("fingers", "Fingers", 9), logged("hands", "Hands", 4), logged("toes", "Toes", 4), logged("face_scalp", "Face & scalp", 2), logged("back", "Back", 2)];
+    const guide = buildGuide({ areas, grade: 3, lean: "primary_like" });
+    expect(guide.areas.map(a => a.title).join(" | ")).toBe("Face | Palms & Fingers | Feet & soles | Chest");
+    expect(JSON.stringify(guide.areas.map(a => a.subzones))).toBe(JSON.stringify([["Face"], ["Palms", "Fingers"], ["Feet & soles"], ["Chest"]]));
+    expect(guide.areas[0].heading).toBe("Facial Hyperhidrosis Options");
+  });
+  it("names a second area logged in 5 episodes or in a tenth of them, and not one below both", () => {
+    const logged = (key: string, label: string, count: number, total: number) => ({ key, label, count, share: count / total });
+    expect(titles([logged("face", "Face", 60, 100), logged("scalp", "Scalp", 5, 100)])).toBe("Face & Scalp");
+    expect(titles([logged("face", "Face", 60, 100), logged("scalp", "Scalp", 4, 100)])).toBe("Face");
+    expect(titles([logged("face", "Face", 9, 10), logged("scalp", "Scalp", 1, 10)])).toBe("Face & Scalp");
+    // The most logged area always has a page, however few episodes there are.
+    expect(titles([logged("neck", "Neck", 2, 40)])).toBe("Neck");
+  });
+  it("counts only the named areas on a page, so its figure matches Analytics", () => {
+    // 20 episodes: Face in 12, Scalp alone in 1 more. Scalp is too rare to name, so the page stays at Face's 12.
+    const rows = Array.from({ length: 20 }, (_, i) => ({ id: `r-${i}`, datetime: new Date(2026, 9, 1 + i, 14).toISOString(), severity: 2, body_areas: [i < 12 ? "Face" : i === 12 ? "Scalp" : "Palms"], triggers: ["Stress"] }));
+    const page = guideFor(rows).guide.areas[0];
+    expect(page.title).toBe("Face");
+    expect(page.count).toBe(12);
+    expect(page.share).toBe(0.6);
   });
   it("counts an episode once on a merged page instead of adding its areas together", () => {
     // 10 episodes: palms in 6, fingers in 5, with 3 episodes logging both.

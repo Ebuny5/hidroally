@@ -14,7 +14,7 @@ const build = (data = rows(), country: string | null = "Uganda") => {
 };
 /** A reply that follows every rule for the request above. */
 const reply = (req: CareGuideRequest) => ({
-  patternReading: { classification: req.classification, confidence: req.confidence, summary: "Your logs resemble the usual primary pattern, with your palms in 100% of episodes. Discuss this when you see your dermatologist." },
+  patternReading: { classification: req.classification, confidence: req.confidence, summary: "Your logs resemble the usual primary pattern, with Palms in 100% of episodes and Face in 70%. Discuss this when you see your dermatologist." },
   clinicalEvidenceBullets: ["Your palms appear in 100% of your logged episodes.", "Stress was logged with 100% of your episodes."],
   dailyCareCards: {
     primaryTriggerTitle: "Stress", whatHappens: "Stress switches on the nerves that drive sweating, which is why it shows in 100% of your episodes.",
@@ -38,6 +38,7 @@ describe("what leaves the app for AI wording", () => {
     expect(JSON.stringify(req).includes("private note")).toBe(false);
     expect(JSON.stringify(req.pages.map(p => [p.pageTitle, p.loggedSubzones, p.episodePercentage]))).toBe(JSON.stringify([["Palms", ["Palms"], 100], ["Face", ["Face"], 70]]));
     expect(JSON.stringify(req.topTriggers)).toBe(JSON.stringify([{ name: "Stress", percentage: 100 }]));
+    expect(JSON.stringify(req.topAreas)).toBe(JSON.stringify([{ name: "Palms", percentage: 100 }, { name: "Face", percentage: 70 }]));
   });
   it("asks for no AI wording before a pattern reading exists", () => {
     expect(build(rows().slice(0, 3)).req).toBe(null);
@@ -72,6 +73,18 @@ describe("AI wording is kept only inside the app's own figures, reading, pages a
     const bad = reply(req);
     bad.patternReading.summary = "Your logs point to a secondary pattern with your palms in 100% of episodes. Discuss this when you see your dermatologist.";
     expect(acceptCareGuide(bad, req)!.summary).toBe(null);
+  });
+  it("drops a reading that leaves out one of the top Analytics areas or names a part Analytics does not rank", () => {
+    const { req } = build();
+    const missing = reply(req);
+    missing.patternReading.summary = "Your logs resemble the usual primary pattern, with Palms in 100% of episodes. Discuss this when you see your dermatologist.";
+    expect(acceptCareGuide(missing, req)!.summary).toBe(null);
+    const invented = reply(req);
+    invented.patternReading.summary = "Your logs resemble the usual primary pattern, with Palms in 100% of episodes and Face and scalp in 70%. Discuss this when you see your dermatologist.";
+    invented.clinicalEvidenceBullets = ["Sweating on your toes keeps coming up in 100% of episodes.", "Stress was logged with 100% of your episodes."];
+    const ai = acceptCareGuide(invented, req)!;
+    expect(ai.summary).toBe(null);
+    expect(ai.evidence).toBe(null);
   });
   it("keeps the built-in page when the AI names a body part the person never logged there", () => {
     const { req, guide } = build();

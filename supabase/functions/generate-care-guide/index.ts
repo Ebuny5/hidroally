@@ -23,6 +23,8 @@ const RequestSchema = z.object({
   topTriggers: z.array(z.object({ name: line(80), percentage: percent })).max(5),
   primaryTrigger: line(80).nullable(),
   primaryArea: line(80).nullable(),
+  // Optional so a browser still running an earlier version of the app keeps getting its guide.
+  topAreas: z.array(z.object({ name: line(80), percentage: percent })).max(3).default([]),
   pages: z.array(z.object({
     pageTitle: line(80), loggedSubzones: z.array(line(80)).min(1).max(8),
     episodePercentage: percent, optionNames: z.array(line(120)).min(1).max(6),

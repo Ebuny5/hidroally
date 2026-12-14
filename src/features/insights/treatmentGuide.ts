@@ -109,26 +109,38 @@ const CLUSTER_GUIDE = ["face_scalp", "palms", "feet_soles"];
 const CLUSTER_ANCHORS = [["face", "face_scalp"], ["palms"], ["feet_soles"]];
 /** Trunk covers later torso parts, but must not replace an earlier Chest or Back. */
 const TRUNK_PARTS = new Set(["chest", "back", "upper_back", "lower_back", "abdomen", "stomach", "belly", "groin"]);
-export interface GuidePage<T> { lead: T; members: T[] }
+/** members are the names the page is about; minor are rarely logged names it covers without naming them. */
+export interface GuidePage<T> { lead: T; members: T[]; minor: T[] }
+/** An area counts for the book when it was logged in at least this many episodes, or this share of them. */
+export const MAIN_AREA_COUNT = 5;
+export const MAIN_AREA_SHARE = 0.1;
+/** A rarely logged area is not named, advised on or given a page. Areas passed without counts all count. */
+const isMainArea = (a: { count?: number; share?: number }) =>
+  a.count == null || a.count >= MAIN_AREA_COUNT || (a.share != null && a.share >= MAIN_AREA_SHARE);
 /**
  * At most five distinct pages in this user's Analytics order. Names from one family (face/scalp/head,
  * palms/hands/fingers, feet/toes) join the family's first-ranked page instead of opening another;
- * torso parts logged after Trunk join the Trunk page. Never pads with areas that are already covered.
+ * torso parts logged after Trunk join the Trunk page. Never pads with areas that are already covered,
+ * and a rarely logged area neither opens a page nor adds its name to one (the most logged area always has a page).
  */
-export function pickGuidePages<T extends { key: string }>(areas: T[]): GuidePage<T>[] {
+export function pickGuidePages<T extends { key: string; count?: number; share?: number }>(areas: T[]): GuidePage<T>[] {
   const pages: GuidePage<T>[] = [];
   for (const area of areas) {
+    const main = isMainArea(area);
     const cluster = AREA_CLUSTERS.find(c => c.has(area.key));
     const home = pages.find(p => p.members.some(m => m.key === area.key)
       || (cluster && cluster.has(p.lead.key))
       || (p.lead.key === "trunk" && TRUNK_PARTS.has(area.key)));
-    if (home) { if (!home.members.some(m => m.key === area.key)) home.members.push(area); continue; }
-    if (pages.length < MAX_GUIDE_AREAS) pages.push({ lead: area, members: [area] });
+    if (home) {
+      if (!home.members.some(m => m.key === area.key) && !home.minor.some(m => m.key === area.key)) (main ? home.members : home.minor).push(area);
+      continue;
+    }
+    if (pages.length < MAX_GUIDE_AREAS && (main || !pages.length)) pages.push({ lead: area, members: [area], minor: [] });
   }
   return pages;
 }
 const capitalised = (s: string) => s.replace(/(^|\s)[a-z]/g, c => c.toUpperCase());
-/** A page is named only after what was logged: "Face" alone stays "Face"; Face and Scalp become "Face & Scalp". */
+/** A page is named only after what was logged often enough to count: "Face" alone stays "Face"; Face and Scalp become "Face & Scalp". */
 export function pageTitle(page: GuidePage<{ key: string; label: string }>): string {
   const family = AREA_CLUSTERS.some(c => c.has(page.lead.key));
   if (!family || page.members.length === 1) return page.lead.label;
@@ -199,7 +211,7 @@ export interface Guide {
   reviewPoints: string[];
 }
 export interface GuideInput {
-  areas: { key: string; label: string; count?: number }[];
+  areas: { key: string; label: string; count?: number; share?: number }[];
   grade: number | null;
   lean: string;
   /** Logged triggers that can point to a cause (medicines, hormones, illness). */
