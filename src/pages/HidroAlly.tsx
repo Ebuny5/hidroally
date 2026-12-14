@@ -826,7 +826,7 @@ const HidroAlly = () => {
     mediaRecorderRef.current?.stop();
   };
 
-  // ── Mic button: AssemblyAI dictation (HidroAlly-scoped hook) ──────────────
+  // ── Mic button: ElevenLabs dictation (HidroAlly-scoped hook) ──────────────
   const toggleVoice = () => {
     toggleListening();
   };

@@ -334,7 +334,7 @@ export const useVoiceLogging = ({ onAnalysisComplete }: UseVoiceLoggingProps) =>
       rafRef.current = setTimeout(tick, 100);
     });
 
-  // ── Try AssemblyAI, fall back gracefully ──────────────────────────────────
+  // ── Try ElevenLabs transcription, fall back gracefully ──────────────────────────────────
   const transcribeBlob = async (blob: Blob): Promise<string> => {
     // Lower threshold — mobile audio chunks can be small
     if (!blob || blob.size < 200) return '';
@@ -375,7 +375,7 @@ export const useVoiceLogging = ({ onAnalysisComplete }: UseVoiceLoggingProps) =>
       await recordSegmentUntilSilence();
       if (cancelledRef.current || finishedRef.current) break;
 
-      // Try AssemblyAI first, fall back to Web Speech
+      // Try ElevenLabs first, fall back to Web Speech
       const segmentBlob = new Blob(segmentChunksRef.current, { type: mimeTypeRef.current });
       let segmentText = await transcribeBlob(segmentBlob);
       if (!segmentText && liveSegmentTextRef.current.trim()) {

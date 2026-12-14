@@ -1,4 +1,5 @@
 import { buildInput, generateChat, chatEventStream } from "./lovableChat.ts";
+import { decodeAudio, MAX_AUDIO_BYTES, transcribeSpeech } from "../_shared/elevenlabsStt.ts";
 import { corsHeaders } from "npm:@supabase/supabase-js@2/cors";
 import { serve } from "https://deno.land/std@0.168.0/http/server.ts";
 import { createClient } from "https://esm.sh/@supabase/supabase-js@2.50.5";
@@ -172,66 +173,41 @@ serve(async (req) => {
     const reqBody = await req.json();
     const reqType = reqBody.type || 'chat';
 
-    // ── STT: Gemini speech-to-text ───────────────────────────────────────────
+    // ── STT: ElevenLabs speech-to-text ───────────────────────────────────────
     if (reqType === 'stt') {
-      const { audioBase64, mimeType = 'audio/webm', audioSize } = reqBody;
-      if (!audioBase64) {
-        return new Response(JSON.stringify({ error: 'audioBase64 required' }), {
+      const { audioBase64, mimeType = 'audio/webm' } = reqBody;
+      if (typeof audioBase64 !== 'string' || !audioBase64 || audioBase64.length > MAX_AUDIO_BYTES * 1.4) {
+        return new Response(JSON.stringify({ error: 'audioBase64 must be a recording under 15 MB' }), {
           status: 400, headers: { ...corsHeaders, 'Content-Type': 'application/json' },
         });
       }
 
-      const audioBytes = Uint8Array.from(atob(audioBase64), c => c.charCodeAt(0));
-      console.log('Gemini STT request - mimeType:', mimeType, 'audioSize:', audioSize, 'bytes:', audioBytes.length);
+      let audio: ReturnType<typeof decodeAudio>;
+      try {
+        audio = decodeAudio(audioBase64);
+      } catch {
+        return new Response(JSON.stringify({ error: 'audioBase64 is not valid base64' }), {
+          status: 400, headers: { ...corsHeaders, 'Content-Type': 'application/json' },
+        });
+      }
 
-      if (audioBytes.length < 500) {
+      if (audio.bytes.length < 500) {
         return new Response(JSON.stringify({ transcript: '' }), {
           headers: { ...corsHeaders, 'Content-Type': 'application/json' },
         });
       }
 
-      if (!GEMINI_API_KEY) {
-        return new Response(JSON.stringify({ transcript: '', error: 'Gemini STT not configured' }), {
+      try {
+        const transcript = await transcribeSpeech(audio.bytes, audio.mimeType || mimeType);
+        return new Response(JSON.stringify({ transcript }), {
+          headers: { ...corsHeaders, 'Content-Type': 'application/json' },
+        });
+      } catch (err) {
+        console.error('Speech-to-text error:', err instanceof Error ? err.message : err);
+        return new Response(JSON.stringify({ transcript: '', error: 'Speech-to-text failed' }), {
           headers: { ...corsHeaders, 'Content-Type': 'application/json' },
         });
       }
-
-      const geminiRes = await fetch(
-        `https://generativelanguage.googleapis.com/v1beta/models/gemini-3.5-flash-lite:generateContent?key=${GEMINI_API_KEY}`,
-        {
-        method: 'POST',
-        headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({
-          contents: [{
-            role: 'user',
-            parts: [
-              { text: 'Transcribe this audio exactly. Return only the spoken words, with no commentary.' },
-              { inline_data: { mime_type: mimeType.split(';')[0].trim() || 'audio/webm', data: audioBase64 } },
-            ],
-          }],
-          generationConfig: { temperature: 0, maxOutputTokens: 512 },
-        }),
-      });
-
-      if (!geminiRes.ok) {
-        const errBody = await geminiRes.text();
-        console.error('Gemini STT error - status:', geminiRes.status, 'body:', errBody);
-        return new Response(JSON.stringify({ transcript: '', error: 'Gemini STT failed' }), {
-          headers: { ...corsHeaders, 'Content-Type': 'application/json' },
-        });
-      }
-
-      const geminiData = await geminiRes.json();
-      const transcript = geminiData.candidates?.[0]?.content?.parts
-        ?.map((part: any) => part.text || '')
-        ?.join(' ')
-        ?.replace(/^transcript:\s*/i, '')
-        ?.trim() || '';
-      console.log('Gemini transcript:', transcript);
-
-      return new Response(JSON.stringify({ transcript }), {
-        headers: { ...corsHeaders, 'Content-Type': 'application/json' },
-      });
     }
 
     // ── TTS: ElevenLabs text-to-speech ───────────────────────────────────────

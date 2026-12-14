@@ -1,8 +1,10 @@
 // Voice transcription + high-intelligence deterministic tagging edge function
 // Accepts: { audio_base64: string, mode: 'transcribe' | 'confirm' | 'extract', text?: string }
-// - transcribe: full episode speech → AssemblyAI transcript
-// - confirm: short yes/no clip → AssemblyAI transcript
+// - transcribe: full episode speech → ElevenLabs transcript
+// - confirm: short yes/no clip → ElevenLabs transcript
 // - extract: text → Pure Deterministic Warrior Engine (No Gemini)
+
+import { decodeAudio, MAX_AUDIO_BYTES, transcribeSpeech } from '../_shared/elevenlabsStt.ts';
 
 const corsHeaders = {
   'Access-Control-Allow-Origin': '*',
@@ -10,7 +12,6 @@ const corsHeaders = {
   'Access-Control-Allow-Methods': 'POST, OPTIONS',
 };
 
-const ASSEMBLYAI_KEY = Deno.env.get('ASSEMBLYAI_API_KEY');
 
 function inferSeverity(text: string): number {
   const lower = text.toLowerCase();
@@ -111,56 +112,6 @@ function warriorEngineExtract(text: string) {
   };
 }
 
-function b64ToBytes(b64: string): Uint8Array {
-  const clean = b64.includes(',') ? b64.split(',')[1] : b64;
-  const bin = atob(clean);
-  const out = new Uint8Array(bin.length);
-  for (let i = 0; i < bin.length; i++) out[i] = bin.charCodeAt(i);
-  return out;
-}
-
-async function transcribeWithAssemblyAI(audioBytes: Uint8Array): Promise<string> {
-  if (!ASSEMBLYAI_KEY) throw new Error('Missing ASSEMBLYAI_API_KEY');
-
-  const upRes = await fetch('https://api.assemblyai.com/v2/upload', {
-    method: 'POST',
-    headers: {
-      authorization: ASSEMBLYAI_KEY,
-      'content-type': 'application/octet-stream',
-    },
-    body: audioBytes,
-  });
-  if (!upRes.ok) throw new Error(`AAI upload failed: ${upRes.status} ${await upRes.text()}`);
-  const { upload_url } = await upRes.json();
-
-  const tRes = await fetch('https://api.assemblyai.com/v2/transcript', {
-    method: 'POST',
-    headers: {
-      authorization: ASSEMBLYAI_KEY,
-      'content-type': 'application/json',
-    },
-    body: JSON.stringify({
-      audio_url: upload_url,
-      punctuate: true,
-      format_text: true,
-    }),
-  });
-  if (!tRes.ok) throw new Error(`AAI transcript create failed: ${tRes.status} ${await tRes.text()}`);
-  const { id } = await tRes.json();
-
-  const start = Date.now();
-  while (Date.now() - start < 60000) {
-    await new Promise((r) => setTimeout(r, 1200));
-    const pollRes = await fetch(`https://api.assemblyai.com/v2/transcript/${id}`, {
-      headers: { authorization: ASSEMBLYAI_KEY },
-    });
-    const data = await pollRes.json();
-    if (data.status === 'completed') return (data.text || '').trim();
-    if (data.status === 'error') throw new Error(`AAI error: ${data.error}`);
-  }
-  throw new Error('AAI transcription timed out');
-}
-
 Deno.serve(async (req) => {
   if (req.method === 'OPTIONS') return new Response('ok', { headers: corsHeaders });
 
@@ -190,8 +141,24 @@ Deno.serve(async (req) => {
       });
     }
 
-    const bytes = b64ToBytes(body.audio_base64);
-    const transcript = await transcribeWithAssemblyAI(bytes);
+    if (typeof body.audio_base64 !== 'string' || body.audio_base64.length > MAX_AUDIO_BYTES * 1.4) {
+      return new Response(JSON.stringify({ error: 'audio_base64 must be a recording under 15 MB' }), {
+        status: 400,
+        headers: { ...corsHeaders, 'content-type': 'application/json' },
+      });
+    }
+
+    let audio: ReturnType<typeof decodeAudio>;
+    try {
+      audio = decodeAudio(body.audio_base64);
+    } catch {
+      return new Response(JSON.stringify({ error: 'audio_base64 is not valid base64' }), {
+        status: 400,
+        headers: { ...corsHeaders, 'content-type': 'application/json' },
+      });
+    }
+    // A clip this small holds no speech; skip the provider call.
+    const transcript = audio.bytes.length < 500 ? '' : await transcribeSpeech(audio.bytes, audio.mimeType);
     return new Response(JSON.stringify({ transcript }), {
       headers: { ...corsHeaders, 'content-type': 'application/json' },
     });

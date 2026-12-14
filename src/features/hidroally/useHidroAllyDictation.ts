@@ -3,7 +3,7 @@ import { supabase } from '@/integrations/supabase/client';
 
 /**
  * HidroAlly-only dictation. Records self-contained MediaRecorder segments and
- * transcribes each one with AssemblyAI (via the `voice-transcribe` edge
+ * transcribes each one with ElevenLabs (via the `voice-transcribe` edge
  * function), streaming partial transcripts into the HidroAlly chat input.
  *
  * Scoped strictly to the HidroAlly feature — episode voice logging keeps using
