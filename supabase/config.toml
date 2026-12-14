@@ -1,12 +1,6 @@
 project_id = "ujbcolxawpzfjkjviwqw"
 
-[functions.analyze-hyperhidrosis]
-verify_jwt = true
-
 [functions.generate-episode-insights]
-verify_jwt = true
-
-[functions.get-fused-status]
 verify_jwt = true
 
 [functions.get-weather-data]

@@ -36,3 +36,5 @@ Current verification: 11 Edge Function tests and 7 sensor/climate tests passed; 
 - [x] Simplify Analytics instructions: remove corner references and use one all-time timed-episode description. Phone and desktop sample previews passed, all 70 app tests passed, and preview build OK; real accounts were not opened.
 
 - [x] Update six generative Edge Functions to Gemini 3.5 Flash-Lite; retain knowledge-base text-embedding-004. Seven Deno tests and preview build passed; all six functions deployed. Episode insights and chat rejected invalid tokens with 401. Authenticated Google model responses remain unverified without a signed-in testing session.
+
+- [x] Retire get-fused-status and analyze-hyperhidrosis from source, configuration and live deployment; preserve Knowledge Base, Band simulation and chat uploads.

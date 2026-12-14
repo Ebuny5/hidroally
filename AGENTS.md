@@ -42,3 +42,5 @@
 
 - Share clinical helpers; confirm saved rows.
 - Welcome uses profile/logs, not age.
+
+- Do not restore retired camera/sensor functions or scanner entrypoints; Band stays local and chat handles attachments.
