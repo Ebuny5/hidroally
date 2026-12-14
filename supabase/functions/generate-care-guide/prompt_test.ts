@@ -25,3 +25,10 @@ Deno.test('care guide rules keep unlogged body parts, prescriptions and a change
   assert(SYSTEM.includes('Copy patternReading.classification exactly'), 'Reading rule missing');
   assert(SYSTEM.includes('Never reuse a sentence or a question on two pages'), 'Repetition rule missing');
 });
+
+Deno.test('care guide rules keep Analytics figures out of the reading and evidence cards and explain the trigger itself', () => {
+  assert(SYSTEM.includes('patternReading.summary and clinicalEvidenceBullets must not repeat them: no "%" sign'), 'Reading and evidence figure rule missing');
+  assert(SYSTEM.includes('Figures belong only on the treatment pages'), 'Treatment page figures were lost');
+  assert(SYSTEM.includes('Do not mention heat, weather or climate unless the trigger is about heat'), 'Trigger mechanism rule missing');
+  assert(SYSTEM.includes('at least one to do before meeting the trigger and at least one for the moment it starts'), 'Trigger step rule missing');
+});

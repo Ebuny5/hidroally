@@ -87,6 +87,9 @@ function figuresOk(text: string, req: CareGuideRequest): boolean {
   for (const m of text.matchAll(/\b(\d+)\s+(?:of\s+(?:your\s+)?\d+\s+)?(?:logged\s+|recorded\s+|timed\s+)?(?:episodes?|flare-?ups?|dry[- ]days?|logs|entries)\b/gi)) if (!counts.has(Number(m[1]))) return false;
   return true;
 }
+/** A percentage or a count of episodes, logs or dry days: Analytics already shows these, so the reading, evidence and trigger cards may not repeat them; only the treatment pages cite figures. */
+const COUNT = /\b\d+\s+(?:of\s+(?:your\s+)?\d+\s+)?(?:(?:total|logged|recorded|timed)\s+)*(?:episodes?|flare-?ups?|dry[- ]days?|logs|entries)\b/i;
+const repeatsAnalytics = (text: string) => /%|\bper\s?cent\b/i.test(text) || COUNT.test(text);
 const safe = (text: string, req: CareGuideRequest, min: number, max: number) =>
   text.length >= min && text.length <= max && !UNSAFE.test(text) && !DRUG.test(text) && figuresOk(text, req);
 
@@ -108,19 +111,19 @@ function namesTopAreas(summary: string, req: CareGuideRequest): boolean {
 /** Keeps each part of the AI wording only when it stays inside the app's figures, reading, pages and options. */
 export function acceptCareGuide(raw: any, req: CareGuideRequest): CareGuideAI | null {
   if (!raw || typeof raw !== "object") return null;
-  const list = (xs: unknown, min: number, max: number, zones?: string[]) => {
-    const items = (Array.isArray(xs) ? xs : []).map(tidy).filter(x => safe(x, req, 15, 420) && !(zones && namesUnlogged(x, zones)));
+  const list = (xs: unknown, min: number, max: number, zones?: string[], wordsOnly = false) => {
+    const items = (Array.isArray(xs) ? xs : []).map(tidy).filter(x => safe(x, req, 15, 420) && !(zones && namesUnlogged(x, zones)) && !(wordsOnly && repeatsAnalytics(x)));
     return items.length >= min ? items.slice(0, max) : null;
   };
   // The reading and its evidence speak of the areas Analytics ranks, never of a rarely logged part.
   const ranked = [...req.topAreas.map(a => a.name), ...req.pages.flatMap(p => p.loggedSubzones)];
   const text = tidy(raw.patternReading?.summary);
-  const summary = safe(text, req, 40, 700) && agrees(text, req.classification) && !namesUnlogged(text, ranked) && namesTopAreas(text, req) ? text : null;
-  const evidence = list(raw.clinicalEvidenceBullets, 2, 4, ranked);
+  const summary = safe(text, req, 40, 700) && !repeatsAnalytics(text) && agrees(text, req.classification) && !namesUnlogged(text, ranked) && namesTopAreas(text, req) ? text : null;
+  const evidence = list(raw.clinicalEvidenceBullets, 2, 4, ranked, true);
 
   const cards = raw.dailyCareCards ?? {};
   const what = tidy(cards.whatHappens), steps = list(cards.preEmptiveSteps, 2, 3);
-  const trigger = req.primaryTrigger && safe(what, req, 40, 600) && steps ? { whatHappens: what, steps } : null;
+  const trigger = req.primaryTrigger && safe(what, req, 40, 600) && !repeatsAnalytics(what) && steps ? { whatHappens: what, steps } : null;
   const zone = req.primaryArea ? [req.primaryArea] : undefined;
   const routine = list(cards.dailyRoutine, 2, 3, zone), before = list(cards.beforeItStrikes, 2, 3, zone);
   const area = req.primaryArea && routine && before ? { routine, before } : null;

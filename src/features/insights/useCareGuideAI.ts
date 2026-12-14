@@ -9,9 +9,9 @@ import { supabase } from "@/integrations/supabase/client";
 import { acceptCareGuide, requestSignature, type CareGuideAI, type CareGuideRequest } from "./careGuideAI";
 
 /** One saved guide per device; bump the version when the acceptance rules change. */
-const STORE = "hidroally:care-guide-ai:v2";
+const STORE = "hidroally:care-guide-ai:v3";
 /** Wording saved under earlier rules is discarded, so nobody keeps reading it. */
-const RETIRED = ["hidroally:care-guide-ai:v1"];
+const RETIRED = ["hidroally:care-guide-ai:v1", "hidroally:care-guide-ai:v2"];
 try { RETIRED.forEach(key => localStorage.removeItem(key)); } catch { /* storage blocked: nothing to clear */ }
 
 function readSaved(userId: string, signature: string): CareGuideAI | null {
