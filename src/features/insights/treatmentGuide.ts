@@ -113,6 +113,23 @@ export function pickGuideAreas<T extends { key: string }>(areas: T[]): T[] {
   }
   return picked;
 }
+/** Body regions for the doctor's report: the same overlapping names the book treats as one. */
+const REGIONS: { name: string; keys: Set<string> }[] = [
+  { name: "Craniofacial", keys: AREA_CLUSTERS[0] },
+  { name: "Palmar (hands)", keys: AREA_CLUSTERS[1] },
+  { name: "Plantar (feet)", keys: AREA_CLUSTERS[2] },
+  { name: "Truncal", keys: new Set(["trunk", ...TRUNK_PARTS]) },
+];
+/** Groups overlapping logged names under one region, in Analytics order; every area keeps its own logged count. */
+export function groupAreasByRegion<T extends { key: string; label: string }>(areas: T[]): { region: string; areas: T[] }[] {
+  const groups: { region: string; areas: T[] }[] = [];
+  for (const area of areas) {
+    const region = REGIONS.find(r => r.keys.has(area.key))?.name ?? CLINICAL_AREA[area.key] ?? area.label;
+    const group = groups.find(g => g.region === region);
+    if (group) group.areas.push(area); else groups.push({ region, areas: [area] });
+  }
+  return groups;
+}
 const listNames = (xs: string[]) => (xs.length > 1 ? `${xs.slice(0, -1).join(", ")} and ${xs[xs.length - 1]}` : xs[0] ?? "");
 
 export const TELL_YOUR_DERMATOLOGIST = [

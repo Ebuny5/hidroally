@@ -38,3 +38,5 @@ Current verification: 11 Edge Function tests and 7 sensor/climate tests passed; 
 - [x] Update six generative Edge Functions to Gemini 3.5 Flash-Lite; retain knowledge-base text-embedding-004. Seven Deno tests and preview build passed; all six functions deployed. Episode insights and chat rejected invalid tokens with 401. Authenticated Google model responses remain unverified without a signed-in testing session.
 
 - [x] Retire get-fused-status and analyze-hyperhidrosis from source, configuration and live deployment; preserve Knowledge Base, Band simulation and chat uploads.
+
+- [x] Doctor's report upgrade: Gemini wording for the Section 1 narrative, Section 5 self-care and Section 6 questions with all figures calculated; clearer typeface; grouped areas in Section 4; sample preview not exportable. 53 Insights tests and 6 function tests passed; trial report rendered and inspected; live Gemini returned rule-abiding wording three times; function deployed and rejects requests without sign-in; visitor check passed at 360px; preview build OK. A signed-in download in the app remains unverified without an injectable external Supabase session.

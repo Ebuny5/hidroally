@@ -659,9 +659,12 @@ const Insights = () => {
       {/* Section E: Clinical Export & Assistant Action Banners */}
       <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
         <Button variant="care"
-          onClick={() => {
+          onClick={async () => {
+            // The sample preview is never exported: a doctor's report holds only a signed-in person's own records.
+            if (!user) { toast({ title: "Sign in to export your report", description: "The sample preview cannot be saved as a doctor's report." }); return; }
             try {
-              downloadClinicalReport({ rows, patient: patientFromProfile(profileRow, user), profile });
+              toast({ title: "Preparing your report", description: "This takes a few seconds." });
+              await downloadClinicalReport({ rows: rawEpisodes, patient: patientFromProfile(profileRow, user), profile });
               toast({ title: "Report downloaded", description: "Share this clinical export with your dermatologist." });
             } catch (err: any) {
               toast({ title: "Could not create report", description: err?.message || "Please try again.", variant: "destructive" });

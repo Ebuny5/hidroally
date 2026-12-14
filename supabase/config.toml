@@ -3,6 +3,9 @@ project_id = "ujbcolxawpzfjkjviwqw"
 [functions.generate-episode-insights]
 verify_jwt = true
 
+[functions.generate-report-narrative]
+verify_jwt = true
+
 [functions.get-weather-data]
 verify_jwt = false
 

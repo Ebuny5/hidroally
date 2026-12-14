@@ -584,15 +584,16 @@ const HidroAlly = () => {
   };
 
   const generatePDFReport = async () => {
+    const preparing = toast.loading('Preparing your clinical report...');
     try {
-      downloadClinicalReport({
+      await downloadClinicalReport({
         rows: rawEpisodes,
         patient: patientFromProfile(profile, user),
         profile: { declaredType: declaredTypeFrom((profile as any)?.diagnosis_type || (profile as any)?.diagnosis) },
       });
-      toast.success('Clinical report downloaded successfully');
+      toast.success('Clinical report downloaded successfully', { id: preparing });
     } catch (err: any) {
-      toast.error(err.message || 'Could not generate clinical report');
+      toast.error(err.message || 'Could not generate clinical report', { id: preparing });
     }
   };
 

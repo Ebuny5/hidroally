@@ -706,9 +706,10 @@ const Profile = () => {
             </div>
             <div className="px-5 pb-5">
               <button
-                onClick={() => {
+                onClick={async () => {
                   try {
-                    downloadClinicalReport({
+                    toast({ title: "Preparing your report", description: "This takes a few seconds." });
+                    await downloadClinicalReport({
                       rows: episodes || [],
                       patient: patientFromProfile(profile, user),
                       profile: { declaredType: declaredTypeFrom((profile as any)?.diagnosis_type || (profile as any)?.diagnosis) },
