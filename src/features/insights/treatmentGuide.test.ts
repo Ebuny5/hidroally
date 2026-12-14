@@ -1,6 +1,6 @@
 import { describe, expect, it } from "bun:test";
 import { buildInsightsViewModel, canonArea } from "./insightsAnalytics";
-import { buildGuide, pickGuideAreas, AREA_GUIDES } from "./treatmentGuide";
+import { buildGuide, pickGuidePages, AREA_GUIDES } from "./treatmentGuide";
 import { timeGrid, timeHighlights } from "./analyticsSeries";
 
 /** 25 episodes at HDSS 3: face 19, trunk 12, chest 10, back 7; blood pressure medication in 9. */
@@ -11,7 +11,7 @@ const medicationHistory = () => Array.from({ length: 25 }, (_, i) => ({
 }));
 const guideFor = (rows: any[]) => {
   const vm = buildInsightsViewModel(rows, {}, new Date(2026, 11, 12));
-  return { vm, guide: buildGuide({ areas: vm.areas, grade: vm.typical, lean: vm.pattern.lean, linked: vm.pattern.linked, review: vm.pattern.review }) };
+  return { vm, guide: buildGuide({ areas: vm.areas, grade: vm.typical, lean: vm.pattern.lean, linked: vm.pattern.linked, review: vm.pattern.review, episodeAreas: vm.areaSets }) };
 };
 
 describe("treatment guide follows each patient's own logs", () => {
@@ -106,7 +106,7 @@ describe("the Care Guide is a clinical brief, not Analytics", () => {
 });
 
 describe("treatment book area pages", () => {
-  const keys = (list: string[]) => pickGuideAreas(list.map(key => ({ key }))).map(a => a.key).join(",");
+  const keys = (list: string[]) => pickGuidePages(list.map(key => ({ key }))).map(p => p.lead.key).join(",");
   it("shows only the five most-logged areas, highest first", () => {
     expect(keys(["face", "palms", "underarms", "feet_soles", "neck", "thighs", "elbows"])).toBe("face,palms,underarms,feet_soles,neck");
   });
@@ -126,7 +126,8 @@ describe("treatment book area pages", () => {
     const { vm, guide } = guideFor(rows);
     expect(vm.areas[0].key).toBe("face");
     expect(guide.areas[0].key).toBe("face");
-    expect(guide.areas[0].title).toBe("Face");
+    // Scalp and Head were logged too, so they share the Face page instead of opening pages of their own.
+    expect(guide.areas[0].title).toBe("Face, Scalp & Head");
     expect(guide.areas[0].count).toBe(19);
     expect(guide.areas.map(a => a.key).join(",")).toBe("face,trunk");
   });
@@ -173,6 +174,37 @@ describe("treatment book area pages", () => {
   });
   it("keeps chest and back as their own pages when the trunk was never logged", () => {
     expect(keys(["chest", "back"])).toBe("chest,back");
+  });
+});
+
+describe("related areas share one page named after what was logged", () => {
+  const area = (key: string, label: string) => ({ key, label });
+  const titles = (areas: { key: string; label: string }[]) => buildGuide({ areas, grade: 3, lean: "primary_like" }).areas.map(a => a.title).join(" | ");
+  it("keeps a single logged area under its own name", () => {
+    expect(titles([area("face", "Face")])).toBe("Face");
+    expect(titles([area("scalp", "Scalp")])).toBe("Scalp");
+    expect(titles([area("palms", "Palms")])).toBe("Palms");
+    expect(titles([area("feet_soles", "Feet & soles")])).toBe("Feet & soles");
+  });
+  it("merges a family only when more than one of its names was logged", () => {
+    expect(titles([area("face", "Face"), area("scalp", "Scalp")])).toBe("Face & Scalp");
+    expect(titles([area("face", "Face"), area("face_scalp", "Face & scalp")])).toBe("Face & Scalp");
+    expect(titles([area("palms", "Palms"), area("fingers", "Fingers")])).toBe("Palms & Fingers");
+    expect(titles([area("palms", "Palms"), area("fingers", "Fingers"), area("hands", "Hands")])).toBe("Palms & Hands");
+    expect(titles([area("feet_soles", "Feet & soles"), area("toes", "Toes")])).toBe("Feet, Soles & Toes");
+  });
+  it("lists every logged name the page covers and nothing that was not logged", () => {
+    const guide = buildGuide({ areas: [area("face", "Face"), area("palms", "Palms"), area("trunk", "Trunk"), area("hands", "Hands"), area("chest", "Chest")], grade: 3, lean: "primary_like" });
+    expect(JSON.stringify(guide.areas.map(a => a.subzones))).toBe(JSON.stringify([["Face"], ["Palms", "Hands"], ["Trunk", "Chest"]]));
+    expect(guide.areas.map(a => a.heading).join(" | ")).toBe("Facial Hyperhidrosis Options | Palmar Hyperhidrosis Options | Truncal Hyperhidrosis Options");
+  });
+  it("counts an episode once on a merged page instead of adding its areas together", () => {
+    // 10 episodes: palms in 6, fingers in 5, with 3 episodes logging both.
+    const rows = Array.from({ length: 10 }, (_, i) => ({ id: `u-${i}`, datetime: new Date(2026, 9, 1 + i, 14).toISOString(), severity: 2, body_areas: [i < 6 ? "Palms" : null, i >= 3 && i < 8 ? "Fingers" : null, i >= 8 ? "Face" : null].filter(Boolean), triggers: ["Stress"] }));
+    const page = guideFor(rows).guide.areas[0];
+    expect(page.title).toBe("Palms & Fingers");
+    expect(page.count).toBe(8);
+    expect(page.share).toBe(0.8);
   });
 });
 

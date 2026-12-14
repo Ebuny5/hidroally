@@ -10,7 +10,12 @@
  * question to ask. HAVE A DERMATOLOGIST REVIEW THIS TEXT BEFORE LAUNCH.
  */
 export interface TreatmentOption { name: string; plain: string; ask: string }
-export interface AreaGuide { cluster: string; title: string; intro: string; options: TreatmentOption[]; key?: string; count?: number; /** Clinical page title, e.g. "Facial Hyperhidrosis Options". */ heading?: string }
+export interface AreaGuide {
+  cluster: string; title: string; intro: string; options: TreatmentOption[]; key?: string; count?: number;
+  /** Clinical page title, e.g. "Facial Hyperhidrosis Options". */ heading?: string;
+  /** Every area name this patient logged that the page covers, most logged first. */ subzones?: string[];
+  /** Share of flare-ups (0 to 1) involving any of those areas, counted once per episode. */ share?: number;
+}
 
 const ANTIPERSPIRANT: TreatmentOption = {
   name: "Prescription-strength antiperspirant",
@@ -93,25 +98,51 @@ export const areaHeading = (key: string, label: string) => `${CLINICAL_AREA[key]
 
 /** The book shows at most this many area pages, most logged first. */
 export const MAX_GUIDE_AREAS = 5;
-/** Keep the first Analytics-ranked representative, not one page per overlapping name. */
+/** Names for one part of the body: logged together they share a single page named after what was logged. */
 const AREA_CLUSTERS = [
   new Set(["face", "face_scalp", "scalp", "head"]),
   new Set(["palms", "hands", "fingers"]),
   new Set(["feet_soles", "toes"]),
 ];
+/** The guide a merged page uses when its family has one that covers the logged names. */
+const CLUSTER_GUIDE = ["face_scalp", "palms", "feet_soles"];
+const CLUSTER_ANCHORS = [["face", "face_scalp"], ["palms"], ["feet_soles"]];
 /** Trunk covers later torso parts, but must not replace an earlier Chest or Back. */
 const TRUNK_PARTS = new Set(["chest", "back", "upper_back", "lower_back", "abdomen", "stomach", "belly", "groin"]);
-/** At most five distinct pages from this user's Analytics ranking; never pad with covered areas. */
-export function pickGuideAreas<T extends { key: string }>(areas: T[]): T[] {
-  const picked: T[] = [];
+export interface GuidePage<T> { lead: T; members: T[] }
+/**
+ * At most five distinct pages in this user's Analytics order. Names from one family (face/scalp/head,
+ * palms/hands/fingers, feet/toes) join the family's first-ranked page instead of opening another;
+ * torso parts logged after Trunk join the Trunk page. Never pads with areas that are already covered.
+ */
+export function pickGuidePages<T extends { key: string }>(areas: T[]): GuidePage<T>[] {
+  const pages: GuidePage<T>[] = [];
   for (const area of areas) {
-    if (picked.some(a => a.key === area.key)) continue;
-    if (AREA_CLUSTERS.some(cluster => cluster.has(area.key) && picked.some(a => cluster.has(a.key)))) continue;
-    if (picked.some(a => a.key === "trunk") && TRUNK_PARTS.has(area.key)) continue;
-    picked.push(area);
-    if (picked.length === MAX_GUIDE_AREAS) break;
+    const cluster = AREA_CLUSTERS.find(c => c.has(area.key));
+    const home = pages.find(p => p.members.some(m => m.key === area.key)
+      || (cluster && cluster.has(p.lead.key))
+      || (p.lead.key === "trunk" && TRUNK_PARTS.has(area.key)));
+    if (home) { if (!home.members.some(m => m.key === area.key)) home.members.push(area); continue; }
+    if (pages.length < MAX_GUIDE_AREAS) pages.push({ lead: area, members: [area] });
   }
-  return picked;
+  return pages;
+}
+const capitalised = (s: string) => s.replace(/(^|\s)[a-z]/g, c => c.toUpperCase());
+/** A page is named only after what was logged: "Face" alone stays "Face"; Face and Scalp become "Face & Scalp". */
+export function pageTitle(page: GuidePage<{ key: string; label: string }>): string {
+  const family = AREA_CLUSTERS.some(c => c.has(page.lead.key));
+  if (!family || page.members.length === 1) return page.lead.label;
+  // "Hands" already takes in the palms and fingers, so a later Palms or Fingers adds nothing to the name.
+  const hands = page.members.some(m => m.key === "hands");
+  const named = page.members.filter(m => m === page.lead || !(hands && (m.key === "palms" || m.key === "fingers")));
+  const names = Array.from(new Set(named.flatMap(m => m.label.split(/\s*(?:&|,|\band\b)\s*/i)).filter(Boolean).map(capitalised)));
+  return names.length > 1 ? `${names.slice(0, -1).join(", ")} & ${names[names.length - 1]}` : names[0];
+}
+/** Which built-in guide a page uses: a merged family page takes the family guide when its main area was logged. */
+function guideKeyFor(page: GuidePage<{ key: string }>): string {
+  const i = AREA_CLUSTERS.findIndex(c => c.has(page.lead.key));
+  if (i < 0 || page.members.length === 1) return page.lead.key;
+  return page.members.some(m => CLUSTER_ANCHORS[i].includes(m.key)) ? CLUSTER_GUIDE[i] : page.lead.key;
 }
 /** Body regions for the doctor's report: the same overlapping names the book treats as one. */
 const REGIONS: { name: string; keys: Set<string> }[] = [
@@ -173,12 +204,22 @@ export interface GuideInput {
   lean: string;
   /** Logged triggers that can point to a cause (medicines, hormones, illness). */
   linked?: { label: string }[];
+  /** The area keys of every flare-up, so a merged page counts each episode once. */
+  episodeAreas?: string[][];
   /** Plain sentences describing what in the logs is worth checking. */
   review?: string[];
 }
 export function buildGuide(args: GuideInput): Guide {
-  const { areas, grade, lean, linked = [], review = [] } = args;
-  const logged = pickGuideAreas(areas).map(a => ({ ...(AREA_GUIDES[a.key] ?? otherArea(a.label)), key: a.key, count: a.count, heading: areaHeading(a.key, a.label) }));
+  const { areas, grade, lean, linked = [], review = [], episodeAreas } = args;
+  const logged = pickGuidePages(areas).map(page => {
+    const title = pageTitle(page), guideKey = guideKeyFor(page), keys = new Set(page.members.map(m => m.key));
+    // Episodes overlap, so a merged page counts each one once instead of adding its areas together.
+    const count = episodeAreas ? episodeAreas.filter(e => e.some(k => keys.has(k))).length : page.lead.count;
+    return {
+      ...(AREA_GUIDES[guideKey] ?? otherArea(title)), title, key: page.lead.key, count, heading: areaHeading(guideKey, title),
+      subzones: page.members.map(m => m.label), share: episodeAreas?.length && count != null ? count / episodeAreas.length : undefined,
+    };
+  });
   const g = grade ? Math.max(1, Math.min(4, Math.round(grade))) : 0;
   const severity = g ? HDSS_REMARK[g] : "Rate the severity of your episodes when you log them and your HDSS grade will appear here.";
   // The Care Guide is a clinical brief: it names the triggers, and leaves the counts to Analytics.

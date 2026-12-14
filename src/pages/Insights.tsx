@@ -26,6 +26,8 @@ import { buildGuide, GUIDE_SOURCES, TELL_YOUR_DERMATOLOGIST, type Guide } from "
 import { AREA_CARE, AREA_CARE_DEFAULT } from "@/features/insights/areaCare";
 import { Reveal, TypewriterTitle, type RevealKind } from "@/components/insights/CareMotion";
 import { buildSamplePreviewEpisodes, selectEpisodeRows } from "@/features/insights/samplePreviewData";
+import { applyCareGuide, careGuideRequest } from "@/features/insights/careGuideAI";
+import { useCareGuideAI } from "@/features/insights/useCareGuideAI";
 
 const DISPLAY = "'Fraunces', Georgia, serif";
 const EDITORIAL = "'Cormorant Garamond', Georgia, serif";
@@ -427,7 +429,11 @@ const Insights = () => {
   const vm = useMemo(() => buildInsightsViewModel(rows, profile as AnalyticsProfile), [rows, profile]);
   // A possible-secondary reading lists only what points to a cause; other readings list what fits primary first.
   const evidence = vm.pattern.lean === "check_cause" ? vm.pattern.flags : [...vm.pattern.support, ...vm.pattern.flags];
-  const guide = useMemo(() => buildGuide({ areas: vm.areas, grade: vm.typical, lean: vm.pattern.lean, linked: vm.pattern.linked, review: vm.pattern.review }), [vm]);
+  const baseGuide = useMemo(() => buildGuide({ areas: vm.areas, grade: vm.typical, lean: vm.pattern.lean, linked: vm.pattern.linked, review: vm.pattern.review, episodeAreas: vm.areaSets }), [vm]);
+  // Gemini words the guide from the signed-in person's own Analytics; the built-in text shows until it arrives, offline, and for the sample preview.
+  const aiRequest = useMemo(() => (user ? careGuideRequest(vm, baseGuide, profileRow?.country) : null), [user, vm, baseGuide, profileRow]);
+  const { ai, pending: aiPending } = useCareGuideAI(user?.id, aiRequest, !loading && !episodesLoading);
+  const guide = useMemo(() => applyCareGuide(baseGuide, ai), [baseGuide, ai]);
 
   const shell = (children: React.ReactNode) => (
     <AppLayout>
@@ -450,6 +456,7 @@ const Insights = () => {
           </Reveal>
         </div>
 
+        {aiPending && <p data-testid="care-guide-ai-status" role="status" className="text-sm font-semibold text-center text-[color:var(--care-violet-800)] mb-4">HidroAlly AI is tailoring this guide to your Analytics…</p>}
         <div className="space-y-6">{!user && samplePreview && <p className="text-sm font-semibold text-muted-foreground" role="status">Sample preview · Not your personal health records</p>}{children}</div>
       </div>
     </AppLayout>
@@ -531,7 +538,7 @@ const Insights = () => {
                 {vm.pattern.title}
               </p>
               <p data-testid="pattern-body" className="text-[15px] sm:text-[16px] leading-relaxed mt-2 text-[var(--care-blueGray-800)]">
-                {vm.pattern.body}
+                {ai?.summary ?? vm.pattern.body}
               </p>
             </div>
           </div>
@@ -548,9 +555,9 @@ const Insights = () => {
               <p className="text-[18px] sm:text-[20px] font-bold leading-snug mt-2 text-[color:var(--care-emerald-950)]" style={{ fontFamily: BODY }}>
                 {vm.pattern.lean === "check_cause" ? "Secondary Pattern Indicators" : "Logged Focal Patterns"}
               </p>
-              {evidence.length > 0 ? (
-                <ul className="list-disc pl-5 mt-3 space-y-1.5 text-[15px] sm:text-[16px] text-[var(--care-blueGray-800)] text-left">
-                  {evidence.map(x => (
+              {(ai?.evidence ?? evidence).length > 0 ? (
+                <ul data-testid="pattern-evidence" className="list-disc pl-5 mt-3 space-y-1.5 text-[15px] sm:text-[16px] text-[var(--care-blueGray-800)] text-left">
+                  {(ai?.evidence ?? evidence).map(x => (
                     <li key={x}>{plain(x.replace(/^you linked this episode to/i, "you linked episodes to"))}</li>
                   ))}
                 </ul>
@@ -588,12 +595,12 @@ const Insights = () => {
                 <>
                   <Reveal kind="fromLeft" delay={0} className="text-[15px] sm:text-[16px] text-[var(--care-blueGray-800)] p-4 rounded-2xl bg-[var(--care-paper)] border border-[var(--care-frost-edge)] shadow-sm">
                     <p className="font-bold text-[color:var(--care-tone-102)] mb-1">What happens:</p>
-                    <p className="leading-relaxed">{plain(TRIGGER_INDEX[topTrigger.id].why)}</p>
+                    <p data-testid="trigger-what-happens" className="leading-relaxed">{ai?.trigger?.whatHappens ?? plain(TRIGGER_INDEX[topTrigger.id].why)}</p>
                   </Reveal>
                   <Reveal kind="unfold" delay={0.15} className="text-[15px] sm:text-[16px] text-[var(--care-blueGray-800)] p-4 rounded-2xl bg-[var(--care-paper)] shadow-sm border border-[var(--care-frost-edge)]">
                     <p className="font-bold text-[color:var(--care-tone-102)] mb-1">Pre-emptive steps to try:</p>
                     <ul className="space-y-1.5 pl-4 list-disc text-[var(--care-blueGray-800)]">
-                      {TRIGGER_INDEX[topTrigger.id].relief.slice(0, 2).map((r, i) => (
+                      {(ai?.trigger?.steps ?? TRIGGER_INDEX[topTrigger.id].relief.slice(0, 2)).map((r, i) => (
                         <li key={i} className="leading-relaxed">{plain(r)}</li>
                       ))}
                     </ul>
@@ -622,7 +629,7 @@ const Insights = () => {
                   <Reveal kind="zoom" delay={0} className="text-[15px] sm:text-[16px] text-[var(--care-blueGray-800)] p-4 rounded-2xl bg-[var(--care-paper)] border border-[var(--care-violet-200)] shadow-sm">
                     <p className="font-bold text-[color:var(--care-violet-800)] mb-1">Daily Care Routine:</p>
                     <ul className="space-y-1.5 pl-4 list-disc text-[var(--care-blueGray-800)]">
-                      {areaCare.care.slice(0, 2).map((c, i) => (
+                      {(ai?.area?.routine ?? areaCare.care.slice(0, 2)).map((c, i) => (
                         <li key={i} className="leading-relaxed">{c}</li>
                       ))}
                     </ul>
@@ -630,7 +637,7 @@ const Insights = () => {
                   <Reveal kind="rise" delay={0.15} className="text-[15px] sm:text-[16px] text-[var(--care-blueGray-800)] p-4 rounded-2xl bg-[var(--care-paper)] shadow-sm border border-[var(--care-violet-200)]">
                     <p className="font-bold text-[color:var(--care-violet-800)] mb-1">Before it strikes:</p>
                     <ul className="space-y-1.5 pl-4 list-disc text-[var(--care-blueGray-800)]">
-                      {areaCare.prevent.slice(0, 2).map((p, i) => (
+                      {(ai?.area?.before ?? areaCare.prevent.slice(0, 2)).map((p, i) => (
                         <li key={i} className="leading-relaxed">{p}</li>
                       ))}
                     </ul>

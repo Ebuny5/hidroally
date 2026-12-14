@@ -40,6 +40,8 @@ export interface InsightsVM {
   noClearShare: number;
   windows: WindowStat[]; peak: WindowStat | null; timedCount: number;
   areas: AreaStat[];
+  /** The area keys of each flare-up, so overlapping areas can be counted once per episode. */
+  areaSets: string[][];
   trend: { kind: "better" | "worse" | "steady" | "unknown"; text: string; last14: number; prev14: number };
   weekly: WeekPoint[];
   /** total, last7 and last30 count dry-day records exactly as History lists them; days is distinct calendar days. */
@@ -278,7 +280,7 @@ export function buildInsightsViewModel(rows: any[], profile: UserProfileInput = 
   }
   return {
     n, typical, range, hero: { headline, sub, mood }, ripples: [...eps].reverse().slice(0, 10).map(e => e.hdss || 1),
-    triggers, leader, triggerConfidence, noClearShare, windows, peak, timedCount: timed.length, areas,
+    triggers, leader, triggerConfidence, noClearShare, windows, peak, timedCount: timed.length, areas, areaSets: eps.map(e => e.canon),
     trend: { kind, text, last14: l14.length, prev14: p14.length }, weekly, dry, dots, pattern,
   };
 }

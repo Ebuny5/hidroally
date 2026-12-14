@@ -122,7 +122,7 @@ export function buildReportContent(args: { rows: any[]; patient: PatientInfo; pr
   });
   selfCare.push("If a prescription or clinical-strength topical is already in use, moisturise treated areas on non-treatment nights to protect the skin barrier.");
 
-  const guide = buildGuide({ areas: vm.areas, grade: vm.typical, lean: vm.pattern.lean, linked: vm.pattern.linked, review: vm.pattern.review });
+  const guide = buildGuide({ areas: vm.areas, grade: vm.typical, lean: vm.pattern.lean, linked: vm.pattern.linked, review: vm.pattern.review, episodeAreas: vm.areaSets });
 
   const facts = [
     `${vm.n} flare-up episodes and ${vm.dry.total} dry days logged between ${fmtDate(first)} and ${fmtDate(last)}.`,
