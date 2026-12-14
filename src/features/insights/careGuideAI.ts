@@ -87,8 +87,8 @@ function figuresOk(text: string, req: CareGuideRequest): boolean {
   for (const m of text.matchAll(/\b(\d+)\s+(?:of\s+(?:your\s+)?\d+\s+)?(?:logged\s+|recorded\s+|timed\s+)?(?:episodes?|flare-?ups?|dry[- ]days?|logs|entries)\b/gi)) if (!counts.has(Number(m[1]))) return false;
   return true;
 }
-/** A percentage or a count of episodes, logs or dry days: Analytics already shows these, so the reading, evidence and trigger cards may not repeat them; only the treatment pages cite figures. */
-const COUNT = /\b\d+\s+(?:of\s+(?:your\s+)?\d+\s+)?(?:(?:total|logged|recorded|timed)\s+)*(?:episodes?|flare-?ups?|dry[- ]days?|logs|entries)\b/i;
+/** A percentage or a count of episodes, logs or dry days: Analytics already shows these, and the owner wants the Clinical Evidence card alone to leave them out. */
+const COUNT = /\b(?:\d+|one|two|three|four|five|six|seven|eight|nine|ten|eleven|twelve)\s+(?:of\s+(?:your\s+)?\d+\s+)?(?:(?:total|logged|recorded|timed)\s+)*(?:episodes?|flare-?ups?|dry[- ]days?|logs|entries)\b/i;
 const repeatsAnalytics = (text: string) => /%|\bper\s?cent\b/i.test(text) || COUNT.test(text);
 const safe = (text: string, req: CareGuideRequest, min: number, max: number) =>
   text.length >= min && text.length <= max && !UNSAFE.test(text) && !DRUG.test(text) && figuresOk(text, req);
@@ -100,6 +100,10 @@ function agrees(summary: string, classification: string): boolean {
   if (primary) return !/secondary/i.test(summary);
   return !/\b(?:primary|secondary)\b/i.test(summary);
 }
+
+/** A reading may speak of medicines only when the app's own reading or the person's triggers do. */
+const inventsMedicine = (text: string, req: CareGuideRequest) =>
+  /\bmedic(?:ines?|ations?)\b/i.test(text) && !/medic(?:ine|ation)/i.test([req.appReading, req.classification, ...req.appEvidence, ...req.topTriggers.map(t => t.name)].join(" "));
 
 /** The reading names every one of the top Analytics areas, under its Analytics name. */
 const words = (s: string) => s.toLowerCase().replace(/&/g, " and ").split(/[^a-z]+/).filter(w => w && w !== "and");
@@ -118,12 +122,12 @@ export function acceptCareGuide(raw: any, req: CareGuideRequest): CareGuideAI | 
   // The reading and its evidence speak of the areas Analytics ranks, never of a rarely logged part.
   const ranked = [...req.topAreas.map(a => a.name), ...req.pages.flatMap(p => p.loggedSubzones)];
   const text = tidy(raw.patternReading?.summary);
-  const summary = safe(text, req, 40, 700) && !repeatsAnalytics(text) && agrees(text, req.classification) && !namesUnlogged(text, ranked) && namesTopAreas(text, req) ? text : null;
+  const summary = safe(text, req, 40, 700) && agrees(text, req.classification) && !namesUnlogged(text, ranked) && namesTopAreas(text, req) && !inventsMedicine(text, req) ? text : null;
   const evidence = list(raw.clinicalEvidenceBullets, 2, 4, ranked, true);
 
   const cards = raw.dailyCareCards ?? {};
   const what = tidy(cards.whatHappens), steps = list(cards.preEmptiveSteps, 2, 3);
-  const trigger = req.primaryTrigger && safe(what, req, 40, 600) && !repeatsAnalytics(what) && steps ? { whatHappens: what, steps } : null;
+  const trigger = req.primaryTrigger && safe(what, req, 40, 600) && steps ? { whatHappens: what, steps } : null;
   const zone = req.primaryArea ? [req.primaryArea] : undefined;
   const routine = list(cards.dailyRoutine, 2, 3, zone), before = list(cards.beforeItStrikes, 2, 3, zone);
   const area = req.primaryArea && routine && before ? { routine, before } : null;
