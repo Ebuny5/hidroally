@@ -13,6 +13,7 @@ import { Sparkles, ArrowRight } from "lucide-react";
 import AppLayout from "@/components/layout/AppLayout";
 import { useQuery } from "@tanstack/react-query";
 import ClinicalProfileFields from "@/components/profile/ClinicalProfileFields";
+import CountryPicker from "@/components/profile/CountryPicker";
 import { clinicalAnswersToSave, welcomeForAccount } from "@/utils/clinicalProfile";
 
 const MandatoryOnboarding = () => {
@@ -220,14 +221,11 @@ const MandatoryOnboarding = () => {
 
                   <div className="space-y-2">
                     <Label htmlFor="country" className="font-semibold text-gray-700">Country</Label>
-                    <Input
+                    <CountryPicker
                       id="country"
-                      type="text"
-                      placeholder="e.g. United States"
                       value={formData.country}
-                      onChange={(e) => setFormData({...formData, country: e.target.value})}
-                      className="rounded-xl bg-gray-50/50"
-                      required
+                      onChange={(country) => setFormData((prev) => ({ ...prev, country }))}
+                      className="min-h-10 bg-gray-50/50"
                     />
                   </div>
 

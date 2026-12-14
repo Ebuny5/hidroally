@@ -9,6 +9,7 @@ import { useAuth } from "@/contexts/AuthContext";
 import { useNavigate } from "react-router-dom";
 import { useProfile } from "@/hooks/useProfile";
 import ClinicalProfileSection from "@/components/profile/ClinicalProfileSection";
+import CountryPicker from "@/components/profile/CountryPicker";
 import { useEpisodes } from "@/hooks/useEpisodes";
 import { buildInsightsViewModel } from "@/features/insights/insightsAnalytics";
 import { consistency } from "@/features/insights/analyticsSeries";
@@ -587,13 +588,11 @@ const Profile = () => {
                     <Label htmlFor="country" className="text-sm font-semibold text-gray-700">
                       Country
                     </Label>
-                    <Input
+                    <CountryPicker
                       id="country"
-                      type="text"
                       value={profileData.country}
-                      onChange={(e) => setProfileData({ ...profileData, country: e.target.value })}
-                      placeholder="Enter your country"
-                      className="rounded-xl min-h-[48px] border-gray-200 focus:border-blue-400 focus:ring-blue-100"
+                      onChange={(country) => setProfileData((prev) => ({ ...prev, country }))}
+                      className="min-h-[48px] border-gray-200 bg-white"
                     />
                   </div>
 
