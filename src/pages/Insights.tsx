@@ -106,9 +106,12 @@ function MedicalTextbook({ guide }: { guide: Guide }) {
   // A new log can shorten the book while it is open; never leave the reader past the last page.
   useEffect(() => { if (page > LAST_PAGE) setPage(LAST_PAGE); }, [page, LAST_PAGE]);
 
-  const pageHead = (eyebrow: string, title: string, sub: string) => (
+  const pageHead = (eyebrow: string, title: string, sub: string, meta?: string) => (
     <div className="border-b border-[var(--care-tone-88)] pb-4">
-      <span className="text-xs uppercase tracking-normal font-bold text-[color:var(--care-amber-800)]">{eyebrow}</span>
+      <div className="flex flex-wrap items-center justify-between gap-2">
+        <span className="text-xs uppercase tracking-normal font-bold text-[color:var(--care-amber-800)]">{eyebrow}</span>
+        {meta && <span className="text-xs uppercase tracking-normal font-medium text-[color:var(--care-coolGray-500)]">{meta}</span>}
+      </div>
       <h3 className="text-2xl sm:text-3xl font-bold text-[var(--care-blueGray-900)] mt-1" style={{ fontFamily: DISPLAY, fontSize: 28 }}>{title}</h3>
       <p className="text-base text-[color:var(--care-coolGray-700)] mt-1 book-text-body">{sub}</p>
     </div>
@@ -134,7 +137,7 @@ function MedicalTextbook({ guide }: { guide: Guide }) {
       const a = current.area;
       return (
         <div className="space-y-5" data-testid="playbook-area-page">
-          {pageHead(`Your area ${p + 1} of ${areaPages.length} · ${a.title}`, a.heading ?? `${a.title} Hyperhidrosis Options`, a.intro)}
+          {pageHead(`Logged area · ${a.title}`, a.heading ?? `${a.title} Hyperhidrosis Options`, a.intro, `${a.title} · ${p + 1} of ${areaPages.length}`)}
           <div className="space-y-4">{optionCards(a.options)}</div>
         </div>
       );
@@ -231,6 +234,27 @@ function MedicalTextbook({ guide }: { guide: Guide }) {
                   Next Page →
                 </Button>
               </div>
+              {areaPages.length > 0 && (
+                <div className="flex flex-wrap items-center gap-1.5 mt-3" role="tablist" aria-label="Jump to logged area">
+                  {areaPages.map((area: any, idx: number) => (
+                    <button
+                      key={area.key ?? area.title}
+                      type="button"
+                      role="tab"
+                      aria-selected={page === idx}
+                      disabled={animating}
+                      onClick={(e) => { e.stopPropagation(); changePage(idx); }}
+                      className={`px-3 py-1 rounded-full text-xs font-semibold transition-colors ${
+                        page === idx
+                          ? "bg-[var(--care-amber-900)] text-[color:var(--care-amber-50)] shadow-sm"
+                          : "bg-[var(--care-paper)] text-[color:var(--care-coolGray-700)] border border-[var(--care-tone-117)] hover:bg-[var(--care-coolGray-50)]"
+                      }`}
+                    >
+                      {area.title}
+                    </button>
+                  ))}
+                </div>
+              )}
             </div>
 
             <div className="relative">
@@ -479,7 +503,7 @@ const Insights = () => {
             <div className="text-xs text-[color:var(--care-gold)] uppercase tracking-[0.08em] mt-1 font-semibold">Typical Severity</div>
           </Reveal>
           <Reveal kind="swing" bounce delay={0.45} className="care-brief-stat bg-[var(--care-tone-98)] rounded-2xl p-4 backdrop-blur-sm">
-            <div className="care-brief-value text-2xl sm:text-3xl font-bold text-[color:var(--care-paper)] whitespace-normal break-words px-2" style={{ fontFamily: EDITORIAL, fontSize: 28 }}>
+            <div className="care-brief-value text-lg sm:text-2xl leading-tight font-bold text-[color:var(--care-paper)] whitespace-normal break-normal px-2" style={{ fontFamily: EDITORIAL }}>
               {topTrigger ? topTrigger.label : "General"}
             </div>
             <div className="text-xs text-[color:var(--care-gold)] uppercase tracking-[0.08em] mt-1 font-semibold">Primary Trigger</div>

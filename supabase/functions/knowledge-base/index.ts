@@ -216,7 +216,7 @@ Deno.serve(async (req) => {
       }
 
       // Generate embedding via Gemini
-      const apiKey = Deno.env.get("GOOGLE_AI_STUDIO_API_KEY");
+      const apiKey = Deno.env.get("GEMINI_API_KEY");
       if (!apiKey) {
         return errorResponse("AI API key not configured", 500);
       }

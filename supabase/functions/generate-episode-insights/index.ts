@@ -78,9 +78,7 @@ serve(async (req) => {
   try {
     const supabaseUrl = Deno.env.get("SUPABASE_URL") ?? "";
     const serviceKey = Deno.env.get("SUPABASE_SERVICE_ROLE_KEY") ?? "";
-    const apiKey = Deno.env.get('GOOGLE_AI_STUDIO_API_KEY')
-      || Deno.env.get('GOOGLE_AI_STUDIO_API_KEY_WEB')
-      || Deno.env.get('GOOGLE_AI_STUDIO_API_KEY_ANDROID');
+    const apiKey = Deno.env.get('GEMINI_API_KEY');
 
     const authHeader = req.headers.get("Authorization") ?? "";
     const token = authHeader.replace(/^Bearer\s+/i, "");

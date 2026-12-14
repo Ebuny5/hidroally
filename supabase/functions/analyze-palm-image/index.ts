@@ -66,7 +66,7 @@ serve(async (req) => {
       );
     }
 
-    const API_KEY = Deno.env.get('GOOGLE_AI_STUDIO_API_KEY');
+    const API_KEY = Deno.env.get('GEMINI_API_KEY');
     
     if (!API_KEY) {
       console.log('No API key configured, using image analysis fallback');

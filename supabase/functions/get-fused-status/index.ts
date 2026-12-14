@@ -39,7 +39,7 @@ serve(async (req) => {
       );
     }
 
-    const API_KEY = Deno.env.get('GOOGLE_AI_STUDIO_API_KEY');
+    const API_KEY = Deno.env.get('GEMINI_API_KEY');
     
     if (!API_KEY) {
       // Return fallback when API key not configured

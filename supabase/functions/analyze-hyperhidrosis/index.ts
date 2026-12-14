@@ -2,7 +2,7 @@ import { getRequestUser } from "../_shared/requireUser.ts";
 import "https://deno.land/x/xhr@0.1.0/mod.ts";
 import { serve } from "https://deno.land/std@0.168.0/http/server.ts";
 
-const API_KEY = Deno.env.get('GOOGLE_AI_STUDIO_API_KEY');
+const API_KEY = Deno.env.get('GEMINI_API_KEY');
 
 const corsHeaders = {
   'Access-Control-Allow-Origin': '*',
@@ -166,7 +166,7 @@ serve(async (req) => {
     }
 
     console.log('=== GEMINI API DEBUG START ===');
-    console.log('GOOGLE_AI_STUDIO_API_KEY exists:', !!API_KEY);
+    console.log('GEMINI_API_KEY exists:', !!API_KEY);
     console.log('Incoming imageData length:', imageData.length);
     console.log('Heart Rate:', hrData);
     console.log('GSR:', gsrData);
@@ -174,7 +174,7 @@ serve(async (req) => {
     console.log('Simulation scenario:', simulationScenario || 'none');
 
     if (!API_KEY) {
-      throw new Error('GOOGLE_AI_STUDIO_API_KEY is not configured');
+      throw new Error('GEMINI_API_KEY is not configured');
     }
 
     // Remove data URL prefix if present
@@ -235,7 +235,7 @@ Write a comprehensive 3-5 sentence analysis that includes:
 Be specific, thorough, and professional. Avoid vague statements like "appears dry" - instead describe exactly what you observe.`;
 
     // Use Gemini API directly with structured output
-    const apiUrl = `https://generativelanguage.googleapis.com/v1beta/models/gemini-2.0-flash-exp:generateContent?key=${API_KEY}`;
+    const apiUrl = `https://generativelanguage.googleapis.com/v1beta/models/gemini-2.5-flash:generateContent?key=${API_KEY}`;
     
     const requestBody = {
       contents: [{
