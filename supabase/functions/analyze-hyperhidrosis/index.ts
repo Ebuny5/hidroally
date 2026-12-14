@@ -235,7 +235,7 @@ Write a comprehensive 3-5 sentence analysis that includes:
 Be specific, thorough, and professional. Avoid vague statements like "appears dry" - instead describe exactly what you observe.`;
 
     // Use Gemini API directly with structured output
-    const apiUrl = `https://generativelanguage.googleapis.com/v1beta/models/gemini-2.5-flash:generateContent?key=${API_KEY}`;
+    const apiUrl = `https://generativelanguage.googleapis.com/v1beta/models/gemini-3.5-flash-lite:generateContent?key=${API_KEY}`;
     
     const requestBody = {
       contents: [{

@@ -1,4 +1,4 @@
-export const EPISODE_MODEL = 'gemini-2.5-flash';
+export const EPISODE_MODEL = 'gemini-3.5-flash-lite';
 
 export function buildGeminiRequest(system: string, prompt: string) {
   return {

@@ -4,8 +4,8 @@ function assert(condition: boolean, message: string) {
   if (!condition) throw new Error(message);
 }
 
-Deno.test('episode generation uses the approved Gemini 2.5 Flash model', () => {
-  assert(EPISODE_MODEL === 'gemini-2.5-flash', 'Wrong episode model');
+Deno.test('episode generation uses the approved Gemini 3.5 Flash-Lite model', () => {
+  assert(EPISODE_MODEL === 'gemini-3.5-flash-lite', 'Wrong episode model');
 });
 
 Deno.test('Gemini request preserves custom areas, all triggers, notes, history and knowledge', () => {

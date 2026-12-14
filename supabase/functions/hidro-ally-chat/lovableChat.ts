@@ -1,4 +1,4 @@
-export const CHAT_MODEL = 'gemini-2.5-flash';
+export const CHAT_MODEL = 'gemini-3.5-flash-lite';
 export const CHAT_OUTPUT_TOKENS = 8192;
 export type ChatMessage = { role: 'user' | 'assistant'; content: string };
 type GeminiPart = { text: string } | { inline_data: { mime_type: string; data: string } };
