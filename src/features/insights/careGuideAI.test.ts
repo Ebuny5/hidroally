@@ -14,7 +14,7 @@ const build = (data = rows(), country: string | null = "Uganda") => {
 };
 /** A reply that follows every rule for the request above. */
 const reply = (req: CareGuideRequest) => ({
-  patternReading: { classification: req.classification, confidence: req.confidence, summary: "Your logs resemble the usual primary pattern, with Palms in 100% of episodes and Face in 70%. Discuss this when you see your dermatologist." },
+  patternReading: { classification: req.classification, confidence: req.confidence, summary: "Your logs resemble the usual primary pattern, with sweating that keeps returning to your Palms and Face. Discuss this when you see your dermatologist." },
   clinicalEvidenceBullets: ["Your sweating keeps returning to your Palms and Face rather than moving around your body.", "Stress goes with episodes at HDSS 3, a level that often gets in the way of daily tasks."],
   dailyCareCards: {
     primaryTriggerTitle: "Stress", whatHappens: "Stress switches on the nerves that drive sweating, and in hyperhidrosis the sweat glands answer far more strongly than the body needs.",
@@ -68,7 +68,7 @@ describe("AI wording is kept only inside the app's own figures, reading, pages a
     expect(ai.summary).toBe(null);
     expect(ai.evidence).toBe(null);
   });
-  it("keeps Analytics percentages and counts out of the Clinical Evidence card only, leaving them in the pattern reading and on the treatment pages", () => {
+  it("keeps Analytics percentages and counts out of both descriptions while preserving treatment-page figures", () => {
     const { req, guide } = build();
     const kept = acceptCareGuide(reply(req), req)!;
     expect(kept.evidence!.length).toBe(2);
@@ -76,13 +76,24 @@ describe("AI wording is kept only inside the app's own figures, reading, pages a
     bad.clinicalEvidenceBullets = ["Your logs show Palms at 100% and Face at 70% of your episodes.", "Stress is recorded in 100 percent of your episodes.", "You have logged 10 total episodes during the tracking period.", "Your logs show two dry days alongside your episodes."];
     const ai = acceptCareGuide(bad, req)!;
     expect(ai.evidence).toBe(null);
-    expect(ai.summary!.includes("70%")).toBe(true);
+    expect(ai.summary).toBe(reply(req).patternReading.summary);
     expect(applyCareGuide(guide, ai).areas[0].intro.includes("100%")).toBe(true);
+  });
+  it("rejects percentages and episode counts in the Pattern Reading, even when correct", () => {
+    const { req } = build();
+    for (const figure of ["100%", "100 percent", "one hundred per cent", "10 total episodes", "two dry days"]) {
+      const bad = reply(req);
+      bad.patternReading.summary = `Your logs resemble the usual primary pattern, with sweating on your Palms and Face (${figure}). Discuss this when you see your dermatologist.`;
+      expect(acceptCareGuide(bad, req)!.summary).toBe(null);
+    }
+    const valid = reply(req);
+    valid.patternReading.summary += " Your typical severity is HDSS 3, with episodes in the afternoon (12 PM to 5 PM).";
+    expect(acceptCareGuide(valid, req)!.summary).toBe(valid.patternReading.summary);
   });
   it("drops a reading that brings up medicines the person never logged", () => {
     const { req } = build();
     const bad = reply(req);
-    bad.patternReading.summary = "Your logs resemble the usual primary pattern, with Palms in 100% of episodes and Face in 70%, frequently linked to medications. Discuss this when you see your dermatologist.";
+    bad.patternReading.summary = "Your logs resemble the usual primary pattern, with sweating on your Palms and Face, frequently linked to medications. Discuss this when you see your dermatologist.";
     expect(acceptCareGuide(bad, req)!.summary).toBe(null);
   });
   it("drops a summary that reads the pattern differently from the app", () => {

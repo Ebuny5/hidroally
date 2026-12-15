@@ -87,7 +87,7 @@ function figuresOk(text: string, req: CareGuideRequest): boolean {
   for (const m of text.matchAll(/\b(\d+)\s+(?:of\s+(?:your\s+)?\d+\s+)?(?:logged\s+|recorded\s+|timed\s+)?(?:episodes?|flare-?ups?|dry[- ]days?|logs|entries)\b/gi)) if (!counts.has(Number(m[1]))) return false;
   return true;
 }
-/** A percentage or a count of episodes, logs or dry days: Analytics already shows these, and the owner wants the Clinical Evidence card alone to leave them out. */
+/** A percentage or a count of episodes, logs or dry days: Analytics already shows these, and both Pattern Reading and Clinical Evidence descriptions must leave them out. */
 const COUNT = /\b(?:\d+|one|two|three|four|five|six|seven|eight|nine|ten|eleven|twelve)\s+(?:of\s+(?:your\s+)?\d+\s+)?(?:(?:total|logged|recorded|timed)\s+)*(?:episodes?|flare-?ups?|dry[- ]days?|logs|entries)\b/i;
 const repeatsAnalytics = (text: string) => /%|\bper\s?cent\b/i.test(text) || COUNT.test(text);
 const safe = (text: string, req: CareGuideRequest, min: number, max: number) =>
@@ -122,7 +122,7 @@ export function acceptCareGuide(raw: any, req: CareGuideRequest): CareGuideAI | 
   // The reading and its evidence speak of the areas Analytics ranks, never of a rarely logged part.
   const ranked = [...req.topAreas.map(a => a.name), ...req.pages.flatMap(p => p.loggedSubzones)];
   const text = tidy(raw.patternReading?.summary);
-  const summary = safe(text, req, 40, 700) && agrees(text, req.classification) && !namesUnlogged(text, ranked) && namesTopAreas(text, req) && !inventsMedicine(text, req) ? text : null;
+  const summary = safe(text, req, 40, 700) && !repeatsAnalytics(text) && agrees(text, req.classification) && !namesUnlogged(text, ranked) && namesTopAreas(text, req) && !inventsMedicine(text, req) ? text : null;
   const evidence = list(raw.clinicalEvidenceBullets, 2, 4, ranked, true);
 
   const cards = raw.dailyCareCards ?? {};
