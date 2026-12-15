@@ -28,7 +28,6 @@ import { loadInsightState, saveInsightState } from "@/features/insights/insightS
 import { loggingReminderService, LAST_LOG_TIME_KEY, CURRENT_HDSS_KEY } from "@/services/LoggingReminderService";
 import { ConversationProvider } from "@elevenlabs/react";
 import { PRIMARY_ZONES, TRUNCAL_ZONES, TRIGGER_GROUPS } from "@/features/voice/episodeChoices";
-import { Dialog, DialogContent, DialogTitle, DialogDescription } from "@/components/ui/dialog";
 import { useVoiceLogging } from "@/hooks/useVoiceLogging";
 import VoiceVisualizer from "@/components/episode/VoiceVisualizer";
 import { checkWarriorEligibility, hasLoggedToday } from "@/utils/warriorEligibility";
@@ -403,7 +402,6 @@ const MicroTooltip = ({
 
 // ── MAIN LOG EPISODE COMPONENT ───────────────────────────────────────────────
 const LogEpisodeContent = () => {
-  const [voiceConsentOpen, setVoiceConsentOpen] = useState(false);
   const navigate = useNavigate();
   const location = useLocation();
   const { toast } = useToast();
@@ -1437,13 +1435,6 @@ const LogEpisodeContent = () => {
           </div>
         </div>
 
-        <Dialog open={voiceConsentOpen} onOpenChange={setVoiceConsentOpen}>
-          <DialogContent className="w-[calc(100%-32px)] rounded-2xl">
-            <DialogTitle>Talk to HidroAlly</DialogTitle>
-            <DialogDescription>Your microphone audio and the name and country in your profile will be sent to ElevenLabs for this voice conversation. HidroAlly will ask about your episode and confirm the details before saving. You can stop at any time.</DialogDescription>
-            <Button className="min-h-14" onClick={() => { setVoiceConsentOpen(false); void startListening(); }}>Start conversation</Button>
-          </DialogContent>
-        </Dialog>
         {/* ── VOICE LOGGING FLOATING ASSISTANT ─────────────────────────────────── */}
         <div className="fixed bottom-24 right-6 z-50 flex flex-col items-center gap-3">
           {voiceError && <p role="alert" className="max-w-[250px] rounded-2xl bg-card p-4 text-sm text-card-foreground shadow-lg">{voiceError}</p>}
@@ -1469,7 +1460,7 @@ const LogEpisodeContent = () => {
             type="button"
             aria-label={isListening ? "Stop voice logging" : "Start voice logging"}
             disabled={isSubmitting || isDryDay}
-            onClick={isListening ? stopListening : () => setVoiceConsentOpen(true)}
+            onClick={isListening ? stopListening : () => { void startListening(); }}
             className={cn(
               "w-16 h-16 rounded-full flex items-center justify-center shadow-2xl transition-all active:scale-95 border-2 border-white/20",
               isListening
