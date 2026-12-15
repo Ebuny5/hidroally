@@ -25,15 +25,31 @@ export const useVoiceLogging = ({ userName, country, gender, biologicalSex, onAn
   const generation = useRef(0);
   const callback = useRef(onAnalysisComplete);
   callback.current = onAnalysisComplete;
+  // ElevenLabs ends the session when it refuses a regional voice, so one retry uses the agent's own voice.
+  const regionalVoice = useRef(false);
+  const heard = useRef(false);
+  const retryPlain = useRef(false);
+  const connect = useRef<(withRegionalVoice: boolean, id: number) => Promise<void>>(async () => {});
+  const fail = (message: string) => { active.current = false; setVoiceStatus(null); setVoiceError(message); };
   const conversation = useConversation({
     onConnect: () => { if (active.current) setVoiceStatus('LISTENING'); },
-    onDisconnect: () => { active.current = false; if (!saving.current) setVoiceStatus(null); },
-    onError: () => {
+    onDisconnect: () => {
+      if (retryPlain.current && active.current) {
+        retryPlain.current = false;
+        const id = generation.current;
+        setVoiceStatus('CONNECTING');
+        setTimeout(() => { if (active.current && id === generation.current) void connect.current(false, id); }, 0);
+        return;
+      }
       active.current = false;
-      setVoiceStatus(null);
-      setVoiceError('The voice conversation could not connect. Please try again, or use the form.');
+      if (!saving.current) setVoiceStatus(null);
     },
-    onMessage: ({ message }) => setTranscript(message),
+    onError: (message) => {
+      console.error('Voice conversation error:', message);
+      if (active.current && regionalVoice.current && !heard.current) { regionalVoice.current = false; retryPlain.current = true; return; }
+      fail('The voice conversation could not connect. Please try again, or use the form.');
+    },
+    onMessage: ({ message }) => { heard.current = true; setTranscript(message); },
     onModeChange: ({ mode }) => { if (active.current && !saving.current) setVoiceStatus(mode === 'speaking' ? 'SPEAKING' : 'LISTENING'); },
     clientTools: {
       save_voice_episode: async (input) => {
@@ -65,23 +81,13 @@ export const useVoiceLogging = ({ userName, country, gender, biologicalSex, onAn
   const stopListening = useCallback(() => {
     generation.current++;
     active.current = false;
+    retryPlain.current = false;
     conversation.endSession();
     setVoiceStatus(null);
     setVolume(0);
   }, [conversation.endSession]);
-  const startListening = useCallback(async () => {
-    if (active.current || saving.current) return;
-    setVoiceError('');
-    if (!isVoiceSupported()) { setVoiceError('Microphone access is unavailable here. Please use the form.'); return; }
-    const id = ++generation.current;
-    active.current = true;
-    saveGuard.current.release();
-    setTranscript('');
-    setVoiceStatus('CONNECTING');
+  connect.current = async (withRegionalVoice, id) => {
     try {
-      const stream = await navigator.mediaDevices.getUserMedia({ audio: true });
-      stream.getTracks().forEach(t => t.stop());
-      if (!active.current || id !== generation.current) return;
       const { data, error } = await supabase.functions.invoke('elevenlabs-conversation-token', { body: {} });
       if (error) {
         const details = error instanceof FunctionsHttpError ? await error.context.json().catch(() => null) : null;
@@ -89,20 +95,41 @@ export const useVoiceLogging = ({ userName, country, gender, biologicalSex, onAn
       }
       if (!active.current || id !== generation.current) return;
       if (!data?.token) throw new Error('Voice connection unavailable. Please use the form.');
+      regionalVoice.current = withRegionalVoice;
+      heard.current = false;
       conversation.startSession({ conversationToken: data.token, connectionType: 'webrtc',
         dynamicVariables: { user_name: userName.trim().split(/\s+/)[0] || 'there', country },
         overrides: {
           agent: { firstMessage: voiceGreeting(userName) },
-          tts: { voiceId: resolveVoiceId(country, gender, biologicalSex) },
+          ...(withRegionalVoice ? { tts: { voiceId: resolveVoiceId(country, gender, biologicalSex) } } : {}),
         },
       });
     } catch (e) {
       if (id !== generation.current) return;
-      active.current = false;
-      setVoiceStatus(null);
-      setVoiceError(e instanceof Error && e.name === 'NotAllowedError' ? 'Please allow microphone access, or use the form.' : e instanceof Error ? e.message : 'Unable to start voice logging. Please use the form.');
+      fail(e instanceof Error ? e.message : 'Unable to start voice logging. Please use the form.');
     }
-  }, [conversation.startSession, userName, country, gender, biologicalSex]);
+  };
+  const startListening = useCallback(async () => {
+    if (active.current || saving.current) return;
+    setVoiceError('');
+    if (!isVoiceSupported()) { setVoiceError('Microphone access is unavailable here. Please use the form.'); return; }
+    const id = ++generation.current;
+    active.current = true;
+    retryPlain.current = false;
+    saveGuard.current.release();
+    setTranscript('');
+    setVoiceStatus('CONNECTING');
+    try {
+      const stream = await navigator.mediaDevices.getUserMedia({ audio: true });
+      stream.getTracks().forEach(t => t.stop());
+    } catch (e) {
+      if (id !== generation.current) return;
+      fail(e instanceof Error && e.name === 'NotAllowedError' ? 'Please allow microphone access, or use the form.' : 'Unable to start voice logging. Please use the form.');
+      return;
+    }
+    if (!active.current || id !== generation.current) return;
+    await connect.current(true, id);
+  }, []);
   useEffect(() => {
     if (!voiceStatus) return;
     const timer = setInterval(() => setVolume(conversation.getInputVolume()), 100);
