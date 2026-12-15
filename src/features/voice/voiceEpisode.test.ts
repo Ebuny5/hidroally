@@ -1,5 +1,5 @@
 import { describe, it, expect } from 'bun:test';
-import { parseVoiceEpisode, voiceGreeting, createVoiceSaveGuard } from './voiceEpisode';
+import { parseVoiceEpisode, voiceGreeting, createVoiceSaveGuard, resolveVoiceId } from './voiceEpisode';
 describe('voice episode rules', () => {
   it('maps comma-separated areas and triggers to the manual form identifiers', () => {
     const p = parseVoiceEpisode({ body_areas: 'Face, Palms, Face', triggers: 'High Humidity, physical_exercise', severity: '3', notes: 'Cannot hold my pen.' });
@@ -27,6 +27,19 @@ describe('voice episode rules', () => {
   it('greets by first name without Warrior and handles a missing name', () => {
     expect(voiceGreeting('Gifty Aruwajoye')).toBe("Hi Gifty, I'm right here with you. Whenever you're ready, tell me about this episode and how you're feeling.");
     expect(voiceGreeting('')).toBe("Hi there, I'm right here with you. Whenever you're ready, tell me about this episode and how you're feeling.");
+  });
+  it('picks regional and gender-matched ElevenLabs voices with American fallback', () => {
+    expect(resolveVoiceId('Nigeria', 'Male')).toBe('niA8CAFD8DcN8l6KJjuz');
+    expect(resolveVoiceId('Kenya', 'Female')).toBe('ObbU4xcKKSzU1A5fzq7m');
+    expect(resolveVoiceId('United Kingdom', 'Male')).toBe('d1m8Ymi40kmfxA6QQi8F');
+    expect(resolveVoiceId('Ireland', 'Female')).toBe('lrivmCHEM3HUU4GFbeDS');
+    expect(resolveVoiceId('United States', 'Male')).toBe('sEvGe9OwdHzYMnAxOHZM');
+    expect(resolveVoiceId('Canada', 'Female')).toBe('Mac2FKpSgaGIsaNRXt8A');
+    expect(resolveVoiceId('Japan', 'Male')).toBe('sEvGe9OwdHzYMnAxOHZM');
+    expect(resolveVoiceId('India', 'Female')).toBe('Mac2FKpSgaGIsaNRXt8A');
+    expect(resolveVoiceId('Nigeria', '', 'Male')).toBe('niA8CAFD8DcN8l6KJjuz');
+    expect(resolveVoiceId('Nigeria', 'Non-binary', 'Male')).toBe('ObbU4xcKKSzU1A5fzq7m');
+    expect(resolveVoiceId('', '')).toBe('Mac2FKpSgaGIsaNRXt8A');
   });
 });
 

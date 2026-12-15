@@ -814,6 +814,8 @@ const LogEpisodeContent = () => {
   } = useVoiceLogging({
     userName: profile?.display_name || "",
     country: profile?.country || "",
+    gender: profile?.gender_identity || profile?.gender || "",
+    biologicalSex: profile?.biological_sex || "",
     onAnalysisComplete: async (detectedAreas, detectedTriggers, transcriptText, extractedSeverity) => {
       setBodyAreas(detectedAreas);
       setTriggers(detectedTriggers);

@@ -1,5 +1,6 @@
 import { z } from 'zod';
 import { PRIMARY_ZONES, TRUNCAL_ZONES, TRIGGER_GROUPS } from './episodeChoices';
+import { findCountry } from '@/lib/countries';
 import type { Trigger } from '@/types';
 
 const list = z.union([z.string().max(4000), z.array(z.string().max(200)).max(40)])
@@ -37,6 +38,41 @@ export function parseVoiceEpisode(input: unknown) {
 export function voiceGreeting(name: string) {
   const first = name.trim().split(/\s+/)[0];
   return `Hi${first ? ` ${first}` : ' there'}, I'm right here with you. Whenever you're ready, tell me about this episode and how you're feeling.`;
+}
+
+const VOICE_IDS = {
+  american: { male: 'sEvGe9OwdHzYMnAxOHZM', female: 'Mac2FKpSgaGIsaNRXt8A' },
+  african: { male: 'niA8CAFD8DcN8l6KJjuz', female: 'ObbU4xcKKSzU1A5fzq7m' },
+  british: { male: 'd1m8Ymi40kmfxA6QQi8F', female: 'lrivmCHEM3HUU4GFbeDS' },
+} as const;
+
+const BRITISH_CODES = new Set(['GB', 'IE', 'GG', 'JE', 'IM']);
+const AFRICAN_CODES = new Set([
+  'DZ', 'AO', 'BJ', 'BW', 'BF', 'BI', 'CV', 'CM', 'CF', 'TD', 'KM', 'CG', 'CD', 'CI', 'DJ',
+  'EG', 'GQ', 'ER', 'SZ', 'ET', 'GA', 'GM', 'GH', 'GN', 'GW', 'KE', 'LS', 'LR', 'LY', 'MG',
+  'MW', 'ML', 'MR', 'MU', 'YT', 'MA', 'MZ', 'NA', 'NE', 'NG', 'RE', 'RW', 'SH', 'ST', 'SN',
+  'SC', 'SL', 'SO', 'ZA', 'SS', 'SD', 'TZ', 'TG', 'TN', 'UG', 'EH', 'ZM', 'ZW',
+]);
+
+function parseVoiceGender(value?: string | null): 'male' | 'female' | null {
+  const normalized = (value || '').trim().toLowerCase();
+  if (normalized === 'male' || normalized === 'man') return 'male';
+  if (normalized === 'female' || normalized === 'woman') return 'female';
+  return null;
+}
+
+/** Picks the ElevenLabs voice ID from the user's country (Africa, UK/Ireland, else American) and profile gender. */
+export function resolveVoiceId(country?: string | null, genderIdentity?: string | null, biologicalSex?: string | null): string {
+  const trimmed = (country || '').trim();
+  const code = findCountry(trimmed)?.code ?? (trimmed.length === 2 ? trimmed.toUpperCase() : '');
+  const region: keyof typeof VOICE_IDS = BRITISH_CODES.has(code)
+    ? 'british'
+    : AFRICAN_CODES.has(code)
+      ? 'african'
+      : 'american';
+  const identity = (genderIdentity || '').trim();
+  const gender = identity ? (parseVoiceGender(identity) ?? 'female') : (parseVoiceGender(biologicalSex) ?? 'female');
+  return VOICE_IDS[region][gender];
 }
 
 /** A session may retry a rejected save, but never repeat an in-flight or successful save. */

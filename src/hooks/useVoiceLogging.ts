@@ -2,7 +2,7 @@ import { useState, useRef, useEffect, useCallback } from 'react';
 import { useConversation } from '@elevenlabs/react';
 import { FunctionsHttpError } from '@supabase/supabase-js';
 import { supabase } from '@/integrations/supabase/client';
-import { parseVoiceEpisode, voiceGreeting, createVoiceSaveGuard } from '@/features/voice/voiceEpisode';
+import { parseVoiceEpisode, voiceGreeting, createVoiceSaveGuard, resolveVoiceId } from '@/features/voice/voiceEpisode';
 import type { BodyArea, Trigger } from '@/types';
 
 export const isVoiceSupported = () => typeof navigator !== 'undefined' && !!navigator.mediaDevices?.getUserMedia;
@@ -10,9 +10,11 @@ export type VoiceStatus = 'CONNECTING' | 'LISTENING' | 'SPEAKING' | 'SAVING' | n
 interface Props {
   userName: string;
   country: string;
+  gender?: string;
+  biologicalSex?: string;
   onAnalysisComplete: (areas: BodyArea[], triggers: Trigger[], notes: string, severity: number) => Promise<boolean>;
 }
-export const useVoiceLogging = ({ userName, country, onAnalysisComplete }: Props) => {
+export const useVoiceLogging = ({ userName, country, gender, biologicalSex, onAnalysisComplete }: Props) => {
   const [voiceStatus, setVoiceStatus] = useState<VoiceStatus>(null);
   const [voiceError, setVoiceError] = useState('');
   const [transcript, setTranscript] = useState('');
@@ -89,7 +91,10 @@ export const useVoiceLogging = ({ userName, country, onAnalysisComplete }: Props
       if (!data?.token) throw new Error('Voice connection unavailable. Please use the form.');
       conversation.startSession({ conversationToken: data.token, connectionType: 'webrtc',
         dynamicVariables: { user_name: userName.trim().split(/\s+/)[0] || 'there', country },
-        overrides: { agent: { firstMessage: voiceGreeting(userName) } },
+        overrides: {
+          agent: { firstMessage: voiceGreeting(userName) },
+          tts: { voiceId: resolveVoiceId(country, gender, biologicalSex) },
+        },
       });
     } catch (e) {
       if (id !== generation.current) return;
@@ -97,7 +102,7 @@ export const useVoiceLogging = ({ userName, country, onAnalysisComplete }: Props
       setVoiceStatus(null);
       setVoiceError(e instanceof Error && e.name === 'NotAllowedError' ? 'Please allow microphone access, or use the form.' : e instanceof Error ? e.message : 'Unable to start voice logging. Please use the form.');
     }
-  }, [conversation.startSession, userName, country]);
+  }, [conversation.startSession, userName, country, gender, biologicalSex]);
   useEffect(() => {
     if (!voiceStatus) return;
     const timer = setInterval(() => setVolume(conversation.getInputVolume()), 100);
