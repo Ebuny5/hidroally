@@ -30,7 +30,7 @@ describe('voice episode rules', () => {
   });
   it('picks regional and gender-matched ElevenLabs voices with American fallback', () => {
     expect(resolveVoiceId('Nigeria', 'Male')).toBe('niA8CAFD8DcN8l6KJjuz');
-    expect(resolveVoiceId('Kenya', 'Female')).toBe('ObbU4xcKKSzU1A5fzq7m');
+    expect(resolveVoiceId('Kenya', 'Female')).toBe('YHEouMKSiM7WzRONGZ4w');
     expect(resolveVoiceId('United Kingdom', 'Male')).toBe('d1m8Ymi40kmfxA6QQi8F');
     expect(resolveVoiceId('Ireland', 'Female')).toBe('lrivmCHEM3HUU4GFbeDS');
     expect(resolveVoiceId('United States', 'Male')).toBe('sEvGe9OwdHzYMnAxOHZM');
@@ -38,7 +38,7 @@ describe('voice episode rules', () => {
     expect(resolveVoiceId('Japan', 'Male')).toBe('sEvGe9OwdHzYMnAxOHZM');
     expect(resolveVoiceId('India', 'Female')).toBe('Mac2FKpSgaGIsaNRXt8A');
     expect(resolveVoiceId('Nigeria', '', 'Male')).toBe('niA8CAFD8DcN8l6KJjuz');
-    expect(resolveVoiceId('Nigeria', 'Non-binary', 'Male')).toBe('ObbU4xcKKSzU1A5fzq7m');
+    expect(resolveVoiceId('Nigeria', 'Non-binary', 'Male')).toBe('YHEouMKSiM7WzRONGZ4w');
     expect(resolveVoiceId('', '')).toBe('Mac2FKpSgaGIsaNRXt8A');
   });
 });

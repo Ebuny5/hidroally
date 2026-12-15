@@ -42,7 +42,7 @@ export function voiceGreeting(name: string) {
 
 const VOICE_IDS = {
   american: { male: 'sEvGe9OwdHzYMnAxOHZM', female: 'Mac2FKpSgaGIsaNRXt8A' },
-  african: { male: 'niA8CAFD8DcN8l6KJjuz', female: 'ObbU4xcKKSzU1A5fzq7m' },
+  african: { male: 'niA8CAFD8DcN8l6KJjuz', female: 'YHEouMKSiM7WzRONGZ4w' },
   british: { male: 'd1m8Ymi40kmfxA6QQi8F', female: 'lrivmCHEM3HUU4GFbeDS' },
 } as const;
 
