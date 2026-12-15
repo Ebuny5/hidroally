@@ -26,6 +26,9 @@ import { useProfile } from "@/hooks/useProfile";
 import { generateEpisodeInsights, newInsightState } from "@/features/insights/insightEngine";
 import { loadInsightState, saveInsightState } from "@/features/insights/insightState";
 import { loggingReminderService, LAST_LOG_TIME_KEY, CURRENT_HDSS_KEY } from "@/services/LoggingReminderService";
+import { ConversationProvider } from "@elevenlabs/react";
+import { PRIMARY_ZONES, TRUNCAL_ZONES, TRIGGER_GROUPS } from "@/features/voice/episodeChoices";
+import { Dialog, DialogContent, DialogTitle, DialogDescription } from "@/components/ui/dialog";
 import { useVoiceLogging } from "@/hooks/useVoiceLogging";
 import VoiceVisualizer from "@/components/episode/VoiceVisualizer";
 import { checkWarriorEligibility, hasLoggedToday } from "@/utils/warriorEligibility";
@@ -300,97 +303,6 @@ const CLINICAL_KNOWLEDGE: Record<string, { title: string; mechanism: string; ico
   }
 };
 
-// ── ANATOMICAL ZONE LISTS ───────────────────────────────────────────────────
-const PRIMARY_ZONES = [
-  { id: "palms", label: "Palms", icon: "✋" },
-  { id: "underarms", label: "Underarms", icon: "👕" },
-  { id: "soles", label: "Soles", icon: "🦶" },
-  { id: "feet", label: "Feet", icon: "👟" },
-  { id: "face", label: "Face", icon: "👤" },
-  { id: "scalp", label: "Scalp", icon: "🧢" },
-  { id: "hands", label: "Hands", icon: "👋" },
-  { id: "legs", label: "Legs", icon: "🦵" },
-];
-
-// Head and Neck are now distinct, separate zones
-const TRUNCAL_ZONES = [
-  { id: "head", label: "Head", icon: "👤" },
-  { id: "neck", label: "Neck", icon: "🧣" },
-  { id: "trunk", label: "Trunk / Full Torso", icon: "👕" },
-  { id: "chest", label: "Chest", icon: "🫁" },
-  { id: "back", label: "Back", icon: "🥋" },
-  { id: "groin", label: "Groin", icon: "🩲" },
-  { id: "thighs", label: "Thighs", icon: "🦵" },
-  { id: "entire_body", label: "Entire Body", icon: "🌐" },
-];
-
-// ── 4 COMPREHENSIVE TRIGGER PHASES ──────────────────────────────────────────
-const TRIGGER_GROUPS = [
-  {
-    phase: "Phase 1: Environment & Situation",
-    desc: "Physical surroundings and thermal changes that amplify eccrine activity",
-    colorKey: "sky" as const,
-    items: [
-      { id: "hot_temperature", label: "Hot Temperature", type: "environment", icon: "🌡️" },
-      { id: "humidity", label: "High Humidity", type: "environment", icon: "💧" },
-      { id: "transitional_temp", label: "Temperature Shift", type: "environment", icon: "🔄" },
-      { id: "sun_exposure", label: "Sun Exposure", type: "environment", icon: "☀️" },
-      { id: "synthetic_fabrics", label: "Synthetic Fabrics", type: "environment", icon: "🧶" },
-      { id: "poor_ventilation", label: "Poor Airflow / No Ventilation", type: "environment", icon: "🚪" },
-      { id: "crowded_spaces", label: "Crowded Space", type: "social", icon: "👥" },
-      { id: "bright_lights", label: "Bright Lights", type: "environment", icon: "💡" },
-      { id: "loud_noises", label: "Loud Noises", type: "environment", icon: "🔊" },
-      { id: "no_trigger", label: "No Clear Trigger", type: "spontaneous", icon: "❓" },
-    ]
-  },
-  {
-    phase: "Phase 2: Emotional & Cognitive",
-    desc: "Psychological and cognitive catalysts that activate the sympathetic fight-or-flight reflex",
-    colorKey: "rose" as const,
-    items: [
-      { id: "work_pressure", label: "Work Pressure", type: "emotional", icon: "💼" },
-      { id: "fear", label: "Fear", type: "emotional", icon: "😱" },
-      { id: "stress", label: "Stress", type: "emotional", icon: "⚡" },
-      { id: "anxiety", label: "Anxiety", type: "emotional", icon: "🧠" },
-      { id: "anticipatory", label: "Anticipatory Sweating", type: "emotional", icon: "⏳" },
-      { id: "public_speaking", label: "Public Speaking", type: "social", icon: "🎙️" },
-      { id: "nervousness", label: "Nervousness", type: "emotional", icon: "😬" },
-      { id: "embarrassment", label: "Embarrassment", type: "emotional", icon: "😳" },
-      { id: "excitement", label: "Excitement", type: "emotional", icon: "🤩" },
-      { id: "anger", label: "Anger / Frustration", type: "emotional", icon: "💢" },
-    ]
-  },
-  {
-    phase: "Phase 3: Physical, Dietary & Lifestyle",
-    desc: "Locomotion, exertion, stimulants, and gustatory triggers elevating core temperature",
-    colorKey: "orange" as const,
-    items: [
-      { id: "dancing", label: "Dancing", type: "physical", icon: "💃" },
-      { id: "trekking", label: "Trekking / Walking", type: "physical", icon: "🥾" },
-      { id: "physical_exertion", label: "Exercise / Exertion", type: "physical", icon: "🏃" },
-      { id: "spicy_food", label: "Spicy Food", type: "dietary", icon: "🌶️" },
-      { id: "caffeine", label: "Caffeine / Coffee", type: "dietary", icon: "☕" },
-      { id: "hot_drinks", label: "Hot Drinks", type: "dietary", icon: "🍵" },
-      { id: "alcohol", label: "Alcohol", type: "dietary", icon: "🍷" },
-      { id: "heavy_meals", label: "Heavy Meals", type: "dietary", icon: "🍽️" },
-      { id: "nicotine", label: "Nicotine", type: "lifestyle", icon: "🚬" },
-    ]
-  },
-  {
-    phase: "Phase 4: Medication, Systemic & Hormonal",
-    desc: "Pharmacological and endocrine changes that alter central thermoregulation",
-    colorKey: "purple" as const,
-    items: [
-      { id: "bp_meds", label: "Blood Pressure Medication", type: "medication", icon: "💊" },
-      { id: "diabetes_meds", label: "Insulin / Diabetes Medication", type: "medication", icon: "💉" },
-      { id: "new_medication", label: "New Medication", type: "medication", icon: "🔔" },
-      { id: "supplements", label: "Supplements / Herbal", type: "dietary", icon: "🌿" },
-      { id: "hormonal", label: "Hormonal / Menopause", type: "systemic", icon: "🧬" },
-      { id: "fever", label: "Fever / Infection", type: "systemic", icon: "🤒" },
-    ]
-  }
-];
-
 // ── FLO COLOR SCHEMES ────────────────────────────────────────────────────────
 const FLO_THEMES = {
   emerald: {
@@ -490,7 +402,8 @@ const MicroTooltip = ({
 };
 
 // ── MAIN LOG EPISODE COMPONENT ───────────────────────────────────────────────
-const LogEpisode = () => {
+const LogEpisodeContent = () => {
+  const [voiceConsentOpen, setVoiceConsentOpen] = useState(false);
   const navigate = useNavigate();
   const location = useLocation();
   const { toast } = useToast();
@@ -659,16 +572,16 @@ const LogEpisode = () => {
     if (!user) {
       toast({ title: "Authentication required", description: "Please log in to save episodes.", variant: "destructive" });
       navigate("/login");
-      return;
+      return false;
     }
     if (!date) {
       toast({ title: "Date required", description: "Please select a date for the episode.", variant: "destructive" });
-      return;
+      return false;
     }
     if (!isDryDay && finalBodyAreas.length === 0) {
       if (manualNotes === undefined) {
         toast({ title: "Body areas required", description: "Please select at least one affected body area.", variant: "destructive" });
-        return;
+        return false;
       }
     }
 
@@ -680,7 +593,7 @@ const LogEpisode = () => {
         description: "Non-warriors can log 1 episode per day. Log 8 flare-ups across 2 weeks to unlock the Hyperhidrosis Warrior Badge for unlimited daily logs.",
         variant: "destructive",
       });
-      return;
+      return false;
     }
 
     setIsSubmitting(true);
@@ -696,6 +609,7 @@ const LogEpisode = () => {
         ].filter(Boolean).join(" | ") || "Dry day / maintenance logged"
       : baseNotes;
 
+    let persisted = false;
     try {
       const triggerStrings = finalTriggers.map((t) =>
         JSON.stringify({ type: t.type, value: t.value, label: t.label })
@@ -712,6 +626,8 @@ const LogEpisode = () => {
       }).select();
 
       if (error) throw error;
+      if (!data?.[0]?.id) throw new Error("Saved episode was not returned");
+      persisted = true;
 
       // Refresh shared history after every successful save, before generating advice.
       await refetch();
@@ -875,8 +791,12 @@ const LogEpisode = () => {
         setIsLoadingInsights(false);
         setShowInsights(true);
       }
+      return true;
     } catch (error) {
-      toast({ title: "Failed to log", description: "Could not save your episode.", variant: "destructive" });
+      toast(persisted
+        ? { title: "Episode saved", description: "Could not refresh the report. Your episode is in History." }
+        : { title: "Failed to log", description: "Could not save your episode.", variant: "destructive" });
+      return persisted;
     } finally {
       setIsSubmitting(false);
     }
@@ -890,7 +810,10 @@ const LogEpisode = () => {
     stopListening,
     transcript,
     volume,
+    voiceError,
   } = useVoiceLogging({
+    userName: profile?.display_name || "",
+    country: profile?.country || "",
     onAnalysisComplete: async (detectedAreas, detectedTriggers, transcriptText, extractedSeverity) => {
       setBodyAreas(detectedAreas);
       setTriggers(detectedTriggers);
@@ -899,7 +822,7 @@ const LogEpisode = () => {
       const finalSeverity = extractedSeverity ? (extractedSeverity as SeverityLevel) : severity;
       if (extractedSeverity) setSeverity(finalSeverity);
 
-      await handleSubmit(
+      return await handleSubmit(
         undefined,
         transcriptText,
         detectedAreas,
@@ -910,6 +833,8 @@ const LogEpisode = () => {
   });
 
   const voiceUIStatus = {
+    CONNECTING: { label: "CONNECTING", hint: "Connecting to HidroAlly…" },
+    SPEAKING: { label: "HIDROALLY", hint: "You can interrupt whenever you need" },
     LISTENING: { label: "LISTENING", hint: "Speak naturally about your episode" },
     CONFIRMING: { label: "CONFIRMING", hint: "Processing symptoms..." },
     REASONING: { label: "REASONING", hint: "Synthesizing clinical markers" },
@@ -1510,8 +1435,16 @@ const LogEpisode = () => {
           </div>
         </div>
 
+        <Dialog open={voiceConsentOpen} onOpenChange={setVoiceConsentOpen}>
+          <DialogContent className="w-[calc(100%-32px)] rounded-2xl">
+            <DialogTitle>Talk to HidroAlly</DialogTitle>
+            <DialogDescription>Your microphone audio and the name and country in your profile will be sent to ElevenLabs for this voice conversation. HidroAlly will ask about your episode and confirm the details before saving. You can stop at any time.</DialogDescription>
+            <Button className="min-h-14" onClick={() => { setVoiceConsentOpen(false); void startListening(); }}>Start conversation</Button>
+          </DialogContent>
+        </Dialog>
         {/* ── VOICE LOGGING FLOATING ASSISTANT ─────────────────────────────────── */}
         <div className="fixed bottom-24 right-6 z-50 flex flex-col items-center gap-3">
+          {voiceError && <p role="alert" className="max-w-[250px] rounded-2xl bg-card p-4 text-sm text-card-foreground shadow-lg">{voiceError}</p>}
           {isListening && (
             <div className="bg-slate-900/90 backdrop-blur-md border border-teal-500/40 rounded-2xl p-4 shadow-2xl mb-2 max-w-[220px] text-white">
               <div className="flex items-center gap-2 mb-1">
@@ -1532,7 +1465,9 @@ const LogEpisode = () => {
 
           <button
             type="button"
-            onClick={isListening ? stopListening : startListening}
+            aria-label={isListening ? "Stop voice logging" : "Start voice logging"}
+            disabled={isSubmitting || isDryDay}
+            onClick={isListening ? stopListening : () => setVoiceConsentOpen(true)}
             className={cn(
               "w-16 h-16 rounded-full flex items-center justify-center shadow-2xl transition-all active:scale-95 border-2 border-white/20",
               isListening
@@ -1548,5 +1483,7 @@ const LogEpisode = () => {
     </AppLayout>
   );
 };
+
+const LogEpisode = () => <ConversationProvider><LogEpisodeContent /></ConversationProvider>;
 
 export default LogEpisode;
