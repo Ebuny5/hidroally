@@ -130,8 +130,8 @@ const Privacy = () => {
               <div className="space-y-2">
                 <p className="text-sm">
                   <span className="font-semibold text-foreground">Email:</span>{" "}
-                  <a href="mailto:sweatsmart@beyondsweat.life" className="text-primary hover:underline">
-                    sweatsmart@beyondsweat.life
+                  <a href="mailto:support@hidroally.com" className="text-primary hover:underline">
+                    support@hidroally.com
                   </a>
                 </p>
                 <p className="text-professional-gray text-sm">

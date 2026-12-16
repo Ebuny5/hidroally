@@ -56,15 +56,15 @@ const Contact = () => {
               <div className="space-y-2">
                 <p className="font-medium text-foreground">General Support</p>
                 <a
-                  href="mailto:info@giftovate.world"
+                  href="mailto:support@hidroally.com"
                   className="text-primary hover:underline flex items-center gap-2"
                 >
-                  info@giftovate.world
+                  support@hidroally.com
                   <Mail className="h-4 w-4" />
                 </a>
               </div>
               <Button
-                onClick={() => window.location.href = 'mailto:info@giftovate.world'}
+                onClick={() => window.location.href = 'mailto:support@hidroally.com'}
                 className="w-full"
               >
                 Send Email
