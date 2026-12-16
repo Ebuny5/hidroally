@@ -1,4 +1,4 @@
-import { isCheckInNotification, CLIMATE_LIMIT, isQuietHour, hasCoordinates, climateCooldownBlocks } from './deliveryRules.ts';
+import { isCheckInNotification, climateVoiceDelivery, CLIMATE_LIMIT, isQuietHour, hasCoordinates, climateCooldownBlocks } from './deliveryRules.ts';
 import { corsHeaders } from 'npm:@supabase/supabase-js@2/cors';
 declare const EdgeRuntime: { waitUntil(promise: Promise<unknown>): void };
 import { serve } from "https://deno.land/std@0.168.0/http/server.ts";
@@ -266,7 +266,8 @@ async function sendFcmPush(
     const url = String(payload?.url || '/');
     const isClimate =
       /climate|low|moderate|high|extreme/i.test(kind) || /climate/i.test(tag);
-    const channelId = isClimate ? 'climate' : 'reminder';
+    // Spoken climate alerts: channel + sound per risk level (created by the app).
+    const { channelId, sound: androidSound } = climateVoiceDelivery(kind, isClimate);
 
     const message = {
       message: {
@@ -278,7 +279,7 @@ async function sendFcmPush(
           notification: {
             channel_id: channelId,
             color: '#3A7BD5',
-            sound: 'default',
+            sound: androidSound,
             click_action: 'FCM_PLUGIN_ACTIVITY',
             notification_priority: 'PRIORITY_MAX',
             default_vibrate_timings: true,

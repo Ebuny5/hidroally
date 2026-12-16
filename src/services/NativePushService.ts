@@ -220,6 +220,12 @@ async function registerDevice(m: NativeModules): Promise<boolean> {
   if (!m.PushNotifications || registering) return false;
   registering = true;
   try {
+    try {
+      const { ensureNativeChannels } = await import('./NativeNotificationBridge');
+      await ensureNativeChannels();
+    } catch {
+      /* channels are best-effort */
+    }
     await m.PushNotifications.register();
     return true;
   } catch (e) {

@@ -1,5 +1,6 @@
 import { describe, expect, it, mock } from 'bun:test';
 const cancelled: number[] = [];
+const channels: { id: string; sound?: string }[] = [];
 let schedules = 0;
 mock.module('@capacitor/core', () => ({ Capacitor: { isNativePlatform: () => true, getPlatform: () => 'android' } }));
 mock.module('@capacitor/local-notifications', () => ({ LocalNotifications: {
@@ -10,9 +11,10 @@ mock.module('@capacitor/local-notifications', () => ({ LocalNotifications: {
   ] }),
   cancel: async ({ notifications }: { notifications: { id: number }[] }) => { cancelled.push(...notifications.map(n => n.id)); },
   schedule: async () => { schedules++; },
+  createChannel: async (channel: { id: string; sound?: string }) => { channels.push(channel); },
 } }));
 mock.module('@capacitor/push-notifications', () => ({ PushNotifications: {} }));
-const { cancelNativeCheckInReminders, scheduleNativeReminder, showNativeNotification } = await import('./NativeNotificationBridge');
+const { ensureNativeChannels, cancelNativeCheckInReminders, scheduleNativeReminder, showNativeNotification } = await import('./NativeNotificationBridge');
 describe('native check-in retirement', () => {
   it('cancels queued check-ins and the old test without cancelling climate alerts', async () => {
     await cancelNativeCheckInReminders();
@@ -26,5 +28,17 @@ describe('native check-in retirement', () => {
   it('keeps immediate native climate alerts available', async () => {
     expect(await showNativeNotification({ title: 'Climate Alert', body: 'High sweat risk', channelId: 'climate' })).toBe(true);
     expect(schedules).toBe(1);
+  });
+});
+describe('spoken climate alert channels', () => {
+  it('creates one channel per risk level with its own recording and no check-in channel', async () => {
+    await ensureNativeChannels();
+    expect(channels.map(c => [c.id, c.sound])).toEqual([
+      ['climate', undefined],
+      ['climate_voice_low', 'climate_low.mp3'],
+      ['climate_voice_moderate', 'climate_moderate.mp3'],
+      ['climate_voice_high', 'climate_high.mp3'],
+      ['climate_voice_extreme', 'climate_extreme.mp3'],
+    ]);
   });
 });

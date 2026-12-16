@@ -54,6 +54,25 @@ export async function ensureNativeChannels(): Promise<void> {
         visibility: 1,
         vibration: true,
       });
+      // Spoken climate alerts: a channel's sound is fixed when it is created, so each
+      // risk level gets its own channel. Sound files: android/app/src/main/res/raw.
+      const voiceChannels: Array<[string, string, string]> = [
+        ['climate_voice_low', 'Climate Alerts: Low', 'climate_low.mp3'],
+        ['climate_voice_moderate', 'Climate Alerts: Moderate', 'climate_moderate.mp3'],
+        ['climate_voice_high', 'Climate Alerts: High', 'climate_high.mp3'],
+        ['climate_voice_extreme', 'Climate Alerts: Extreme', 'climate_extreme.mp3'],
+      ];
+      for (const [id, name, sound] of voiceChannels) {
+        await c.LocalNotifications.createChannel({
+          id,
+          name,
+          description: 'Spoken HidroAlly climate alert, also when the app is closed',
+          importance: 5,
+          visibility: 1,
+          vibration: true,
+          sound,
+        });
+      }
       console.log('✅ Native notification channels ensured');
     } catch (e) {
       console.warn('Failed to create native channels:', e);

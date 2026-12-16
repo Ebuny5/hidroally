@@ -18,3 +18,11 @@ export function isCheckInNotification(payload: {
     || /logging-reminder/i.test(String(payload.tag || ''))
     || /check[‑-]?in|eight.hour|8.hour|time\s+to\s+log/i.test(`${payload.title || ''} ${payload.body || ''}`);
 }
+/** Android channel and res/raw sound for a push: each climate risk level speaks its own recording. */
+export function climateVoiceDelivery(kind: string, isClimate: boolean): { channelId: string; sound: string } {
+  if (!isClimate) return { channelId: 'reminder', sound: 'default' };
+  const severity = ['extreme', 'high', 'moderate', 'low'].find(level => new RegExp(level, 'i').test(kind));
+  return severity
+    ? { channelId: `climate_voice_${severity}`, sound: `climate_${severity}` }
+    : { channelId: 'climate', sound: 'default' };
+}
