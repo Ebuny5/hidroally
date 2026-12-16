@@ -10,6 +10,7 @@ import { SettingsPanel } from '@/components/climate/SettingsPanel';
 import { WebPushSettings } from '@/components/climate/WebPushSettings';
 import { webPushService } from '@/services/WebPushService';
 import { useAuth } from '@/contexts/AuthContext';
+import { isNativeApp, OPEN_SETUP_EVENT } from '@/services/NativePermissions';
 import { canBlockScreenshots, isPrivacyModeEnabled, setPrivacyModeEnabled } from '@/services/PrivacyModeService';
 
 const ANDROID_SETTINGS_INTENT = 'intent:#Intent;action=android.settings.APPLICATION_DETAILS_SETTINGS;data=package:guru.sweatsmart.twa;end';
@@ -140,6 +141,21 @@ const Settings = () => {
             </div>
           </div>
         </Card>
+
+        {isNativeApp() && (
+          <Card className="p-6 bg-zinc-900 border-zinc-800">
+            <div className="flex items-center gap-3 mb-4">
+              <Bell className="w-6 h-6 text-primary" />
+              <h2 className="text-xl font-black text-white uppercase tracking-wider">App Permissions</h2>
+            </div>
+            <p className="text-sm text-zinc-400 mb-6">
+              Alerts and local weather need notification and location access. Review them any time.
+            </p>
+            <Button className="min-h-14 w-full" variant="outline" onClick={() => window.dispatchEvent(new Event(OPEN_SETUP_EVENT))}>
+              Review permissions
+            </Button>
+          </Card>
+        )}
 
         {/* Privacy Mode */}
         <Card className="p-6 bg-zinc-900 border-zinc-800">

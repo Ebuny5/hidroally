@@ -141,10 +141,8 @@ export async function captureDeviceLocation(): Promise<{ latitude: number; longi
   if (!m.isNative) return null;
   try {
     const { Geolocation } = await import('@capacitor/geolocation');
-    let perm = await Geolocation.checkPermissions();
-    if (perm.location !== 'granted' && perm.coarseLocation !== 'granted') {
-      perm = await Geolocation.requestPermissions();
-    }
+    const perm = await Geolocation.checkPermissions();
+    // Permission is requested by the explained setup flow, never on launch.
     if (perm.location !== 'granted' && perm.coarseLocation !== 'granted') return null;
     const pos = await Geolocation.getCurrentPosition({
       enableHighAccuracy: false,

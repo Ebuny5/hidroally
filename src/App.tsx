@@ -68,6 +68,7 @@ const queryClient = new QueryClient({
 import MandatoryOnboarding from "./pages/MandatoryOnboarding";
 import { useProfile } from "@/hooks/useProfile";
 import NativeDeepLinks from "@/native/NativeDeepLinks";
+import PermissionSetupFlow from "@/components/permissions/PermissionSetupFlow";
 import PrivacyScreenManager from "@/native/PrivacyScreenManager";
 import { isOnboardedCached } from "@/utils/onboardingStatus";
 
@@ -275,6 +276,7 @@ const App = () => {
                 <NotificationListener />
                 <NativeDeepLinks />
                 <PrivacyScreenManager />
+                <PermissionSetupFlow />
                 <ServiceWorkerUpdate />
                 <AppUpdatePrompt />
                 <AppRoutes />

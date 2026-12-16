@@ -6,6 +6,7 @@ import { loggingReminderService } from '@/services/LoggingReminderService';
 import { notificationManager } from '@/services/NotificationManager';
 import { climateAlertService } from '@/services/ClimateAlertService';
 import { audioAlertPlayer, type AlertKind } from '@/utils/audioAlertPlayer';
+import { shouldAutoPrompt } from '@/services/NativePermissions';
 import { attachNativeTapHandler } from '@/services/NativeNotificationBridge';
 import {
   captureDeviceLocation,
@@ -37,7 +38,9 @@ const NotificationListener = () => {
       const ready = await initializeNativePush();
       if (cancelled) return;
       if (!ready) {
-        const granted = await notificationManager.requestNativePermissionsIfAvailable();
+        const granted = (await shouldAutoPrompt())
+          ? await notificationManager.requestNativePermissionsIfAvailable()
+          : false;
         if (cancelled) return;
         if (granted) await requestNativePushPermissionAndRegister();
       }
@@ -72,7 +75,9 @@ const NotificationListener = () => {
     // native WebView), then request OS-level permission and wire taps.
     setNativePushNavigationHandler((url) => navigate(url));
     void initializeNativePush();
-    void notificationManager.requestNativePermissionsIfAvailable().then((granted) => {
+    void shouldAutoPrompt()
+      .then((allowed) => allowed ? notificationManager.requestNativePermissionsIfAvailable() : false)
+      .then((granted) => {
       // Once the OS permission is granted, register with FCM/APNs in the same pass
       // so the device token is stored even on first launch.
       if (granted) void requestNativePushPermissionAndRegister();

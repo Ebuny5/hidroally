@@ -76,12 +76,6 @@ const RefreshIcon: React.FC<React.SVGProps<SVGSVGElement>> = (props) => (
     <path strokeLinecap="round" strokeLinejoin="round" strokeWidth="2" d="M4 4v5h.582m15.356-2A8.001 8.001 0 004 12c0 2.127.766 4.047 2.031 5.488M16 20v-5h.582m-15.356 2A8.001 8.001 0 0020 12c0-2.127-.766-4.047-2.031-5.488" />
   </svg>
 );
-const ZapIcon: React.FC<React.SVGProps<SVGSVGElement>> = (props) => (
-  <svg {...props} fill="none" stroke="currentColor" viewBox="0 0 24 24">
-    <path strokeLinecap="round" strokeLinejoin="round" strokeWidth="2" d="M13 10V3L4 14h7v7l9-11h-7z" />
-  </svg>
-);
-
 const WEATHER_REFRESH_INTERVAL = 5 * 60 * 1000;
 
 const WeatherErrorCard: React.FC<{ error: string; onRetry: () => void; isFetching: boolean }> = ({ error, onRetry, isFetching }) => (
@@ -182,33 +176,6 @@ const CurrentStatusCard: React.FC<{
       )}
       <div className={`bg-black/20 border border-white/10 p-4 rounded-lg text-center ${statusColor}`}>
         <p className="text-lg font-semibold">{alertStatus}</p>
-      </div>
-    </div>
-  );
-};
-
-const DiagnosticsPanel: React.FC<{
-  locationPermission: 'prompt' | 'granted' | 'denied';
-  notificationPermission: 'prompt' | 'granted' | 'denied';
-  lastWeatherFetch: number | null;
-  edaIsWearableAndFresh: boolean;
-}> = ({ locationPermission, notificationPermission, lastWeatherFetch, edaIsWearableAndFresh }) => {
-  const fmt = (ts: number | null) =>
-    ts ? new Date(ts).toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' }) : '—';
-  return (
-    <div className="bg-black/20 border border-white/10 rounded-xl p-4 space-y-2">
-      <p className="text-xs font-bold text-purple-200/60 uppercase tracking-wider">Diagnostics</p>
-      <div className="grid grid-cols-2 gap-x-4 gap-y-1 text-xs">
-        <span className="text-purple-200/60">Location permission:</span>
-        <span className={locationPermission === 'granted' ? 'text-green-400' : 'text-red-400'}>{locationPermission}</span>
-        <span className="text-purple-200/60">Notification permission:</span>
-        <span className={notificationPermission === 'granted' ? 'text-green-400' : 'text-red-400'}>{notificationPermission}</span>
-        <span className="text-purple-200/60">Last weather fetch:</span>
-        <span className="text-white">{fmt(lastWeatherFetch)}</span>
-        <span className="text-purple-200/60">EDA source:</span>
-        <span className={edaIsWearableAndFresh ? 'text-green-400' : 'text-yellow-400'}>
-          {edaIsWearableAndFresh ? 'Wearable (fresh)' : 'Simulated / stale'}
-        </span>
       </div>
     </div>
   );
@@ -449,7 +416,7 @@ const ClimateMonitor = () => {
               </div>
             )}
 
-            {/* EDA + Wearable Simulator */}
+            {/* EDA status */}
             <div className="space-y-4">
               <div className="bg-white/10 backdrop-blur-xl border border-white/20 rounded-xl p-4">
                 <div className="flex items-center justify-between">
@@ -473,24 +440,8 @@ const ClimateMonitor = () => {
                   })()}
                 </div>
               </div>
-              <button
-                onClick={() => {
-                  const eda = physiologicalData.eda;
-                  const mode = eda > 10 ? 'Trigger' : eda > 5 ? 'Active' : 'Resting';
-                  navigate(`/giftovate-band?mode=${mode}`);
-                }}
-                className="w-full py-3 bg-white/20 hover:bg-white/30 border border-white/30 backdrop-blur-md rounded-xl transition-colors font-semibold flex items-center justify-center gap-2 text-white"
-              >
-                <ZapIcon className="w-5 h-5" /> Giftovate Band
-              </button>
             </div>
 
-            <DiagnosticsPanel
-              locationPermission={locationPermission}
-              notificationPermission={notificationPermission}
-              lastWeatherFetch={lastWeatherFetch}
-              edaIsWearableAndFresh={edaIsWearableAndFresh}
-            />
 
           </div>
         </div>
