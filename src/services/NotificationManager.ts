@@ -1,3 +1,4 @@
+import { isCheckInNotification } from './checkInPolicy';
 /**
  * NotificationManager — FIXED for Android + PWA
  * NOW INCLUDES: Service Worker registration + push subscription
@@ -14,7 +15,6 @@ import { webPushService } from './WebPushService';
 import {
   isNativeApp,
   requestNativePermissions,
-  scheduleNativeReminder,
   showNativeNotification,
   ensureNativeChannels,
 } from './NativeNotificationBridge';
@@ -195,6 +195,7 @@ class NotificationManager {
    * Send a notification through the central pipeline.
    */
   async send(req: NotificationRequest): Promise<boolean> {
+    if (isCheckInNotification(req)) return false;
     const now = Date.now();
     const state = readState();
     const cooldown = req.cooldownMs ?? DEFAULT_COOLDOWN_MS[req.channel];
@@ -255,13 +256,8 @@ class NotificationManager {
   }
 
   async scheduleReminder(at: Date, title: string, body: string, url: string): Promise<void> {
-    if (!isBackgroundNotificationsEnabled()) {
-      console.log('🔕 Background notifications disabled');
-      return;
-    }
-    console.log('📅 Reminder scheduled:', at.toLocaleString(), title);
-    const id = Math.floor((at.getTime() / 60000) % 2147483647);
-    await scheduleNativeReminder({ id, at, title, body, url });
+    // Check-in scheduling is intentionally disabled.
+    return;
   }
 
   async requestNativePermissionsIfAvailable(): Promise<boolean> {

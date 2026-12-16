@@ -5,7 +5,6 @@ import { Switch } from '@/components/ui/switch';
 import { Lock, Bell, Save, Info, CloudSun, Database, TestTube, RefreshCw, ExternalLink, ShieldAlert, Send, Clock } from 'lucide-react';
 import { toast } from 'sonner';
 import { notificationManager, isBackgroundNotificationsEnabled, setBackgroundNotificationsEnabled } from '@/services/NotificationManager';
-import { loggingReminderService } from '@/services/LoggingReminderService';
 import { audioAlertPlayer } from '@/utils/audioAlertPlayer';
 import { SettingsPanel } from '@/components/climate/SettingsPanel';
 import { WebPushSettings } from '@/components/climate/WebPushSettings';
@@ -74,23 +73,6 @@ const Settings = () => {
       </header>
 
       <div className="max-w-2xl mx-auto p-4 space-y-4">
-        {/* Compulsory 8-hour App Alerts */}
-        <Card className="p-6 bg-zinc-900 border-zinc-800">
-          <div className="flex items-start gap-4">
-            <div className="p-3 rounded-lg bg-primary/10">
-              <Bell className="w-6 h-6 text-primary" />
-            </div>
-            <div className="flex-1">
-              <h2 className="text-lg font-bold text-white">App Alerts (Required)</h2>
-              <p className="text-sm text-zinc-400 leading-relaxed">A check‑in alert will be sent every 8 hours: "It's time to check-in 🤗".</p>
-              <div className="mt-3 inline-flex items-center gap-2 rounded-full bg-green-500/10 text-green-400 px-3 py-1 text-xs font-bold">
-                <span className="h-2 w-2 rounded-full bg-green-400" /> Active
-              </div>
-            </div>
-          </div>
-          <p className="mt-4 text-xs text-zinc-500 italic">These alerts are always on. If prompted, please allow notifications so they can appear even when you're not on this page.</p>
-        </Card>
-
         {/* Climate Alert Settings */}
         <Card className="p-6 bg-zinc-900 border-zinc-800">
           <div className="flex items-center gap-3 mb-6">
@@ -281,23 +263,6 @@ const Settings = () => {
 
           <div className="grid grid-cols-1 gap-4">
             <Button
-              className="w-full bg-[#E9E4FA] hover:bg-[#d8d2f2] text-blue-500 font-bold py-7 rounded-xl"
-              onClick={async () => {
-                toast.info("Testing Log Reminder Voice...");
-                notificationManager.resetCooldowns();
-                await notificationManager.send({
-                  channel: 'system',
-                  kind: 'reminder',
-                  title: "⏰ Time for Your Eight-Hour Check-In",
-                  body: "It's time to check-in 🤗",
-                  dedupKey: `test-rem-${Date.now()}`
-                });
-              }}
-            >
-              Test Log Reminder Voice
-            </Button>
-
-            <Button
               className="w-full bg-[#E9E4FA] hover:bg-[#d8d2f2] text-orange-500 font-bold py-7 rounded-xl"
               onClick={async () => {
                 toast.info("Testing Climate Alert Voice...");
@@ -314,20 +279,6 @@ const Settings = () => {
               Test Climate Alert Voice
             </Button>
 
-            <Button
-              className="w-full bg-[#E9E4FA] hover:bg-[#d8d2f2] text-emerald-500 font-bold py-7 rounded-xl"
-              onClick={async () => {
-                const id = toast.loading("Scheduling 1-minute test...");
-                try {
-                  await loggingReminderService.scheduleTestReminder(1 * 60 * 1000);
-                  toast.success("1-minute test reminder scheduled! You can close the app now.", { id });
-                } catch (e) {
-                  toast.error("Failed to schedule test reminder.", { id });
-                }
-              }}
-            >
-              1-Minute Test Reminder
-            </Button>
           </div>
         </Card>
 

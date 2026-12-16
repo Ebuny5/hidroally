@@ -482,12 +482,12 @@ class WebPushService {
           action: 'send_to_endpoint',
           endpoint: this.subscription.endpoint,
           notification: {
-            title: '⏰ Time for Your Eight-Hour Check-In',
-            body: "It's time to check-in 🤗",
-            tag: 'logging-reminder-test',
-            type: 'reminder',
-            kind: 'reminder',
-            url: '/log-episode',
+            title: 'HidroAlly Test Notification',
+            body: 'This is a test of your notification delivery.',
+            tag: 'notification-test',
+            type: 'system',
+            kind: 'system',
+            url: '/settings',
           },
         },
       });

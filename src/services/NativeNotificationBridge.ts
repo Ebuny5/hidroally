@@ -1,3 +1,4 @@
+import { isCheckInNotification } from './checkInPolicy';
 /**
  * Native notification bridge — uses Capacitor LocalNotifications when running
  * inside the native Android/iOS shell, so reminders + climate alerts fire
@@ -46,14 +47,6 @@ export async function ensureNativeChannels(): Promise<void> {
   if (c.Capacitor.getPlatform() === 'android') {
     try {
       await c.LocalNotifications.createChannel({
-        id: 'reminder',
-        name: 'Check-in Reminders',
-        description: 'Daily sweat tracking reminders',
-        importance: 5,
-        visibility: 1,
-        vibration: true,
-      });
-      await c.LocalNotifications.createChannel({
         id: 'climate',
         name: 'Climate Alerts',
         description: 'Real-time sweat risk alerts',
@@ -99,36 +92,8 @@ export async function scheduleNativeReminder(opts: {
   url?: string;
   channelId?: string;
 }): Promise<boolean> {
-  const c = await loadCapacitor();
-  if (!c.isNative || !c.LocalNotifications) return false;
-
-  // Guard: Don't schedule in the past
-  if (opts.at.getTime() <= Date.now()) {
-    console.warn('scheduleNativeReminder: Target time is in the past, skipping.');
-    return false;
-  }
-
-  try {
-    await c.LocalNotifications.cancel({ notifications: [{ id: opts.id }] });
-    await c.LocalNotifications.schedule({
-      notifications: [
-        {
-          id: opts.id,
-          title: opts.title,
-          body: opts.body,
-          schedule: { at: opts.at, allowWhileIdle: true },
-          smallIcon: 'ic_stat_icon_config_sample',
-          channelId: opts.channelId || 'reminder',
-          extra: { url: opts.url ?? '/' },
-        },
-      ],
-    });
-    console.log(`✅ Native reminder ${opts.id} scheduled for ${opts.at.toLocaleString()}`);
-    return true;
-  } catch (e) {
-    console.warn('scheduleNativeReminder failed:', e);
-    return false;
-  }
+  // Never schedule the retired check-in reminder, including legacy callers.
+  return false;
 }
 
 /** Fire an immediate native notification (used for climate alerts). */
@@ -139,6 +104,7 @@ export async function showNativeNotification(opts: {
   url?: string;
   channelId?: string;
 }): Promise<boolean> {
+  if (isCheckInNotification(opts)) return false;
   const c = await loadCapacitor();
   if (!c.isNative || !c.LocalNotifications) return false;
   try {
@@ -177,4 +143,15 @@ export async function attachNativeTapHandler(navigate: (url: string) => void) {
   } catch {
     /* ignore */
   }
+}
+
+/** Remove old queued check-ins on the first open of the updated native app. */
+export async function cancelNativeCheckInReminders(): Promise<void> {
+  const c = await loadCapacitor();
+  if (!c.isNative || !c.LocalNotifications) return;
+  try {
+    const { notifications } = await c.LocalNotifications.getPending();
+    const retired = notifications.filter(n => n.id === 999999 || isCheckInNotification(n));
+    if (retired.length) await c.LocalNotifications.cancel({ notifications: retired.map(n => ({ id: n.id })) });
+  } catch (e) { console.warn('Could not clear retired check-in reminders:', e); }
 }

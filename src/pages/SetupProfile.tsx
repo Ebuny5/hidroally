@@ -116,7 +116,7 @@ const SetupProfile = () => {
             </CardTitle>
             <CardDescription className="text-sm leading-relaxed">
               {step === "location" && "We use your location to monitor real climate conditions in your area."}
-              {step === "notifications" && "Get climate risk alerts and 8-hour check-in reminders, even when the app is closed."}
+              {step === "notifications" && "Get climate risk alerts, even when the app is closed."}
               {step === "done" && "Your HidroAlly companion is ready."}
             </CardDescription>
           </CardHeader>

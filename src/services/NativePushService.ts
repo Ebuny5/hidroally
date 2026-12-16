@@ -1,3 +1,4 @@
+import { isCheckInNotification } from './checkInPolicy';
 /**
  * NativePushService — real push delivery for the Capacitor Android/iOS shell.
  *
@@ -179,6 +180,7 @@ function attachListeners(m: NativeModules) {
   // foreground, so mirror the web behaviour (toast + sound + local notification).
   m.PushNotifications.addListener('pushNotificationReceived', (notification: any) => {
     const data = notification?.data || {};
+    if (isCheckInNotification({ ...data, title: notification?.title, body: notification?.body })) return;
     const title = notification?.title || 'HidroAlly';
     const body = notification?.body || '';
     if (!title && !body) return;

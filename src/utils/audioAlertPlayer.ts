@@ -1,3 +1,4 @@
+import { isCheckInNotification } from '../services/checkInPolicy';
 /**
  * AudioAlertPlayer
  *
@@ -185,6 +186,7 @@ class AudioAlertPlayer {
    * Fire-and-forget safe — never throws.
    */
   async playAlert(kind: AlertKind): Promise<void> {
+    if (isCheckInNotification({ kind })) return;
     this.stop();
 
     if (!isSoundEnabled()) {

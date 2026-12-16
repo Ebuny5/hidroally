@@ -58,3 +58,5 @@ Current verification: 11 Edge Function tests and 7 sensor/climate tests passed; 
 - [x] Add default-off Android Privacy Mode and automatic authentication-screen protection with focused tests.
 - [x] Verify the web preview and Android packaging inputs: 113 tests passed, preview build OK, web Privacy Mode disabled/off, Google OAuth returned to www.hidroally.com, both live assetlinks URLs returned direct 200, and App Links/Firebase workflow steps passed against a fresh Android shell.
 - [ ] Build and install a new Play AAB, then verify native Google sign-in, closed-app FCM push and screenshot behavior on a phone; blocked on the owner's Android OAuth SHA-1 entries, Firebase secrets, app.hidroally.com allowlists and device testing.
+
+- [x] Disable eight-hour check-in delivery/audio, remove reminder settings and disable live cron job 16. Sender deployed; 19 focused tests and isolated browser worker checks passed. Native cancellation tested with plugin stand-ins; real-phone and signed-in Settings checks remain unavailable.

@@ -1,37 +1,16 @@
 // Professional Service Worker for SweatSmart App - FIXED FOR ANDROID
 // NOW INCLUDES: High-priority push notifications + Android support
 // Version control for cache busting
-const CACHE_VERSION = 'v2.8.0-branded-offline';
+const CACHE_VERSION = 'v2.8.1-checkins-disabled';
 const CACHE_NAME = `sweatsmart-${CACHE_VERSION}`;
 
 const OFFLINE_FALLBACK_URL = '/offline.html';
-const LOG_REMINDER_TITLE = '⏰ Time for Your Eight-Hour Check-In';
-const LOG_REMINDER_BODY = "It's time to check-in 🤗";
-
-function normalizeReminderPayload(payload = {}) {
-  const body = String(payload.body || '');
-  const title = String(payload.title || '');
-  const tag = String(payload.tag || '');
-  const type = String(payload.type || payload.kind || '');
-  const isLogReminder =
-    tag.includes('logging-reminder') ||
-    type === 'reminder' ||
-    /time\s+to\s+log/i.test(title) ||
-    /last\s+(?:4|f(?:ou)?r)\s+hours/i.test(body);
-
-  if (!isLogReminder) return payload;
-
-  const isMissed = body.toLowerCase().includes('missed') || title.toLowerCase().includes('missed') || payload.kind === 'missed-checkin';
-
-  return {
-    ...payload,
-    title: isMissed ? '⏰ Missed Check-In' : LOG_REMINDER_TITLE,
-    body: isMissed ? 'You missed your 8-hour check-in' : LOG_REMINDER_BODY,
-    tag: 'logging-reminder',
-    type: 'reminder',
-    kind: isMissed ? 'missed-checkin' : 'reminder',
-    url: payload.url || '/log-episode',
-  };
+// Reject retired check-ins even when an old sender still queues one.
+function isCheckInNotification(payload = {}) {
+  return [payload.channel, payload.channelId, payload.type, payload.kind]
+    .some(value => ['reminder', 'checkin', 'missed-checkin', 'check-in-reminders'].includes(String(value)))
+    || /logging-reminder/i.test(String(payload.tag || ''))
+    || /check[‑-]?in|eight.hour|8.hour|time\s+to\s+log/i.test(`${payload.title || ''} ${payload.body || ''}`);
 }
 
 // ============= INSTALL & ACTIVATE =============
@@ -82,7 +61,8 @@ self.addEventListener('message', async (event) => {
   }
 
   if (event.data && event.data.type === 'SHOW_NOTIFICATION') {
-    const payload = normalizeReminderPayload({ title: event.data.title, ...(event.data.options || {}) });
+    const payload = { title: event.data.title, ...(event.data.options || {}) };
+    if (isCheckInNotification(payload)) return;
     await self.registration.showNotification(payload.title, {
       icon: '/favicon.ico',
       badge: '/favicon.ico',
@@ -138,23 +118,9 @@ self.addEventListener('push', (event) => {
     data = {};
   }
 
-  data = normalizeReminderPayload(data);
-
-  // Only fall back to reminder copy if it's explicitly missing text AND it's not a climate alert
-  const isClimate = data.tag?.includes('climate') || data.type === 'climate' || data.type === 'moderate' || data.type === 'high' || data.type === 'extreme';
-  if (!data.body && !isClimate) {
-    data = {
-      ...data,
-      title: data.title || LOG_REMINDER_TITLE,
-      body: LOG_REMINDER_BODY,
-      tag: data.tag || 'logging-reminder',
-      type: data.type || 'reminder',
-      kind: data.kind || 'reminder',
-      url: data.url || '/log-episode',
-    };
-  }
-
-  const title = data.title || (isClimate ? 'HidroAlly Alert' : LOG_REMINDER_TITLE);
+  if (isCheckInNotification(data)) return;
+  const isClimate = data.tag?.includes('climate') || data.channel === 'climate' || ['climate', 'low', 'moderate', 'high', 'extreme'].includes(data.type);
+  const title = data.title || 'HidroAlly Alert';
   const tag = data.tag || 'sweatsmart-push';
   const url = data.url || '/';
 
@@ -164,7 +130,7 @@ self.addEventListener('push', (event) => {
         // ANDROID FIX: Set proper notification options and channels
         const channelId = (data.channel === 'climate' || data.type === 'climate' || String(data.tag || '').includes('climate'))
           ? 'climate-alerts'
-          : 'check-in-reminders';
+          : 'system';
 
         const notificationOptions = {
           body: data.body || '',
@@ -197,14 +163,14 @@ self.addEventListener('push', (event) => {
 
         // Notify open clients for audio playback (only if app is open)
         const clients = await self.clients.matchAll({ type: 'window', includeUncontrolled: true });
-        const supportedKinds = ['reminder', 'checkin', 'missed-checkin', 'low', 'moderate', 'high', 'extreme'];
-        const candidateKind = data.kind || data.type || 'reminder';
-        const kind = supportedKinds.includes(candidateKind) ? candidateKind : 'reminder';
+        const supportedKinds = ['low', 'moderate', 'high', 'extreme'];
+        const candidateKind = data.kind || data.type;
+        const kind = supportedKinds.includes(candidateKind) ? candidateKind : null;
         for (const client of clients) {
 
           client.postMessage({ type: 'PUSH_RECEIVED', data });
           // A missed check-in is informational; never play the due-now voice for it.
-          if (kind !== 'missed-checkin') {
+          if (kind) {
             client.postMessage({
               type: 'PLAY_NOTIFICATION_SOUND',
               kind,
@@ -217,7 +183,7 @@ self.addEventListener('push', (event) => {
         // Fallback still carries the real message text.
         try {
           await self.registration.showNotification(title, {
-            body: data.body || LOG_REMINDER_BODY,
+            body: data.body || '',
             icon: '/favicon.ico',
             badge: '/favicon.ico',
             tag: tag,

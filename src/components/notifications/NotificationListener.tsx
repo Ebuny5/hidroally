@@ -1,3 +1,4 @@
+import { isCheckInNotification } from '@/services/checkInPolicy';
 import { useEffect } from 'react';
 import { useNavigate } from 'react-router-dom';
 import { toast } from '@/components/ui/use-toast';
@@ -59,12 +60,12 @@ const NotificationListener = () => {
   }, [user, navigate]);
 
   useEffect(() => {
+    loggingReminderService.forceCheck(); // Clear old native check-ins even while signed out.
     if (!user) return; // Only initialize background tasks and ask for permissions if logged in
 
     console.log('🔔 NotificationListener: Initializing global notification services...');
 
     notificationManager;
-    loggingReminderService.forceCheck();
     climateAlertService.initialize();
     // On Android/iOS: register the device for real FCM/APNs push so reminders and
     // climate alerts arrive while the app is closed (Web Push cannot do that in a
@@ -97,7 +98,7 @@ const NotificationListener = () => {
         const supportedKinds: AlertKind[] = ['reminder', 'checkin', 'missed-checkin', 'low', 'moderate', 'high', 'extreme'];
         const candidate = event.data.kind;
         const kind: AlertKind = supportedKinds.includes(candidate) ? candidate : 'reminder';
-        if (kind === 'missed-checkin') return;
+        if (isCheckInNotification({ kind })) return;
         console.log(`📱 Background Trigger: Playing voice alert for "${kind}"`);
         audioAlertPlayer.playAlert(kind).catch(err => {
           console.warn('📱 Background audio trigger failed (user interaction required?):', err);

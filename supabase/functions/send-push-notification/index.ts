@@ -1,4 +1,4 @@
-import { REMINDER_LIMIT, CLIMATE_LIMIT, REMINDER_INTERVAL_MS, isQuietHour, hasCoordinates, climateCooldownBlocks } from './deliveryRules.ts';
+import { isCheckInNotification, CLIMATE_LIMIT, isQuietHour, hasCoordinates, climateCooldownBlocks } from './deliveryRules.ts';
 import { corsHeaders } from 'npm:@supabase/supabase-js@2/cors';
 declare const EdgeRuntime: { waitUntil(promise: Promise<unknown>): void };
 import { serve } from "https://deno.land/std@0.168.0/http/server.ts";
@@ -341,6 +341,7 @@ async function deliverPush(
   payload: any,
   vapid: { publicKey: string; privateKey: string; subject: string },
 ): Promise<{ success: boolean; error?: string }> {
+  if (isCheckInNotification(payload)) return { success: false, error: 'check_in_alerts_disabled' };
   if (sub?.device_token) {
     return sendFcmPush(String(sub.device_token), payload, sub?.platform);
   }
@@ -681,6 +682,18 @@ async function handleRequest(req: Request): Promise<Response> {
       callerId = userData.user.id;
     }
 
+    // Authenticate first, then acknowledge retired jobs without querying or sending.
+    if (action === 'send_logging_reminders') {
+      return new Response(JSON.stringify({ success: true, disabled: true, sent: 0 }), {
+        headers: { ...corsHeaders, 'Content-Type': 'application/json' },
+      });
+    }
+    if (isCheckInNotification(notification)) {
+      return new Response(JSON.stringify({ success: false, disabled: true, error: 'check_in_alerts_disabled' }), {
+        headers: { ...corsHeaders, 'Content-Type': 'application/json' },
+      });
+    }
+
     if (isCronAction && body.waitForCompletion !== true && body.dryRun !== true) {
       const backgroundRequest = new Request(req.url, {
         method: 'POST', headers: req.headers,
@@ -821,131 +834,6 @@ async function handleRequest(req: Request): Promise<Response> {
 
       console.log(`Broadcast: sent=${sent}, failed=${failed}, expired=${expired}`);
       return new Response(JSON.stringify({ success: true, sent, failed, expired }), {
-        headers: { ...corsHeaders, 'Content-Type': 'application/json' }
-      });
-    }
-
-    // send_logging_reminders
-    if (action === 'send_logging_reminders') {
-      console.log('🔔 Processing logging reminders...');
-      const { data: subs, error: subsError } = await supabase.from('push_subscriptions').select('*').eq('is_active', true);
-
-      if (subsError) {
-        console.error('❌ Error fetching subscriptions:', subsError);
-        return new Response(JSON.stringify({ error: 'Failed to fetch subscriptions' }), {
-          status: 500, headers: { ...corsHeaders, 'Content-Type': 'application/json' }
-        });
-      }
-
-      console.log(`🔔 Found ${subs?.length || 0} active subscriptions`);
-
-      const EIGHT_HOURS_MS = REMINDER_INTERVAL_MS;
-      const now = Date.now();
-      let sent = 0, skipped = 0, failed = 0;
-      const skipReasons = { quietHours: 0, dailyLimit: 0, recentReminder: 0, recentLog: 0 };
-
-      for (const sub of subs || []) {
-        try {
-          // Quiet hours check (10 PM to 6 AM local time)
-          if (sub.longitude !== undefined && sub.longitude !== null) {
-            // Rough estimate of timezone offset in hours based on longitude (15 degrees = 1 hour)
-            const offsetHours = Math.round(sub.longitude / 15);
-            const now = new Date();
-            let localHour = now.getUTCHours() + offsetHours;
-            if (localHour >= 24) localHour -= 24;
-            if (localHour < 0) localHour += 24;
-
-            if (isQuietHour(localHour)) {
-              console.log(`⏭️ Sub ${sub.id}: Skipping reminder due to quiet hours (estimated local hour ${localHour})`);
-              skipped++;
-              skipReasons.quietHours++;
-              continue;
-            }
-          }
-
-          const todayCount = await getNotificationCountToday(supabase, sub.id, 'logging_reminder');
-          if (todayCount >= REMINDER_LIMIT) {
-            console.log(`⏭️ Sub ${sub.id}: Max today (${todayCount})`);
-            skipped++;
-            skipReasons.dailyLimit++;
-            continue;
-          }
-
-          if (sub.last_reminder_sent_at) {
-            const lastSent = new Date(sub.last_reminder_sent_at).getTime();
-            if (now - lastSent < EIGHT_HOURS_MS) {
-              console.log(`⏭️ Sub ${sub.id}: Sent recently (${Math.round((now - lastSent)/1000/60)}m ago)`);
-              skipped++;
-              skipReasons.recentReminder++;
-              continue;
-            }
-          }
-
-          if (sub.user_id) {
-            const { data: lastEpisode } = await supabase
-              .from('episodes')
-              .select('created_at')
-              .eq('user_id', sub.user_id)
-              .order('created_at', { ascending: false })
-              .limit(1)
-              .maybeSingle();
-
-            if (lastEpisode) {
-              const lastLogTime = new Date(lastEpisode.created_at).getTime();
-              if (now - lastLogTime < EIGHT_HOURS_MS) {
-                console.log(`⏭️ Sub ${sub.id}: User logged recently (${Math.round((now - lastLogTime)/1000/60)}m ago)`);
-                skipped++;
-                skipReasons.recentLog++;
-                continue;
-              }
-            } else {
-              console.log(`ℹ️ Sub ${sub.id}: No previous episodes found for user ${sub.user_id}`);
-            }
-          } else {
-            console.log(`ℹ️ Sub ${sub.id}: No user_id attached to subscription`);
-          }
-
-          console.log(`📤 Sub ${sub.id}: Sending reminder...`);
-
-          const reminderTitle = LOG_REMINDER_TITLE;
-          const reminderBody = LOG_REMINDER_BODY;
-          if (dryRun) { sent++; continue; }
-
-          const result = await deliverPush(
-            sub,
-            {
-              title: reminderTitle,
-              body: reminderBody,
-              tag: 'logging-reminder',
-              type: 'reminder',
-              kind: 'reminder',
-              url: '/log-episode',
-            },
-            { publicKey: vapidPublicKey, privateKey: vapidPrivateKey, subject: vapidSubject }
-          );
-
-          if (result.success) {
-            console.log(`✅ Sub ${sub.id}: Reminder sent successfully`);
-            sent++;
-            await logNotification(supabase, sub.id, sub.user_id, 'logging_reminder');
-            await supabase.from('push_subscriptions')
-              .update({ last_reminder_sent_at: new Date().toISOString() })
-              .eq('id', sub.id);
-          } else {
-            console.error(`❌ Sub ${sub.id}: Send failed:`, result.error);
-            failed++;
-            if (result.error === 'subscription_expired') {
-              await supabase.from('push_subscriptions').delete().eq('id', sub.id);
-            }
-          }
-        } catch (err) {
-          console.error('Reminder error:', sub.id, err);
-          failed++;
-        }
-      }
-
-      console.log(`Logging reminders: sent=${sent}, skipped=${skipped}, failed=${failed}`, skipReasons);
-      return new Response(JSON.stringify({ success: true, dryRun, sent, skipped, failed, skipReasons }), {
         headers: { ...corsHeaders, 'Content-Type': 'application/json' }
       });
     }
