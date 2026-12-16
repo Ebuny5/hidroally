@@ -2,6 +2,8 @@ import { useState, useEffect, useRef } from "react";
 import { useNavigate } from "react-router-dom";
 import { useAuth } from "@/contexts/AuthContext";
 import { Play, X } from "lucide-react";
+import { Capacitor } from "@capacitor/core";
+import { entryDecision } from "@/utils/entryRoute";
 
 
 const HidroAllyLanding = () => {
@@ -18,11 +20,15 @@ const HidroAllyLanding = () => {
   const [visibleCards, setVisibleCards] = useState<boolean[]>(new Array(6).fill(false));
   const cardRefs = useRef<(HTMLDivElement | null)[]>([]);
 
+  // The installed app never shows this marketing page: Home or sign-in instead.
+  const isNative = Capacitor.isNativePlatform();
+  const entry = entryDecision({ native: isNative, loading, signedIn: !!user });
+
   useEffect(() => {
-    if (!loading && user) {
-      navigate('/home', { replace: true });
+    if (entry === '/home' || entry === '/login') {
+      navigate(entry, { replace: true });
     }
-  }, [user, loading, navigate]);
+  }, [entry, navigate]);
 
   useEffect(() => {
     const handleScroll = () => setScrolled(window.scrollY > 20);
@@ -1359,6 +1365,8 @@ const HidroAllyLanding = () => {
       }
     }
   `;
+
+  if (isNative) return <div className="auth-lilac-page min-h-screen" />;
 
   return (
     <div className="w-full max-w-[100vw] overflow-x-hidden relative">

@@ -8,7 +8,7 @@ import { Resend } from "npm:resend";
 const RESEND_API_KEY = Deno.env.get("RESEND_API_KEY");
 const resend = new Resend(RESEND_API_KEY);
 
-const FROM_EMAIL = Deno.env.get("WELCOME_EMAIL_FROM") || "HidroAlly <team@hidroally.space>";
+const FROM_EMAIL = Deno.env.get("WELCOME_EMAIL_FROM") || "HidroAlly <hello@hidroally.com>";
 
 const WELCOME_EMAIL_HTML = `<!DOCTYPE html>
 <html lang="en">
@@ -61,12 +61,12 @@ const WELCOME_EMAIL_HTML = `<!DOCTYPE html>
               <table border="0" cellspacing="0" cellpadding="0" style="margin: 36px 0 28px 0;">
                 <tr>
                   <td align="center" style="border-radius: 6px; background-color: #7c3aed;">
-                    <a href="https://app.hidroally.space" target="_blank" style="font-size: 16px; font-weight: bold; color: #ffffff; text-decoration: none; padding: 14px 28px; display: inline-block; border-radius: 6px;">Launch My HidroAlly Dashboard</a>
+                    <a href="https://www.hidroally.com" target="_blank" style="font-size: 16px; font-weight: bold; color: #ffffff; text-decoration: none; padding: 14px 28px; display: inline-block; border-radius: 6px;">Launch My HidroAlly Dashboard</a>
                   </td>
                 </tr>
               </table>
 
-              <p style="line-height: 1.6; font-size: 13px; color: #64748b; margin-bottom: 0;">Need assistance? Our clinical assistant and support team are available anytime inside your app or at <a href="mailto:hello@hidroally.com" style="color: #7c3aed; text-decoration: none;">hello@hidroally.com</a>.</p>
+              <p style="line-height: 1.6; font-size: 13px; color: #64748b; margin-bottom: 0;">Need assistance? Our clinical assistant and support team are available anytime inside your app or at <a href="mailto:support@hidroally.com" style="color: #7c3aed; text-decoration: none;">support@hidroally.com</a>.</p>
             </td>
           </tr>
         </table>
