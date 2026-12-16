@@ -1,0 +1,1 @@
+- TimeAreaChart detail buttons reuse timeHighlights and the existing Popup; preserve timed-episode aggregation and existing radar/pie interactions.

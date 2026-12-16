@@ -1,0 +1,1 @@
+- episodeSeverity validates an explicitly chosen integer HDSS grade for LogEpisode save and disabled-button checks; never infer a manual or voice grade.

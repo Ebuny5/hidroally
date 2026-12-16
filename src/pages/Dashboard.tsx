@@ -772,7 +772,7 @@ function TriggerRadar({ triggers, onPick }: { triggers: any[]; onPick: (t: any) 
 }
 
 // ── Recharts Multi-layered Smooth Area Chart for Time of Day & Weekdays ──
-function TimeAreaChart({ grid, last14 }: { grid: any; last14: number }) {
+function TimeAreaChart({ grid, last14, onDetail }: { grid: any; last14: number; onDetail: (detail: NonNullable<Pop>) => void }) {
   const highlights = timeHighlights(grid);
   const named = (h: { names: string[]; count: number }) => (h.names.length === 1 ? h.names[0] : h.names.length === 2 ? h.names.join(" and ") : "No single one stands out");
   const facts = [
@@ -780,6 +780,30 @@ function TimeAreaChart({ grid, last14 }: { grid: any; last14: number }) {
     { label: "Most common time of day", value: named(highlights.part), sub: `${plural(highlights.part.count, "episode")}${highlights.part.names.length === 2 ? " each" : ""} · ${pct(highlights.part.count / Math.max(1, grid.timed))} of timed episodes` },
     { label: "Busiest single slot", value: named(highlights.slot), sub: plural(highlights.slot.count, "episode") + (highlights.slot.names.length === 2 ? " each" : "") },
   ];
+  const explainFact = (i: number) => {
+    const highlight = [highlights.day, highlights.part, highlights.slot][i];
+    const descriptions = [
+      "This compares weekdays across all your timed episodes, adding together morning, afternoon, evening and night for each weekday.",
+      "This compares the four time-of-day windows across all weekdays in your timed episode history.",
+      "This compares every weekday and time-of-day combination across all your timed episodes.",
+    ];
+    onDetail({ title: facts[i].label, body: <>
+      <p>{highlight.count ? <><b>{highlight.names.join(" and ")}</b> {highlight.names.length > 1 ? "are tied for the highest count" : "has the highest count"}: <b>{plural(highlight.count, "episode")}</b>{highlight.names.length > 1 ? " each" : ""}.</> : "No timed episodes have been logged yet."}</p>
+      <p>{descriptions[i]}</p>
+    </> });
+  };
+  const explainPart = (i: number) => {
+    const counts = grid.grid[i] as number[];
+    const count = counts.reduce((sum, n) => sum + n, 0);
+    const highest = Math.max(0, ...counts);
+    const days = WEEKDAYS.filter((_, day) => counts[day] === highest);
+    const windows = ["5 AM to 12 PM", "12 PM to 5 PM", "5 PM to 9 PM", "9 PM to 5 AM"];
+    onDetail({ title: TIME_ROWS[i], body: <>
+      <p>{windows[i]} · All your timed logs.</p>
+      <p><b>{plural(count, "episode")}</b> · {pct(count / Math.max(1, grid.timed))} of timed episodes.</p>
+      <p>{highest ? <>Busiest {days.length > 1 ? "weekdays" : "weekday"}: <b>{days.join(" and ")}</b>, with {plural(highest, "episode")}{days.length > 1 ? " each" : ""} in this window.</> : "No episodes logged in this window."}</p>
+    </> });
+  };
   const reduced = useReducedMotion();
   const [isVisible, setIsVisible] = useState(false);
   const ref = useRef<HTMLDivElement>(null);
@@ -854,19 +878,21 @@ function TimeAreaChart({ grid, last14 }: { grid: any; last14: number }) {
         </ResponsiveContainer>
       </div>
       <div className="flex flex-wrap items-center justify-center gap-2 pt-1">
-        {TIME_COLORS.map(t => (
-          <div key={t.key} className="flex items-center gap-1.5 text-xs font-semibold px-2.5 py-1 rounded-full bg-[var(--care-tone-19)] border border-[var(--care-blueGray-200)]">
+        {TIME_COLORS.map((t, i) => (
+          <Button variant="care" key={t.key} onClick={() => explainPart(i)} className="flex items-center gap-1.5 min-h-14 text-xs font-semibold px-2.5 py-1 rounded-full bg-[var(--care-tone-19)] border border-[var(--care-blueGray-200)]">
             <span className="w-3 h-3 rounded-full" style={{ background: t.color }} />
             <span style={{ color: INK }}>{t.label}</span>
-          </div>
+          </Button>
         ))}
       </div>
       <div data-testid="time-facts" className="grid grid-cols-1 sm:grid-cols-3 gap-3 pt-2">
         {facts.map((f, i) => (
-          <Enter key={f.label} from={CARD_FROM[i % 4]} delay={i * 0.1} className="rounded-2xl bg-[var(--care-tone-19)] border border-[var(--care-blueGray-200)] p-4 text-center">
+          <Enter key={f.label} from={CARD_FROM[i % 4]} delay={i * 0.1} className="flex">
+          <Button variant="care" onClick={() => explainFact(i)} aria-label={f.label} className="w-full h-auto min-h-14 flex flex-col rounded-2xl bg-[var(--care-tone-19)] border border-[var(--care-blueGray-200)] p-4 text-center whitespace-normal">
             <p className="text-xs font-semibold" style={{ color: TONE.violet }}>{f.label}</p>
             <p className="text-[17px] font-semibold leading-snug mt-1" style={{ color: INK }}>{f.value}</p>
             <p className="text-xs mt-1" style={{ color: MUTED }}>{f.sub}</p>
+          </Button>
           </Enter>
         ))}
       </div>
@@ -1118,14 +1144,14 @@ const Dashboard = () => {
 
         {/* Row 2 Left: Your triggers */}
         <Panel entrance="left" className="lg:flex lg:flex-col" style={{ background: "var(--care-tone-72)", border: "1px solid var(--care-tone-73)" }}>
-          <Title sub={vm.leader ? `${vm.leader.label} is your most consistent trigger. Tap a card for details.` : "No single trigger clearly leads yet. Tap a card for details."}>Your triggers</Title>
+          <Title sub={vm.leader ? `${vm.leader.label} is your most consistent trigger. Tap a dot / card for details.` : "No single trigger clearly leads yet. Tap a dot / card for details."}>Your triggers</Title>
           <TriggerRadar triggers={vm.triggers} onPick={openTrigger} />
           {vm.n < 10 && <p className="text-sm mt-3" style={{ color: MUTED }}>Log {10 - vm.n} more episodes to unlock deeper trigger insights.</p>}
         </Panel>
 
         {/* Row 2 Right: Affected areas */}
         <Panel style={{ background: "var(--care-tone-74)", border: "1px solid var(--care-tone-75)" }}>
-          <Title sub="How often each area appears in your logs. Tap a slice for details.">Affected areas</Title>
+          <Title sub="How often each area appears in your logs. Tap a slice / area for details.">Affected areas</Title>
           <Donut items={pieItems} onPick={openArea} />
           <ul className="mt-3 space-y-1.5 p-0">
             {pieItems.map((it, i) => (
@@ -1143,7 +1169,7 @@ const Dashboard = () => {
       <Panel className="col-span-full" style={{ background: "var(--care-tone-76)", border: "1px solid var(--care-tone-77)" }}>
         <Title sub={grid.timed >= 10 ? `All-time pattern · ${plural(grid.timed, "timed episode")}, grouped by weekday and time of day.` : `Unlocks at 10 episodes with a time (you have ${grid.timed})`}>When it happened</Title>
         {grid.timed >= 10 ? (
-          <TimeAreaChart grid={grid} last14={vm.trend.last14} />
+          <TimeAreaChart grid={grid} last14={vm.trend.last14} onDetail={setPop} />
         ) : <div className="h-20 rounded-2xl bg-[var(--care-tone-34)] flex items-center justify-center text-[15px]" style={{ color: MUTED }}>Log the time of your episodes to see this.</div>}
       </Panel>
 

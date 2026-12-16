@@ -64,3 +64,5 @@ Current verification: 11 Edge Function tests and 7 sensor/climate tests passed; 
 - [x] Remove Climate-only Giftovate Band shortcut and Diagnostics without changing climate alerts.
 - [x] Apply Claude’s native permission setup patch and refresh both dependency locks. Eight permission tests, three native check-in tests and fifteen climate/check-in tests passed. Climate removal checked at 360px and 1280px; native stand-in checked no launch prompts, skip, Settings review, denial recovery, resume and location. Fresh Capacitor Android add/sync includes NativeSettings; signed AAB and phone testing remain pending.
 - [ ] Apply Claude’s voice-alerts patch; owner has been given a message requesting the missing patch from Claude.
+
+- [x] Apply explicit HDSS choice without checkmarks, radar interior beam and slash hints, and tappable time pills/highlight explanations. Seven focused tests passed; all seven time detail buttons, both hints and unselected/selected HDSS checked at 360px and 1280px. Full polygon opacity pulse and unchanged geometry verified, with reduced motion disabled. Real signed-in saves and Android phone testing remain unverified.

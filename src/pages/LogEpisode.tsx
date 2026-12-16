@@ -11,6 +11,7 @@ import { Textarea } from "@/components/ui/textarea";
 import { Calendar } from "@/components/ui/calendar";
 import { Popover, PopoverContent, PopoverTrigger } from "@/components/ui/popover";
 import { cn } from "@/lib/utils";
+import { hasSelectedSeverity } from "@/lib/episodeSeverity";
 import AIGeneratedInsights from "@/components/episode/AIGeneratedInsights";
 import EpisodeProcessingView from "@/components/episode/EpisodeProcessingView";
 import { SeverityLevel, BodyArea, Trigger } from "@/types";
@@ -415,7 +416,7 @@ const LogEpisodeContent = () => {
   // Form State
   const [date, setDate] = useState<Date | undefined>(new Date());
   const [time, setTime] = useState<string>(format(new Date(), "HH:mm"));
-  const [severity, setSeverity] = useState<SeverityLevel>(3);
+  const [severity, setSeverity] = useState<SeverityLevel | null>(null);
 
   // Compute combined timestamp date & time for upper-right header synchronization
   const selectedTimestampDate = useMemo(() => {
@@ -570,6 +571,10 @@ const LogEpisodeContent = () => {
     if (!user) {
       toast({ title: "Authentication required", description: "Please log in to save episodes.", variant: "destructive" });
       navigate("/login");
+      return false;
+    }
+    if (!isDryDay && !hasSelectedSeverity(finalSeverity)) {
+      toast({ title: "Severity required", description: "Please select an HDSS grade for this episode.", variant: "destructive" });
       return false;
     }
     if (!date) {
@@ -1000,7 +1005,7 @@ const LogEpisodeContent = () => {
                     <h3 className="text-sm font-bold text-slate-800">Hyperhidrosis Disease Severity (HDSS)</h3>
                   </div>
                   <span className="px-2.5 py-1 rounded-full bg-indigo-50 border border-indigo-200/60 text-indigo-700 text-xs font-bold">
-                    Grade {severity}/4
+                    {severity ? `Grade ${severity}/4` : "Select a grade"}
                   </span>
                 </div>
 
@@ -1012,6 +1017,7 @@ const LogEpisodeContent = () => {
                         key={item.grade}
                         type="button"
                         onClick={() => setSeverity(item.grade)}
+                        aria-pressed={isSelected}
                         className={cn(
                           "p-3 rounded-2xl text-left border transition-all relative overflow-hidden",
                           isSelected
@@ -1023,7 +1029,6 @@ const LogEpisodeContent = () => {
                           <span className={cn("text-xs font-bold", isSelected ? "text-white" : "text-slate-900")}>
                             {item.title}
                           </span>
-                          {isSelected && <Check className="h-3.5 w-3.5 text-white" />}
                         </div>
                         <p className={cn("text-[11px] line-clamp-1", isSelected ? "text-indigo-100" : "text-slate-500")}>
                           {item.subtitle}
@@ -1035,7 +1040,7 @@ const LogEpisodeContent = () => {
 
                 <div className="mt-3 p-3 bg-slate-50 rounded-2xl border border-slate-100 text-[11px] text-slate-600 flex items-start gap-2">
                   <Info className="h-3.5 w-3.5 text-slate-400 mt-0.5 shrink-0" />
-                  <span>{HDSS_GRADES.find(g => g.grade === severity)?.desc}</span>
+                  <span>{HDSS_GRADES.find(g => g.grade === severity)?.desc || "Select the grade that describes this episode."}</span>
                 </div>
               </div>
 
@@ -1412,7 +1417,7 @@ const LogEpisodeContent = () => {
             <button
               type="button"
               onClick={() => handleSubmit()}
-              disabled={isSubmitting || (!isDryDay && severity === null)}
+              disabled={isSubmitting || (!isDryDay && !hasSelectedSeverity(severity))}
               className={cn(
                 "relative overflow-hidden w-full py-4 rounded-2xl bg-gradient-to-r from-violet-700 via-purple-800 to-violet-900 hover:opacity-95 text-white font-bold transition-all shadow-lg shadow-violet-300 text-sm flex items-center justify-center gap-2",
                 isSubmitting && "cursor-wait animate-beam-glow"
