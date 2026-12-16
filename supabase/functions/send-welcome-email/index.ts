@@ -66,7 +66,7 @@ const WELCOME_EMAIL_HTML = `<!DOCTYPE html>
                 </tr>
               </table>
 
-              <p style="line-height: 1.6; font-size: 13px; color: #64748b; margin-bottom: 0;">Need assistance? Our clinical assistant and support team are available anytime inside your app or at <a href="mailto:support@hidroally.space" style="color: #7c3aed; text-decoration: none;">support@hidroally.space</a>.</p>
+              <p style="line-height: 1.6; font-size: 13px; color: #64748b; margin-bottom: 0;">Need assistance? Our clinical assistant and support team are available anytime inside your app or at <a href="mailto:hello@hidroally.com" style="color: #7c3aed; text-decoration: none;">hello@hidroally.com</a>.</p>
             </td>
           </tr>
         </table>
