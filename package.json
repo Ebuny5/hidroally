@@ -11,6 +11,7 @@
     "lint": "eslint ."
   },
   "dependencies": {
+    "@capacitor-community/privacy-screen": "^8.0.0",
     "@capacitor/android": "^8.4.1",
     "@capacitor/app": "^8.1.0",
     "@capacitor/core": "^8.4.1",
@@ -20,6 +21,7 @@
     "@capacitor/local-notifications": "^8.2.0",
     "@capacitor/push-notifications": "^8.1.1",
     "@capgo/capacitor-native-biometric": "^8.6.2",
+    "@capgo/capacitor-social-login": "^8.7.13",
     "@elevenlabs/react": "^1.26.4",
     "@google/genai": "^1.29.0",
     "@hookform/resolvers": "^3.9.0",

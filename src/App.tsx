@@ -67,6 +67,8 @@ const queryClient = new QueryClient({
 
 import MandatoryOnboarding from "./pages/MandatoryOnboarding";
 import { useProfile } from "@/hooks/useProfile";
+import NativeDeepLinks from "@/native/NativeDeepLinks";
+import PrivacyScreenManager from "@/native/PrivacyScreenManager";
 import { isOnboardedCached } from "@/utils/onboardingStatus";
 
 // Protected Route component
@@ -271,6 +273,8 @@ const App = () => {
               <Sonner />
               <BrowserRouter>
                 <NotificationListener />
+                <NativeDeepLinks />
+                <PrivacyScreenManager />
                 <ServiceWorkerUpdate />
                 <AppUpdatePrompt />
                 <AppRoutes />

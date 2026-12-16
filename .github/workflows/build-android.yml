@@ -72,6 +72,26 @@ jobs:
             sed -i 's|<application|<uses-permission android:name="android.permission.POST_NOTIFICATIONS"/>\n    <uses-permission android:name="android.permission.WAKE_LOCK"/>\n    <uses-permission android:name="android.permission.RECEIVE_BOOT_COMPLETED"/>\n    <uses-permission android:name="android.permission.ACCESS_FINE_LOCATION"/>\n    <uses-permission android:name="android.permission.ACCESS_COARSE_LOCATION"/>\n    <uses-permission android:name="android.permission.INTERNET"/>\n    <application|' "$MANIFEST"
           fi
 
+      # Android App Links: https://hidroally.com links open inside the app
+      - name: Add App Links intent filter (hidroally.com)
+        run: |
+          python3 - <<'PY'
+          p = "android/app/src/main/AndroidManifest.xml"
+          s = open(p, encoding="utf-8").read()
+          if 'android:host="www.hidroally.com"' not in s:
+              flt = '''
+                  <intent-filter android:autoVerify="true">
+                      <action android:name="android.intent.action.VIEW" />
+                      <category android:name="android.intent.category.DEFAULT" />
+                      <category android:name="android.intent.category.BROWSABLE" />
+                      <data android:scheme="https" android:host="www.hidroally.com" />
+                      <data android:scheme="https" android:host="hidroally.com" />
+                  </intent-filter>
+              '''
+              s = s.replace("</activity>", flt + "</activity>", 1)
+              open(p, "w", encoding="utf-8").write(s)
+          PY
+
       # In-App Updates + friendly error screen (native/android/MainActivity.java)
       - name: Install native MainActivity and Play In-App Updates library
         run: |
@@ -101,7 +121,34 @@ jobs:
 
       - name: Add google-services.json (native push)
         if: env.HAS_GOOGLE_SERVICES == 'true'
-        run: echo '${{ secrets.GOOGLE_SERVICES_JSON }}' > android/app/google-services.json
+        env:
+          GOOGLE_SERVICES_JSON: ${{ secrets.GOOGLE_SERVICES_JSON }}
+        run: printf '%s' "$GOOGLE_SERVICES_JSON" > android/app/google-services.json
+
+      # The JSON alone does not activate FCM; apply Google's Gradle plugin too.
+      - name: Activate Firebase in the Android build
+        if: env.HAS_GOOGLE_SERVICES == 'true'
+        run: |
+          python3 - <<'PY'
+          import re
+          root = "android/build.gradle"
+          s = open(root, encoding="utf-8").read()
+          if "com.google.gms:google-services" not in s:
+              s, count = re.subn(
+                  r"(buildscript\s*\{.*?dependencies\s*\{)",
+                  r"\1\n        classpath 'com.google.gms:google-services:4.4.2'",
+                  s,
+                  count=1,
+                  flags=re.S,
+              )
+              if count != 1:
+                  raise RuntimeError("Could not find the Android buildscript dependencies block")
+              open(root, "w", encoding="utf-8").write(s)
+          app = "android/app/build.gradle"
+          s = open(app, encoding="utf-8").read()
+          if "com.google.gms.google-services" not in s:
+              open(app, "a", encoding="utf-8").write("\napply plugin: 'com.google.gms.google-services'\n")
+          PY
 
       - name: Capacitor sync
         run: npx cap sync android

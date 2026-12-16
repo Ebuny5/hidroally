@@ -67,7 +67,7 @@ const VerifyEmail = () => {
       const { error } = await supabase.auth.resend({
         type: "signup",
         email,
-        options: { emailRedirectTo: `https://www.hidroally.space/auth/callback` },
+        options: { emailRedirectTo: `https://www.hidroally.com/auth/callback` },
       });
       if (error) {
         toast({ title: "Failed to resend", description: error.message, variant: "destructive" });

@@ -54,3 +54,7 @@ Current verification: 11 Edge Function tests and 7 sensor/climate tests passed; 
 - [x] Regional and gender-based voice switching: resolves country (Africa, UK/Ireland, else American) and profile gender into the 6 owner-provided ElevenLabs voice IDs via `overrides.tts.voiceId`. Six voice tests passed; preview build OK. Live spoken session remains unverified without an injectable signed-in session.
 
 - [x] Remove percentages from both Pattern Reading and Clinical Evidence descriptions; preserve Analytics and treatment-page figures and retire saved wording. 75 Insights tests and 4 prompt tests passed; guest sample browser check and preview build passed; function deployed. A real signed-in AI response remains unverified.
+- [x] Apply the Capacitor native Google sign-in, app links and www.hidroally.com domain updates.
+- [x] Add default-off Android Privacy Mode and automatic authentication-screen protection with focused tests.
+- [x] Verify the web preview and Android packaging inputs: 113 tests passed, preview build OK, web Privacy Mode disabled/off, Google OAuth returned to www.hidroally.com, both live assetlinks URLs returned direct 200, and App Links/Firebase workflow steps passed against a fresh Android shell.
+- [ ] Build and install a new Play AAB, then verify native Google sign-in, closed-app FCM push and screenshot behavior on a phone; blocked on the owner's Android OAuth SHA-1 entries, Firebase secrets, app.hidroally.com allowlists and device testing.

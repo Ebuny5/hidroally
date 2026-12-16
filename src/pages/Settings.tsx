@@ -2,7 +2,7 @@ import { useState, useEffect } from 'react';
 import { Card } from '@/components/ui/card';
 import { Button } from '@/components/ui/button';
 import { Switch } from '@/components/ui/switch';
-import { Bell, Save, Info, CloudSun, Database, TestTube, RefreshCw, ExternalLink, ShieldAlert, Send, Clock } from 'lucide-react';
+import { Lock, Bell, Save, Info, CloudSun, Database, TestTube, RefreshCw, ExternalLink, ShieldAlert, Send, Clock } from 'lucide-react';
 import { toast } from 'sonner';
 import { notificationManager, isBackgroundNotificationsEnabled, setBackgroundNotificationsEnabled } from '@/services/NotificationManager';
 import { loggingReminderService } from '@/services/LoggingReminderService';
@@ -11,6 +11,7 @@ import { SettingsPanel } from '@/components/climate/SettingsPanel';
 import { WebPushSettings } from '@/components/climate/WebPushSettings';
 import { webPushService } from '@/services/WebPushService';
 import { useAuth } from '@/contexts/AuthContext';
+import { canBlockScreenshots, isPrivacyModeEnabled, setPrivacyModeEnabled } from '@/services/PrivacyModeService';
 
 const ANDROID_SETTINGS_INTENT = 'intent:#Intent;action=android.settings.APPLICATION_DETAILS_SETTINGS;data=package:guru.sweatsmart.twa;end';
 import type { Thresholds } from '@/types';
@@ -20,6 +21,7 @@ const Settings = () => {
   const [autoRefresh, setAutoRefresh] = useState(true);
   const [soundAlerts, setSoundAlerts] = useState(true);
   const [bgNotifications, setBgNotifications] = useState(isBackgroundNotificationsEnabled());
+  const [privacyMode, setPrivacyMode] = useState(isPrivacyModeEnabled());
   const [dataRetention, setDataRetention] = useState(30);
   const [alertFrequency, setAlertFrequency] = useState(6);
   const [thresholds, setThresholds] = useState<Thresholds>(() => {
@@ -58,6 +60,8 @@ const Settings = () => {
   const handleThresholdChange = (key: keyof Thresholds, value: number) => {
     setThresholds(prev => ({ ...prev, [key]: value }));
   };
+
+  const nativeApp = canBlockScreenshots();
 
   return (
     <div className="min-h-screen bg-black pb-24 text-zinc-100">
@@ -153,6 +157,46 @@ const Settings = () => {
               <WebPushSettings thresholds={thresholds} />
             </div>
           </div>
+        </Card>
+
+        {/* Privacy Mode */}
+        <Card className="p-6 bg-zinc-900 border-zinc-800">
+          <div className="flex items-center gap-3 mb-6">
+            <div className="p-2 bg-primary/10 rounded-lg">
+              <Lock className="w-6 h-6 text-primary" />
+            </div>
+            <h2 className="text-xl font-black text-white uppercase tracking-wider">Privacy</h2>
+          </div>
+          <div className="flex items-center justify-between gap-4">
+            <div className="flex-1">
+              <label htmlFor="privacy-mode" className="font-bold text-zinc-200">Privacy Mode</label>
+              <p className="text-sm text-zinc-400 leading-relaxed mt-1">
+                Blocks screenshots and screen recording, and hides HidroAlly in your recent apps.
+                Leave it off if you want to screenshot charts to share with your doctor.
+              </p>
+              {!nativeApp && (
+                <p className="mt-2 text-xs text-zinc-500 italic">
+                  Available in the Android app. Web browsers don't allow websites to block screenshots.
+                </p>
+              )}
+            </div>
+            <label htmlFor="privacy-mode" className="flex min-h-14 min-w-14 shrink-0 items-center justify-center">
+              <Switch
+                id="privacy-mode"
+                aria-label="Privacy Mode"
+                checked={privacyMode}
+                disabled={!nativeApp}
+                onCheckedChange={(enabled) => {
+                  setPrivacyMode(enabled);
+                  setPrivacyModeEnabled(enabled);
+                }}
+                className="data-[state=checked]:bg-primary"
+              />
+            </label>
+          </div>
+          <p className="mt-4 text-xs text-zinc-500 italic">
+            Sign-in and password screens are always protected in the app.
+          </p>
         </Card>
 
         {/* Data Management */}

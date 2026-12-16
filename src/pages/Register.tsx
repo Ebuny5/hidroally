@@ -56,7 +56,7 @@ const Register = () => {
           data: {
             display_name: name,
           },
-          emailRedirectTo: `https://www.hidroally.space/auth/callback`,
+          emailRedirectTo: `https://www.hidroally.com/auth/callback`,
         },
       });
 
