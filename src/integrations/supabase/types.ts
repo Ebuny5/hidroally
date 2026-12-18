@@ -14,6 +14,69 @@ export type Database = {
   }
   public: {
     Tables: {
+      background_push_tests: {
+        Row: {
+          claimed_at: string | null
+          completed_at: string | null
+          confirmed_at: string | null
+          created_at: string
+          error_category: string | null
+          error_details: Json | null
+          fcm_message_id: string | null
+          http_status: number | null
+          id: string
+          received: boolean | null
+          scheduled_for: string
+          status: string
+          subscription_id: string | null
+          updated_at: string
+          user_id: string
+        }
+        ComputedFields: never
+        Insert: {
+          claimed_at?: string | null
+          completed_at?: string | null
+          confirmed_at?: string | null
+          created_at?: string
+          error_category?: string | null
+          error_details?: Json | null
+          fcm_message_id?: string | null
+          http_status?: number | null
+          id?: string
+          received?: boolean | null
+          scheduled_for?: string
+          status?: string
+          subscription_id?: string | null
+          updated_at?: string
+          user_id: string
+        }
+        Update: {
+          claimed_at?: string | null
+          completed_at?: string | null
+          confirmed_at?: string | null
+          created_at?: string
+          error_category?: string | null
+          error_details?: Json | null
+          fcm_message_id?: string | null
+          http_status?: number | null
+          id?: string
+          received?: boolean | null
+          scheduled_for?: string
+          status?: string
+          subscription_id?: string | null
+          updated_at?: string
+          user_id?: string
+        }
+        Relationships: [
+          {
+            foreignKeyName: "background_push_tests_subscription_id_fkey"
+            columns: ["subscription_id"]
+            isOneToOne: false
+            referencedRelation: "push_subscriptions"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
       chat_conversations: {
         Row: {
           created_at: string
@@ -875,6 +938,36 @@ export type Database = {
       [_ in never]: never
     }
     Functions: {
+      claim_background_push_tests: {
+        Args: Record<PropertyKey, never>
+        Returns: {
+          claimed_at: string | null
+          completed_at: string | null
+          confirmed_at: string | null
+          created_at: string
+          error_category: string | null
+          error_details: Json | null
+          fcm_message_id: string | null
+          http_status: number | null
+          id: string
+          received: boolean | null
+          scheduled_for: string
+          status: string
+          subscription_id: string | null
+          updated_at: string
+          user_id: string
+        }[]
+        SetofOptions: {
+          from: "*"
+          to: "background_push_tests"
+          isOneToOne: false
+          isSetofReturn: true
+        }
+      }
+      confirm_background_push_test: {
+        Args: { p_received: boolean; p_test_id: string; p_user_id: string }
+        Returns: undefined
+      }
       delete_user: { Args: Record<PropertyKey, never>; Returns: undefined }
       get_clinical_episode_insights: {
         Args: {
@@ -913,6 +1006,32 @@ export type Database = {
           p_token: string
         }
         Returns: boolean
+      }
+      schedule_background_push_test: {
+        Args: { p_subscription_id: string; p_user_id: string }
+        Returns: {
+          claimed_at: string | null
+          completed_at: string | null
+          confirmed_at: string | null
+          created_at: string
+          error_category: string | null
+          error_details: Json | null
+          fcm_message_id: string | null
+          http_status: number | null
+          id: string
+          received: boolean | null
+          scheduled_for: string
+          status: string
+          subscription_id: string | null
+          updated_at: string
+          user_id: string
+        }
+        SetofOptions: {
+          from: "*"
+          to: "background_push_tests"
+          isOneToOne: true
+          isSetofReturn: false
+        }
       }
       search_knowledge_base: {
         Args: {

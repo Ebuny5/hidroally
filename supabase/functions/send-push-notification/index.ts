@@ -1,4 +1,6 @@
 import { isCheckInNotification, climateVoiceDelivery, CLIMATE_LIMIT, isQuietHour, hasCoordinates, climateCooldownBlocks } from './deliveryRules.ts';
+import { fcmFailure, type PushResult } from './backgroundTestRules.ts';
+import { handleBackgroundTests } from './backgroundTests.ts';
 import { corsHeaders } from 'npm:@supabase/supabase-js@2/cors';
 declare const EdgeRuntime: { waitUntil(promise: Promise<unknown>): void };
 import { serve } from "https://deno.land/std@0.168.0/http/server.ts";
@@ -165,7 +167,7 @@ function getFcmServiceAccount(): FcmServiceAccount | null {
     };
     return fcmServiceAccountCache;
   } catch (e) {
-    console.error('FCM: FCM_SERVICE_ACCOUNT_JSON is not valid JSON:', (e as Error).message);
+    console.error('FCM: FCM_SERVICE_ACCOUNT_JSON is not valid JSON');
     fcmServiceAccountCache = null;
     return null;
   }
@@ -224,7 +226,7 @@ async function getFcmAccessToken(sa: FcmServiceAccount): Promise<string> {
 
   const json = await response.json();
   if (!response.ok || !json?.access_token) {
-    throw new Error(`FCM auth failed (${response.status}): ${JSON.stringify(json)}`);
+    throw Object.assign(new Error('FCM OAuth authentication failed'), { httpStatus: response.status, category: 'google_oauth_failed' });
   }
 
   fcmAccessTokenCache = {
@@ -249,11 +251,11 @@ async function sendFcmPush(
   token: string,
   payload: any,
   platform?: string | null,
-): Promise<{ success: boolean; error?: string }> {
+): Promise<PushResult> {
   const sa = getFcmServiceAccount();
   if (!sa) {
     // Native delivery is not configured yet; never fail the whole batch.
-    return { success: false, error: 'fcm_not_configured' };
+    return { success: false, error: Deno.env.get('FCM_SERVICE_ACCOUNT_JSON') || Deno.env.get('FIREBASE_SERVICE_ACCOUNT_JSON') ? 'fcm_invalid_service_account' : 'fcm_not_configured' };
   }
 
   try {
@@ -267,7 +269,7 @@ async function sendFcmPush(
     const isClimate =
       /climate|low|moderate|high|extreme/i.test(kind) || /climate/i.test(tag);
     // Spoken climate alerts: channel + sound per risk level (created by the app).
-    const { channelId, sound: androidSound } = climateVoiceDelivery(kind, isClimate);
+    const { channelId, sound: androidSound } = kind === 'background-test' ? { channelId: 'climate', sound: 'default' } : climateVoiceDelivery(kind, isClimate);
 
     const message = {
       message: {
@@ -310,29 +312,17 @@ async function sendFcmPush(
       },
     );
 
-    if (response.ok) return { success: true };
-
-    const text = await response.text();
-    console.error(`FCM send failed (${response.status}) for ${platform || 'native'}:`, text);
-
-    if (response.status === 401 || response.status === 403) {
-      fcmAccessTokenCache = null;
-      return { success: false, error: 'fcm_auth_failed' };
-    }
-
-    // Dead/rotated token only. A malformed payload (400 INVALID_ARGUMENT) must not
-    // delete a still-valid device, so match on the registration-token errors.
-    if (
-      response.status === 404 ||
-      /UNREGISTERED|Requested entity was not found/i.test(text)
-    ) {
-      return { success: false, error: 'subscription_expired' };
-    }
-
-    return { success: false, error: `fcm_http_${response.status}` };
+    const json = await response.json().catch(() => ({}));
+    if (response.ok) return { success: true, httpStatus: response.status, messageId: typeof json.name === 'string' && /^projects\/[\w-]+\/messages\/[\w:%.-]+$/.test(json.name) ? json.name : undefined };
+    if (response.status === 401 || response.status === 403) fcmAccessTokenCache = null;
+    const result = fcmFailure(response.status, json);
+    console.error('FCM send failed', result);
+    return result;
   } catch (error) {
-    console.error('FCM error:', (error as Error).message);
-    return { success: false, error: 'fcm_error' };
+    const e = error as { category?: string; httpStatus?: number };
+    const result = { success: false, error: e.category || 'fcm_signing_or_network_failed', httpStatus: e.httpStatus };
+    console.error('FCM error', result);
+    return result;
   }
 }
 
@@ -629,7 +619,7 @@ async function handleRequest(req: Request): Promise<Response> {
 
     // Auth check
     const isBroadcast = action === 'send_broadcast';
-    const isCronAction = action === 'send_climate_alerts' || action === 'send_logging_reminders';
+    const isCronAction = action === 'send_climate_alerts' || action === 'send_logging_reminders' || action === 'process_background_tests';
 
     if (isBroadcast) {
       // Announcements reach every user, so they are service-role / cron-secret only.
@@ -709,6 +699,11 @@ async function handleRequest(req: Request): Promise<Response> {
       });
     }
     const dryRun = body.dryRun === true && isCronAction;
+
+    if (['background_test_status', 'schedule_background_test', 'confirm_background_test', 'process_background_tests'].includes(action)) {
+      const configured = getFcmServiceAccount();
+      return handleBackgroundTests(body, supabase, callerId, configured ? 'configured' : (Deno.env.get('FCM_SERVICE_ACCOUNT_JSON') || Deno.env.get('FIREBASE_SERVICE_ACCOUNT_JSON') ? 'invalid' : 'missing'), sendFcmPush, corsHeaders);
+    }
 
     // send_to_endpoint (Test button and test reminders)
     if (action === 'send_to_endpoint' && endpoint) {

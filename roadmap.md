@@ -1,3 +1,5 @@
+- [ ] Add server-scheduled Android background push test, website/current-AAB access, private results and separate receipt confirmation; verify delivery logic and deployed endpoint.
+- [ ] Real closed-app Android test: waits for the owner to schedule and confirm receipt on their phone.
 - [x] Replace SweatSmart with HidroAlly in GitHub documentation and credit Giftovate Therapeutics; preserve license terms and app compatibility identifiers.
 - [x] Repair Android dependency installation and refresh the npm lockfile; clean installation passed (777 packages), lockfile validation passed, and preview build OK. AAB generation still requires a new GitHub run in the synced fork.
 - [x] Stop welcome emails on returning logins; send once after signup verification with a protected delivery ledger and existing-user backfill.

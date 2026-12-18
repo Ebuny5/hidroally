@@ -12,6 +12,7 @@ import { webPushService } from '@/services/WebPushService';
 import { useAuth } from '@/contexts/AuthContext';
 import { isNativeApp, OPEN_SETUP_EVENT } from '@/services/NativePermissions';
 import { canBlockScreenshots, isPrivacyModeEnabled, setPrivacyModeEnabled } from '@/services/PrivacyModeService';
+import { BackgroundPushTest } from '@/components/notifications/BackgroundPushTest';
 
 const ANDROID_SETTINGS_INTENT = 'intent:#Intent;action=android.settings.APPLICATION_DETAILS_SETTINGS;data=package:guru.sweatsmart.twa;end';
 import type { Thresholds } from '@/types';
@@ -156,6 +157,8 @@ const Settings = () => {
             </Button>
           </Card>
         )}
+
+        <BackgroundPushTest userId={user?.id} />
 
         {/* Privacy Mode */}
         <Card className="p-6 bg-zinc-900 border-zinc-800">
