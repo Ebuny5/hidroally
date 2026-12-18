@@ -969,6 +969,10 @@ export type Database = {
         Returns: undefined
       }
       delete_user: { Args: Record<PropertyKey, never>; Returns: undefined }
+      expire_background_push_tests: {
+        Args: Record<PropertyKey, never>
+        Returns: undefined
+      }
       get_clinical_episode_insights: {
         Args: {
           p_body_areas: string[]
