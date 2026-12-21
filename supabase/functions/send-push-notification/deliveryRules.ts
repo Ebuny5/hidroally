@@ -49,7 +49,44 @@ export function climatePushCopy(risk: string, realFeel: number, humidity: number
   const options = climatePushOptions(risk, realFeel, humidity, uv);
   return options[(Number.isFinite(step) ? Math.max(0, Math.floor(step)) : 0) % options.length];
 }
-/** Check-in delivery stays disabled until the owner requests a replacement. */
+/** The smart check-in, worded exactly as the owner's newgooglehidro repo writes it. */
+export const CHECK_IN_TITLE = 'How are you feeling today?';
+export const CHECK_IN_BODY = 'A quick check-in helps HidroAlly spot your triggers and warn you before tough days ✨';
+export function checkInPayload() {
+  return {
+    title: CHECK_IN_TITLE, body: CHECK_IN_BODY, tag: 'predictive-checkin', type: 'reminder', kind: 'reminder',
+    url: '/log-episode',
+    actions: [
+      { action: 'log', title: 'Quick check-in', url: '/log-episode' },
+      { action: 'climate', title: 'See weather', url: '/climate' },
+    ],
+  };
+}
+/** Local hour estimated from longitude (15 degrees an hour); UTC when the device has no saved location. */
+export function estimatedLocalHour(utcHour: number, longitude: unknown): number {
+  const offset = typeof longitude === 'number' && Number.isFinite(longitude) ? Math.round(longitude / 15) : 0;
+  return (((utcHour + offset) % 24) + 24) % 24;
+}
+export type CheckInSkip = 'quietHours' | 'dailyLimit' | 'recentReminder' | 'recentLog';
+/** The repo's check-in conditions, in its order. Null means the check-in may be sent. */
+export function checkInSkipReason(state: {
+  localHour: number; sentToday: number; sinceReminderMs: number | null; sinceLogMs: number | null;
+}): CheckInSkip | null {
+  if (isQuietHour(state.localHour)) return 'quietHours';
+  if (state.sentToday >= REMINDER_LIMIT) return 'dailyLimit';
+  if (state.sinceReminderMs !== null && state.sinceReminderMs < REMINDER_INTERVAL_MS) return 'recentReminder';
+  if (state.sinceLogMs !== null && state.sinceLogMs < REMINDER_INTERVAL_MS) return 'recentLog';
+  return null;
+}
+/** The old eight-hour and missed check-in alerts stay retired, whoever queues one. */
+export function isRetiredCheckIn(payload: {
+  type?: unknown; kind?: unknown; tag?: unknown; title?: unknown; body?: unknown;
+} = {}): boolean {
+  return [payload.type, payload.kind].some(value => String(value) === 'missed-checkin')
+    || /logging-reminder/i.test(String(payload.tag || ''))
+    || /missed|eight.hour|8.hour|time\s+to\s+log/i.test(`${payload.title || ''} ${payload.body || ''}`);
+}
+/** Any check-in, old or new: only the server's own schedule may send one, and none plays a voice. */
 export function isCheckInNotification(payload: {
   channel?: unknown; channelId?: unknown; type?: unknown; kind?: unknown;
   tag?: unknown; title?: unknown; body?: unknown;

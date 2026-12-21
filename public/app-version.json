@@ -3,6 +3,7 @@
   "minSupportedVersion": "1.0.0",
   "latestBuild": 2017,
   "minSupportedBuild": 0,
+  "checkIns": true,
   "storeUrl": "https://play.google.com/store/apps/details?id=guru.sweatsmart.twa",
   "iosStoreUrl": "https://apps.apple.com/app/hidroally/id0000000000",
   "notes": "A new HidroAlly update is ready with your alerts and app improvements.",

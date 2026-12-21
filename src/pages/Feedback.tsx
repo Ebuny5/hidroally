@@ -457,7 +457,7 @@ const Feedback = () => {
                 <h2 className="text-lg font-bold tracking-tight">Built with warriors, for warriors</h2>
                 <p className="text-xs sm:text-sm text-purple-50/95 leading-relaxed">
                   Real suggestions from our community directly led to Climate History, smarter
-                  climate alerts, cleaner dermatologist PDF reports, and clearer HDSS severity
+                  check-in alerts, cleaner dermatologist PDF reports, and clearer HDSS severity
                   tracking.
                 </p>
               </div>

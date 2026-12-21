@@ -1,16 +1,16 @@
 // Professional Service Worker for SweatSmart App - FIXED FOR ANDROID
 // NOW INCLUDES: High-priority push notifications + Android support
 // Version control for cache busting
-const CACHE_VERSION = 'v2.8.1-checkins-disabled';
+const CACHE_VERSION = 'v2.9.0-smart-checkins';
 const CACHE_NAME = `sweatsmart-${CACHE_VERSION}`;
 
 const OFFLINE_FALLBACK_URL = '/offline.html';
-// Reject retired check-ins even when an old sender still queues one.
-function isCheckInNotification(payload = {}) {
-  return [payload.channel, payload.channelId, payload.type, payload.kind]
-    .some(value => ['reminder', 'checkin', 'missed-checkin', 'check-in-reminders'].includes(String(value)))
+// Reject the retired eight-hour and missed check-ins even when an old sender still queues one.
+// The smart check-in ("How are you feeling today?") is shown. Keep in sync with checkInPolicy.ts.
+function isRetiredCheckIn(payload = {}) {
+  return [payload.type, payload.kind].some(value => String(value) === 'missed-checkin')
     || /logging-reminder/i.test(String(payload.tag || ''))
-    || /check[‑-]?in|eight.hour|8.hour|time\s+to\s+log/i.test(`${payload.title || ''} ${payload.body || ''}`);
+    || /missed|eight.hour|8.hour|time\s+to\s+log/i.test(`${payload.title || ''} ${payload.body || ''}`);
 }
 
 // ============= INSTALL & ACTIVATE =============
@@ -62,7 +62,7 @@ self.addEventListener('message', async (event) => {
 
   if (event.data && event.data.type === 'SHOW_NOTIFICATION') {
     const payload = { title: event.data.title, ...(event.data.options || {}) };
-    if (isCheckInNotification(payload)) return;
+    if (isRetiredCheckIn(payload)) return;
     await self.registration.showNotification(payload.title, {
       icon: '/favicon.ico',
       badge: '/favicon.ico',
@@ -78,7 +78,10 @@ self.addEventListener('message', async (event) => {
 self.addEventListener('notificationclick', (event) => {
   console.log('📱 Notification clicked:', event.notification.title);
   event.notification.close();
-  const urlToOpen = event.notification.data?.url || '/';
+  const notifData = event.notification.data || {};
+  const buttons = Array.isArray(notifData.actions) ? notifData.actions : [];
+  const button = event.action ? buttons.find((a) => a && a.action === event.action) : null;
+  const urlToOpen = (button && button.url) || notifData.url || '/';
 
   event.waitUntil(
     self.clients.matchAll({ type: 'window', includeUncontrolled: true }).then((clientList) => {
@@ -118,9 +121,12 @@ self.addEventListener('push', (event) => {
     data = {};
   }
 
-  if (isCheckInNotification(data)) return;
+  if (isRetiredCheckIn(data)) return;
   const isClimate = data.tag?.includes('climate') || data.channel === 'climate' || ['climate', 'low', 'moderate', 'high', 'extreme'].includes(data.type);
   const title = data.title || 'HidroAlly Alert';
+  // Buttons sent with the alert (the check-in's "Quick check-in" / "See weather"), each with its own page.
+  const buttons = (Array.isArray(data.actions) ? data.actions : [])
+    .filter((a) => a && a.action && a.title).slice(0, 2);
   const tag = data.tag || 'sweatsmart-push';
   const url = data.url || '/';
 
@@ -137,20 +143,16 @@ self.addEventListener('push', (event) => {
           icon: '/favicon.ico',
           badge: '/favicon.ico',
           tag: tag,
-          data: { url, timestamp: Date.now() },
+          data: { url, actions: buttons, timestamp: Date.now() },
           // CRITICAL FOR ANDROID:
           silent: data.kind === 'missed-checkin',
           requireInteraction: true,
           vibrate: [200, 100, 200],
           // ANDROID CHANNEL SUPPORT
           channelId: channelId,
-          actions: [
-            {
-              action: 'open',
-              title: 'Open App',
-              icon: '/favicon.ico'
-            }
-          ]
+          actions: buttons.length
+            ? buttons.map((a) => ({ action: a.action, title: a.title }))
+            : [{ action: 'open', title: 'Open App', icon: '/favicon.ico' }]
         };
 
         if (channelId === 'climate-alerts') {

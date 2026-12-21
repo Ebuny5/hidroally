@@ -191,6 +191,7 @@ export default function Terms() {
               <ul className="list-disc pl-5 space-y-1.5">
                 <li>Flare-up and dry-day logging using the Hyperhidrosis Disease Severity Scale (HDSS 1–4).</li>
                 <li>Live Climate Alerts and daily Climate History based on optional location access.</li>
+                <li>Smart check-in and weather alert notifications.</li>
                 <li>Weather-based sweat-risk notifications for your location.</li>
                 <li>Personalised analytics, pattern summaries, and downloadable Clinical PDF Reports.</li>
                 <li>Educational chat support via HidroAlly and dermatologist discovery via Specialist Radar.</li>

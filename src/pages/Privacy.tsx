@@ -206,7 +206,7 @@ export default function Privacy() {
                     Device & Notifications
                   </p>
                   <ul className="list-disc pl-4 space-y-1 text-[13px]">
-                    <li>Push notification tokens so background weather alerts can reach your phone.</li>
+                    <li>Push notification tokens so background weather alerts and smart check-ins can reach your phone.</li>
                     <li>Basic browser/device type, temperature unit preference (°C / °F), and app diagnostics for reliability.</li>
                   </ul>
                 </div>
@@ -216,7 +216,7 @@ export default function Privacy() {
             <Section id="use" num="03" title="How We Use Your Data">
               <ul className="list-disc pl-5 space-y-1.5">
                 <li>Save and display your personal episode timeline, dry days, and analytics.</li>
-                <li>Calculate live sweat-risk scores and send relevant weather alerts.</li>
+                <li>Calculate live sweat-risk scores and send relevant weather alerts and check-in nudges.</li>
                 <li>Generate structured Clinical PDF Reports and HidroAlly educational responses scoped strictly to your account.</li>
                 <li>Deliver transactional emails (such as welcome, verification, and password-reset emails).</li>
                 <li>Keep the platform secure, prevent abuse, and fix technical bugs.</li>

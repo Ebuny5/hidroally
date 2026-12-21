@@ -1,4 +1,4 @@
-import { isCheckInNotification, climateVoiceDelivery, CLIMATE_LIMIT, climatePushCopy, isQuietHour, hasCoordinates, climateCooldownBlocks } from './deliveryRules.ts';
+import { isCheckInNotification, isRetiredCheckIn, checkInPayload, checkInSkipReason, estimatedLocalHour, climateVoiceDelivery, CLIMATE_LIMIT, climatePushCopy, isQuietHour, hasCoordinates, climateCooldownBlocks } from './deliveryRules.ts';
 import { fcmFailure, type PushResult } from './backgroundTestRules.ts';
 import { handleBackgroundTests } from './backgroundTests.ts';
 import { corsHeaders } from 'npm:@supabase/supabase-js@2/cors';
@@ -6,39 +6,7 @@ declare const EdgeRuntime: { waitUntil(promise: Promise<unknown>): void };
 import { serve } from "https://deno.land/std@0.168.0/http/server.ts";
 import { createClient } from "https://esm.sh/@supabase/supabase-js@2";
 
-const LOG_REMINDER_TITLE = '⏰ Time for Your Eight-Hour Check-In';
-const LOG_REMINDER_BODY = "It's time to check-in 🤗";
-const MISSED_REMINDER_TITLE = '⏰ Missed Check-In';
-const MISSED_REMINDER_BODY = "You missed your 8-hour check-in";
-
 const MIN_CRON_SECRET_LENGTH = 32;
-
-function normalizeReminderNotification(notification: any) {
-  if (!notification) return notification;
-  const title = String(notification.title || '');
-  const body = String(notification.body || '');
-  const tag = String(notification.tag || '');
-  const type = String(notification.type || notification.kind || '');
-  const isLogReminder =
-    tag.includes('logging-reminder') ||
-    type === 'reminder' ||
-    /time\s+to\s+log/i.test(title) ||
-    /last\s+(?:4|f(?:ou)?r)\s+hours/i.test(body);
-
-  if (!isLogReminder) return notification;
-
-  const isMissed = body.toLowerCase().includes('missed') || title.toLowerCase().includes('missed');
-
-  return {
-    ...notification,
-    title: isMissed ? MISSED_REMINDER_TITLE : LOG_REMINDER_TITLE,
-    body: isMissed ? MISSED_REMINDER_BODY : LOG_REMINDER_BODY,
-    tag: 'logging-reminder',
-    type: 'reminder',
-    kind: isMissed ? 'missed-checkin' : 'reminder',
-    url: notification.url || '/log-episode',
-  };
-}
 
 // ── Base64url helpers ──
 function base64UrlToUint8Array(base64String: string): Uint8Array {
@@ -332,7 +300,7 @@ async function deliverPush(
   payload: any,
   vapid: { publicKey: string; privateKey: string; subject: string },
 ): Promise<{ success: boolean; error?: string }> {
-  if (isCheckInNotification(payload)) return { success: false, error: 'check_in_alerts_disabled' };
+  if (isRetiredCheckIn(payload)) return { success: false, error: 'check_in_alerts_disabled' };
   if (sub?.device_token) {
     return sendFcmPush(String(sub.device_token), payload, sub?.platform);
   }
@@ -494,6 +462,17 @@ async function sendWebPush(
       return { success: false, error: 'subscription_expired' };
     }
     return { success: false, error: msg };
+  }
+}
+
+/** True once the published site shows check-ins; older browser workers drop them without showing anything. */
+async function webCheckInsReady(): Promise<boolean> {
+  try {
+    const response = await fetch('https://hidroally.lovable.app/app-version.json', { signal: AbortSignal.timeout(5000) });
+    if (!response.ok) return false;
+    return (await response.json())?.checkIns === true;
+  } catch {
+    return false;
   }
 }
 
@@ -673,12 +652,7 @@ async function handleRequest(req: Request): Promise<Response> {
       callerId = userData.user.id;
     }
 
-    // Authenticate first, then acknowledge retired jobs without querying or sending.
-    if (action === 'send_logging_reminders') {
-      return new Response(JSON.stringify({ success: true, disabled: true, sent: 0 }), {
-        headers: { ...corsHeaders, 'Content-Type': 'application/json' },
-      });
-    }
+    // Only the scheduled sender below may send a check-in; one supplied by a caller is refused.
     if (isCheckInNotification(notification)) {
       return new Response(JSON.stringify({ success: false, disabled: true, error: 'check_in_alerts_disabled' }), {
         headers: { ...corsHeaders, 'Content-Type': 'application/json' },
@@ -735,7 +709,7 @@ async function handleRequest(req: Request): Promise<Response> {
 
       const result = await deliverPush(
         target,
-        normalizeReminderNotification(notification) || { title: '✅ Test', body: 'Push notifications working!', tag: 'test', url: '/climate' },
+        notification || { title: '✅ Test', body: 'Push notifications working!', tag: 'test', url: '/climate' },
         { publicKey: vapidPublicKey, privateKey: vapidPrivateKey, subject: vapidSubject }
       );
 
@@ -760,7 +734,7 @@ async function handleRequest(req: Request): Promise<Response> {
       const results = await Promise.all((subs || []).map(async (sub: any) => {
         const result = await deliverPush(
           sub,
-          normalizeReminderNotification(notification),
+          notification,
           { publicKey: vapidPublicKey, privateKey: vapidPrivateKey, subject: vapidSubject }
         );
         if (!result.success && result.error === 'subscription_expired') {
@@ -777,7 +751,7 @@ async function handleRequest(req: Request): Promise<Response> {
     // send_broadcast — release / "new version available" announcements to every
     // device (web push + native FCM). Service role or x-cron-secret only.
     if (action === 'send_broadcast') {
-      const payload = normalizeReminderNotification(notification) || {
+      const payload = notification || {
         title: 'HidroAlly update available',
         body: 'A new version of HidroAlly is ready. Open the app to update.',
         tag: 'app-update',
@@ -830,6 +804,96 @@ async function handleRequest(req: Request): Promise<Response> {
 
       console.log(`Broadcast: sent=${sent}, failed=${failed}, expired=${expired}`);
       return new Response(JSON.stringify({ success: true, sent, failed, expired }), {
+        headers: { ...corsHeaders, 'Content-Type': 'application/json' }
+      });
+    }
+
+    // send_logging_reminders: the smart check-in, at most one per person per run.
+    if (action === 'send_logging_reminders') {
+      const { data: subs, error: subsError } = await supabase.from('push_subscriptions').select('*').eq('is_active', true);
+      if (subsError) {
+        return new Response(JSON.stringify({ error: 'Failed to fetch subscriptions' }), {
+          status: 500, headers: { ...corsHeaders, 'Content-Type': 'application/json' }
+        });
+      }
+
+      const webReady = await webCheckInsReady();
+      const nowMs = Date.now();
+      const today = new Date(nowMs).toISOString().split('T')[0];
+      // The phone app first, then the most recently used browser, so one person gets one check-in.
+      const ordered = [...(subs || [])].sort((a: any, b: any) =>
+        Number(!!b.device_token) - Number(!!a.device_token) ||
+        String(b.updated_at || '').localeCompare(String(a.updated_at || '')));
+      const settledUsers = new Set<string>();
+      let sent = 0, skipped = 0, failed = 0;
+      const skipReasons = { quietHours: 0, dailyLimit: 0, recentReminder: 0, recentLog: 0, otherDevice: 0, siteNotUpdated: 0 };
+
+      for (const sub of ordered) {
+        try {
+          if (sub.user_id && settledUsers.has(sub.user_id)) { skipped++; skipReasons.otherDevice++; continue; }
+          // Browsers on the previous site version silently drop check-ins; wait for the published update.
+          if (!sub.device_token && !webReady) { skipped++; skipReasons.siteNotUpdated++; continue; }
+
+          // Limits follow the person across devices; a device with no account is counted on its own.
+          const ownerColumn = sub.user_id ? 'user_id' : 'subscription_id';
+          const ownerValue = sub.user_id || sub.id;
+          const { count: sentToday, error: countError } = await supabase.from('notification_log')
+            .select('*', { count: 'exact', head: true })
+            .eq(ownerColumn, ownerValue).eq('notification_type', 'logging_reminder').eq('created_date', today);
+          if (countError) throw new Error('Unable to verify check-in limit');
+          const { data: lastSent, error: lastSentError } = await supabase.from('notification_log')
+            .select('sent_at').eq(ownerColumn, ownerValue).eq('notification_type', 'logging_reminder')
+            .order('sent_at', { ascending: false }).limit(1).maybeSingle();
+          if (lastSentError) throw new Error('Unable to verify last check-in');
+          const lastReminderMs = Math.max(
+            lastSent?.sent_at ? new Date(lastSent.sent_at).getTime() : 0,
+            sub.last_reminder_sent_at ? new Date(sub.last_reminder_sent_at).getTime() : 0);
+
+          let lastLogMs = 0;
+          if (sub.user_id) {
+            const { data: lastEpisode, error: episodeError } = await supabase.from('episodes')
+              .select('created_at').eq('user_id', sub.user_id)
+              .order('created_at', { ascending: false }).limit(1).maybeSingle();
+            if (episodeError) throw new Error('Unable to verify last log');
+            if (lastEpisode?.created_at) lastLogMs = new Date(lastEpisode.created_at).getTime();
+          }
+
+          const reason = checkInSkipReason({
+            localHour: estimatedLocalHour(new Date(nowMs).getUTCHours(), sub.longitude),
+            sentToday: sentToday || 0,
+            sinceReminderMs: lastReminderMs ? nowMs - lastReminderMs : null,
+            sinceLogMs: lastLogMs ? nowMs - lastLogMs : null,
+          });
+          if (reason) {
+            skipped++; skipReasons[reason]++;
+            if (sub.user_id && reason !== 'quietHours') settledUsers.add(sub.user_id);
+            continue;
+          }
+
+          if (dryRun) { sent++; if (sub.user_id) settledUsers.add(sub.user_id); continue; }
+
+          const result = await deliverPush(sub, checkInPayload(),
+            { publicKey: vapidPublicKey, privateKey: vapidPrivateKey, subject: vapidSubject });
+          if (result.success) {
+            sent++;
+            if (sub.user_id) settledUsers.add(sub.user_id);
+            await logNotification(supabase, sub.id, sub.user_id, 'logging_reminder');
+            await supabase.from('push_subscriptions')
+              .update({ last_reminder_sent_at: new Date().toISOString() }).eq('id', sub.id);
+          } else {
+            failed++;
+            if (result.error === 'subscription_expired') {
+              await supabase.from('push_subscriptions').delete().eq('id', sub.id);
+            }
+          }
+        } catch (err) {
+          console.error('Check-in error:', sub.id, (err as Error).message);
+          failed++;
+        }
+      }
+
+      console.log(`Check-ins: sent=${sent}, skipped=${skipped}, failed=${failed}`, skipReasons);
+      return new Response(JSON.stringify({ success: true, dryRun, sent, skipped, failed, skipReasons }), {
         headers: { ...corsHeaders, 'Content-Type': 'application/json' }
       });
     }

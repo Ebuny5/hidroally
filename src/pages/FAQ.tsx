@@ -124,9 +124,9 @@ const FAQ_ITEMS: FaqItem[] = [
   {
     id: "predictive-notifications",
     category: "climate",
-    question: "How do weather notifications work?",
+    question: "How do smart check-in and weather notifications work?",
     answer:
-      "HidroAlly does not send routine check-in reminders. It sends timely, supportive alerts when the weather where you are raises your sweat risk — helping you stay ahead of hot or humid spells. You log episodes whenever you are ready.",
+      "Instead of nagging you with missed check-in reminders, HidroAlly sends a gentle \"How are you feeling today?\" check-in — at most twice a day, never between 10 PM and 6 AM, and not when you have logged in the last eight hours. It also sends timely, supportive alerts when the weather where you are raises your sweat risk, helping you stay ahead of hot or humid spells.",
   },
   {
     id: "closed-app-alerts",

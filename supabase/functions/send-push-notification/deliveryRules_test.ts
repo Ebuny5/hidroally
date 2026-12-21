@@ -39,3 +39,48 @@ Deno.test('dry air is never described as humid', () => {
   for (const risk of ['moderate', 'high', 'extreme']) for (const option of climatePushOptions(risk, 36, 30, 3))
     assertEquals(/sticky|humid flare|high humidity/i.test(option.title + option.body), false);
 });
+import { checkInPayload, checkInSkipReason, estimatedLocalHour, isRetiredCheckIn, isCheckInNotification } from './deliveryRules.ts';
+const HOUR = 3600000;
+const free = { localHour: 12, sentToday: 0, sinceReminderMs: null, sinceLogMs: null };
+Deno.test('check-in uses the repo wording with its emoji and buttons', () => {
+  const payload = checkInPayload();
+  assertEquals(payload.title, 'How are you feeling today?');
+  assertEquals(payload.body, 'A quick check-in helps HidroAlly spot your triggers and warn you before tough days ✨');
+  assertEquals(payload.tag, 'predictive-checkin');
+  assertEquals(payload.url, '/log-episode');
+  assertEquals(payload.actions.map(a => a.title), ['Quick check-in', 'See weather']);
+});
+Deno.test('check-in is silent from 10 PM until 6 AM', () => {
+  assertEquals(checkInSkipReason({ ...free, localHour: 22 }), 'quietHours');
+  assertEquals(checkInSkipReason({ ...free, localHour: 5 }), 'quietHours');
+  assertEquals(checkInSkipReason({ ...free, localHour: 6 }), null);
+  assertEquals(checkInSkipReason({ ...free, localHour: 21 }), null);
+});
+Deno.test('check-in stops after two in a day', () => {
+  assertEquals(checkInSkipReason({ ...free, sentToday: 1 }), null);
+  assertEquals(checkInSkipReason({ ...free, sentToday: 2 }), 'dailyLimit');
+});
+Deno.test('check-in waits eight hours after the last check-in', () => {
+  assertEquals(checkInSkipReason({ ...free, sinceReminderMs: 8 * HOUR - 1 }), 'recentReminder');
+  assertEquals(checkInSkipReason({ ...free, sinceReminderMs: 8 * HOUR }), null);
+});
+Deno.test('check-in is skipped when the user logged in the last eight hours', () => {
+  assertEquals(checkInSkipReason({ ...free, sinceLogMs: 8 * HOUR - 1 }), 'recentLog');
+  assertEquals(checkInSkipReason({ ...free, sinceLogMs: 8 * HOUR }), null);
+});
+Deno.test('local hour follows longitude and falls back to UTC', () => {
+  assertEquals(estimatedLocalHour(21, 4.86), 21);
+  assertEquals(estimatedLocalHour(21, 15), 22);
+  assertEquals(estimatedLocalHour(2, -75), 21);
+  assertEquals(estimatedLocalHour(23, 30), 1);
+  assertEquals(estimatedLocalHour(13, null), 13);
+});
+Deno.test('old eight-hour and missed check-ins stay retired, the new one does not', () => {
+  assertEquals(isRetiredCheckIn(checkInPayload()), false);
+  assertEquals(isCheckInNotification(checkInPayload()), true);
+  for (const payload of [{ kind: 'missed-checkin' }, { tag: 'logging-reminder' },
+    { title: '⏰ Time for Your Eight-Hour Check-In' }, { body: 'You missed your 8-hour check-in' }]) {
+    assertEquals(isRetiredCheckIn(payload), true);
+  }
+  assertEquals(isRetiredCheckIn({ kind: 'high', title: '⚠️ HidroAlly: High Sweat Alert' }), false);
+});

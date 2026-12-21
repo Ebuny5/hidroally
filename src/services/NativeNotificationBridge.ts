@@ -1,4 +1,4 @@
-import { isCheckInNotification } from './checkInPolicy';
+import { isCheckInNotification, isRetiredCheckIn } from './checkInPolicy';
 /**
  * Native notification bridge — uses Capacitor LocalNotifications when running
  * inside the native Android/iOS shell, so reminders + climate alerts fire
@@ -50,6 +50,15 @@ export async function ensureNativeChannels(): Promise<void> {
         id: 'climate',
         name: 'Climate Alerts',
         description: 'Real-time sweat risk alerts',
+        importance: 5,
+        visibility: 1,
+        vibration: true,
+      });
+      // Smart check-ins sent by the server: the phone's own notification sound, no voice.
+      await c.LocalNotifications.createChannel({
+        id: 'reminder',
+        name: 'Check-in Reminders',
+        description: 'Daily sweat tracking reminders',
         importance: 5,
         visibility: 1,
         vibration: true,
@@ -111,7 +120,7 @@ export async function scheduleNativeReminder(opts: {
   url?: string;
   channelId?: string;
 }): Promise<boolean> {
-  // Never schedule the retired check-in reminder, including legacy callers.
+  // The server sends the check-in; a second one timed on the phone would duplicate it.
   return false;
 }
 
@@ -123,7 +132,7 @@ export async function showNativeNotification(opts: {
   url?: string;
   channelId?: string;
 }): Promise<boolean> {
-  if (isCheckInNotification(opts)) return false;
+  if (isRetiredCheckIn(opts)) return false;
   const c = await loadCapacitor();
   if (!c.isNative || !c.LocalNotifications) return false;
   try {
