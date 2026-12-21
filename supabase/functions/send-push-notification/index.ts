@@ -1,4 +1,4 @@
-import { isCheckInNotification, climateVoiceDelivery, CLIMATE_LIMIT, isQuietHour, hasCoordinates, climateCooldownBlocks } from './deliveryRules.ts';
+import { isCheckInNotification, climateVoiceDelivery, CLIMATE_LIMIT, climatePushCopy, isQuietHour, hasCoordinates, climateCooldownBlocks } from './deliveryRules.ts';
 import { fcmFailure, type PushResult } from './backgroundTestRules.ts';
 import { handleBackgroundTests } from './backgroundTests.ts';
 import { corsHeaders } from 'npm:@supabase/supabase-js@2/cors';
@@ -945,23 +945,8 @@ async function handleRequest(req: Request): Promise<Response> {
 
           const realFeel = calculateRealFeel(temp, humidity, uv);
 
-          let title = '⚠️ HidroAlly: Moderate Sweat Risk';
-          let body = `Moderate Sweat Risk: RealFeel reached ${realFeel.toFixed(1)}°C. Monitor symptoms and stay hydrated.`;
-
-          if (risk === 'extreme') {
-            title = '🚨 HidroAlly: Extreme Flare Hazard';
-            body = `Extreme Flare Hazard: Severe heat load (RealFeel ${realFeel.toFixed(1)}°C). Move to cool/shaded environment.`;
-          } else if (risk === 'high') {
-            if (uv >= 7.0) {
-               title = `☀️ Scorching Sun Alert (UV ${uv.toFixed(1)})`;
-               body = 'Scorching Sun Alert: Intense direct solar radiation detected. High risk of sudden facial and palm sweat flares. Seek shade and use cooling compress.';
-            } else {
-               title = '⚠️ HidroAlly: High Sweat Alert';
-               body = humidity >= 65
-                 ? `High Sweat Alert: RealFeel ${realFeel.toFixed(1)}°C with high humidity (${humidity}%). Prepare cool-down strategies.`
-                 : `High Sweat Alert: RealFeel ${realFeel.toFixed(1)}°C driven by heat (humidity only ${humidity}%). Prepare cool-down strategies.`;
-            }
-          }
+          // Established and plain-language wording alternate with each alert sent today.
+          const { title, body } = climatePushCopy(risk, realFeel, humidity, uv, totalToday);
 
           if (dryRun) { sent++; continue; }
           const result = await deliverPush(

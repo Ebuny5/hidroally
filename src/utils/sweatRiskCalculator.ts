@@ -127,15 +127,80 @@ const LEVEL_META: Record<
 /**
  * Primary Sweat Risk Matrix Evaluator V2
  */
-/** Names the real climate driver so copy never blames humidity when the air is dry. */
+/**
+ * Names the real climate driver in plain, warm, accurate English
+ * so copy never blames humidity when the air is dry.
+ */
 export function describeDrivers(temperature: number, humidity: number, uv: number): string {
   const hot = temperature >= 30;
   const humid = humidity >= 65;
-  const sun = uv >= 6 ? ' Strong sun (UV ' + uv.toFixed(1) + ') adds radiant heat.' : '';
-  if (hot && humid) return `Hot air (${temperature.toFixed(1)}°C) plus high humidity (${humidity.toFixed(0)}%) blocks sweat evaporation.${sun}`;
-  if (hot) return `High temperature (${temperature.toFixed(1)}°C) is the main trigger; humidity is low (${humidity.toFixed(0)}%), so heat, not moisture, drives sweating.${sun}`;
-  if (humid) return `High humidity (${humidity.toFixed(0)}%) slows sweat evaporation, so skin stays damp.${sun}`;
-  return `Warm conditions (${temperature.toFixed(1)}°C, ${humidity.toFixed(0)}% humidity) raise sweat load.${sun}`;
+  const t = Math.round(temperature);
+  const h = Math.round(humidity);
+  const uvLabel = Math.round(uv);
+  const sun = uv >= 6 ? ` Strong sun (UV ${uvLabel}) adds extra heat.` : '';
+
+  if (hot && humid) {
+    return `Hot and humid (${t}°C, ${h}%). Sweat dries slowly today. Stick to a cool place and drink plenty of water.${sun}`;
+  }
+  if (hot) {
+    return `Hot and dry (${t}°C, ${h}%). Stay hydrated and reschedule outdoor activities.${sun}`;
+  }
+  if (temperature < 27 && humidity >= 75) {
+    return `Mild but damp (${t}°C, ${h}%). Air feels sticky — light, loose clothes help.${sun}`;
+  }
+  if (humid) {
+    return `Humid today (${h}%). Air feels sticky. A fan or a cool shower helps.${sun}`;
+  }
+  return `Warm out today (${t}°C, ${h}%). Drink cold water and stay in a well-ventilated environment.${sun}`;
+}
+
+/**
+ * Home dashboard purple banner copy — strictly matches the live weather driver
+ * so a dry hot day NEVER shows "High humidity today".
+ */
+export function getClimateBannerCopy(
+  level: SweatRiskLevel | null,
+  weather?: { temperature?: number; humidity?: number; uvIndex?: number | null } | null
+): { icon: string; text: string } | null {
+  if (!level || level === 'safe' || level === 'low') return null;
+
+  const temp = weather?.temperature ?? 0;
+  const hum = weather?.humidity ?? 0;
+  const uv = weather?.uvIndex ?? 0;
+  const hot = temp >= 30;
+  const humid = hum >= 65;
+
+  if (level === 'extreme') {
+    if (hot && humid) {
+      return { icon: '🥵', text: 'Very hot and sticky today — try to cool down indoors when you can' };
+    }
+    if (hot) {
+      return { icon: '☀️', text: 'Hot, dry day ahead, stay cool and drink plenty of water.' };
+    }
+    return { icon: '⚠️', text: 'Very high sweat risk right now — pause in shade or AC if you can' };
+  }
+
+  if (level === 'high') {
+    if (uv >= 7) {
+      return { icon: '☀️', text: 'Strong sun right now — shade and a cool cloth can help ease flares' };
+    }
+    if (hot && humid) {
+      return { icon: '💧', text: 'Warm and humid today — stay near airflow and sip cool water' };
+    }
+    if (hot) {
+      return { icon: '☀️', text: 'Hot, dry day ahead, stay cool and drink plenty of water.' };
+    }
+    if (humid) {
+      return { icon: '💧', text: 'Humid air today — breathable fabrics and a fan will help skin stay dry' };
+    }
+    return { icon: '🌡️', text: 'Higher flare risk today — keep cool water and a light layer handy' };
+  }
+
+  // moderate
+  if (humid) {
+    return { icon: '💧', text: 'Air feels a bit sticky today — breathable clothing helps you stay comfortable' };
+  }
+  return { icon: '🌤️', text: 'Warm weather ahead — sipping cool water can help keep flares calm' };
 }
 
 /** Home banner tip for a high-risk day; names humidity only when the air really is humid. */
@@ -149,35 +214,45 @@ export function highRiskTip(temperature?: number, humidity?: number): string {
   return "High sweat risk today — carry cooling wipes and stay hydrated";
 }
 
-/** Eligible banner messages only: humidity-specific advice never enters a dry-air rotation. */
+/**
+ * Eligible banner messages only: humidity-specific advice never enters a dry-air rotation.
+ * The climate-matched copy from getClimateBannerCopy joins each rotation as its second option.
+ */
 export function riskBannerOptions(
   level: SweatRiskLevel,
   temperature?: number,
   humidity?: number,
+  uvIndex?: number | null,
 ): { icon: string; text: string }[] {
   const hot = temperature != null && Number.isFinite(temperature) && temperature >= 30;
   const humid = humidity != null && Number.isFinite(humidity) && humidity >= 65;
+  let options: { icon: string; text: string }[];
 
   if (level === 'extreme') {
-    const options = [{ icon: '⚠️', text: 'Extreme thermal strain today. Prioritize resting in cool spaces, avoid heavy exertion, and protect your body.' }];
+    options = [{ icon: '⚠️', text: 'Extreme thermal strain today. Prioritize resting in cool spaces, avoid heavy exertion, and protect your body.' }];
     if (hot) options.unshift({ icon: '⚠️', text: humid
       ? 'Severe heat and humidity. Reschedule outdoor plans if possible, and stay in air-conditioned or well-ventilated spaces.'
       : 'Severe heat today. Avoid the midday sun, sip cool water often, and move outdoor plans if possible.' });
-    return options;
-  }
-  if (level === 'high') {
-    const options = [{ icon: '🌡️', text: 'Elevated sweat load today. Prepare your cooling toolkit, and take quiet breaks between demanding tasks.' }];
+  } else if (level === 'high') {
+    options = [{ icon: '🌡️', text: 'Elevated sweat load today. Prepare your cooling toolkit, and take quiet breaks between demanding tasks.' }];
     if (humid) options.unshift({ icon: '💨', text: 'Heavy humidity today. Carry cooling wipes, keep airflow around you, and drink cool water.' });
     else if (hot) options.unshift({ icon: '🌡️', text: 'High heat today. Seek shade when outdoors, carry cooling wipes, and stay well-hydrated.' });
     if (humid) options.push({ icon: '💨', text: 'Heavy humidity today. Carry a small towel and stay hydrated.' });
-    return options;
-  }
-  if (level === 'moderate') {
-    return [{ icon: humid ? '💨' : '🧢', text: humid
+  } else if (level === 'moderate') {
+    options = [{ icon: humid ? '💨' : '🧢', text: humid
       ? 'Humid air today. Stay mindful of your triggers, and keep a fan or good airflow nearby.'
       : "It's warm today. Stay mindful of your triggers, wear breathable fabrics, and stay hydrated." }];
+  } else {
+    return [{ icon: '🌿', text: 'Low sweat risk today — conditions are comfortable. A good day to log how your skin feels' }];
   }
-  return [{ icon: '🌿', text: 'Low sweat risk today — conditions are comfortable. A good day to log how your skin feels' }];
+
+  const second = getClimateBannerCopy(level, {
+    temperature: temperature != null && Number.isFinite(temperature) ? temperature : undefined,
+    humidity: humidity != null && Number.isFinite(humidity) ? humidity : undefined,
+    uvIndex,
+  });
+  if (second && !options.some(option => option.text === second.text)) options.splice(1, 0, second);
+  return options;
 }
 
 /** Advance cyclically within the current risk's climate-eligible messages. */
@@ -186,11 +261,59 @@ export function riskBannerTip(
   temperature?: number,
   humidity?: number,
   rotationStep = 0,
+  uvIndex?: number | null,
 ): { icon: string; text: string } {
-  const options = riskBannerOptions(level, temperature, humidity);
+  const options = riskBannerOptions(level, temperature, humidity, uvIndex);
   const step = Number.isFinite(rotationStep) ? Math.max(0, Math.floor(rotationStep)) : 0;
   return options[step % options.length];
 }
+
+/**
+ * In-app climate alert wording for a High or Extreme reading. The established
+ * HidroAlly Alert wording is the first option and the plain-language wording the
+ * second; rotationStep alternates them so consecutive alerts do not repeat.
+ */
+export function climateAlertOptions(
+  risk: Pick<SweatRiskResult, 'level' | 'message' | 'description'>,
+  weather: { temperature: number; humidity: number; uvIndex?: number | null; realFeel?: number | null },
+  formatTemp: (celsius: number) => string = (c) => `${Math.round(c)}°C`,
+): { title: string; body: string }[] {
+  const uv = weather.uvIndex;
+  const uvLabel = uv == null ? 'N/A' : uv > 11 ? '11+' : uv.toFixed(1);
+  const realFeel = weather.realFeel ?? weather.temperature;
+  const humidity = weather.humidity.toFixed(0);
+  const isHumid = weather.humidity >= 65;
+
+  const established = {
+    title: `HidroAlly Alert — ${risk.message}`,
+    body: `${risk.description} (RealFeel ${realFeel.toFixed(1)}°C, Humidity ${humidity}%, UV ${uvLabel})`,
+  };
+  const plain = {
+    title: risk.level === 'extreme'
+      ? isHumid ? 'Very hot & sticky right now 🥵' : 'Intense heat right now ☀️'
+      : (uv ?? 0) >= 7
+        ? `Strong sun right now (UV ${uvLabel}) ☀️`
+        : isHumid ? 'Warm & humid flare risk 💧' : 'Hot, dry air today 🌡️',
+    body: isHumid
+      ? `Feels like ${formatTemp(realFeel)} with ${humidity}% humidity. Stick to a cool place and drink plenty of water.`
+      : `Feels like ${formatTemp(realFeel)} and dry. Reschedule outdoor activities and drink cold water.`,
+  };
+  return [established, plain];
+}
+
+export function climateAlertCopy(
+  risk: Pick<SweatRiskResult, 'level' | 'message' | 'description'>,
+  weather: { temperature: number; humidity: number; uvIndex?: number | null; realFeel?: number | null },
+  rotationStep = 0,
+  formatTemp?: (celsius: number) => string,
+): { title: string; body: string } {
+  const options = climateAlertOptions(risk, weather, formatTemp);
+  const step = Number.isFinite(rotationStep) ? Math.max(0, Math.floor(rotationStep)) : 0;
+  return options[step % options.length];
+}
+
+/** Hour index used to alternate alert wording; alerts are de-duplicated per hour. */
+export const climateAlertStep = (now: number = Date.now()) => Math.floor(now / 3_600_000);
 
 export function calculateSweatRiskV2(input: SweatRiskInput): SweatRiskResult {
   const { temperature, humidity, uvIndex, sky = 'unknown', edaValue, isSimulated, weatherId } = input;
@@ -203,7 +326,7 @@ export function calculateSweatRiskV2(input: SweatRiskInput): SweatRiskResult {
     return {
       level: 'low',
       message: 'Low Risk',
-      description: 'Simulated data — enable location for real weather alerts.',
+      description: 'Preview weather — enable location to see live conditions near you.',
       color: 'text-green-400',
       triggers: [],
       score: 0,
@@ -262,41 +385,45 @@ export function calculateSweatRiskV2(input: SweatRiskInput): SweatRiskResult {
 
   const isActiveRain = weatherId != null && weatherId >= 200 && weatherId < 700;
 
-  // GATEKEEPER 1: Active Rain & Cool Weather
-  // If it's actively raining with low UV, we tolerate ambient temp up to 27.5°C before calling it High Risk (ignoring high realFeel due to humidity).
-  // If it's not raining, we use a standard cool baseline of < 25.0°C and low UV.
+  // GATEKEEPER 1: Active Rain & Cool / Mild Weather
   if ((isActiveRain && temperature <= 27.5 && uvVal < 2.0) || (!isActiveRain && realFeel < 27 && !(temperature >= 24 && humidity >= 70))) {
     level = 'low';
-    message = isActiveRain ? 'Rain-Cooled Environment' : 'Cool Weather Baseline';
-    description = isActiveRain
-      ? `Feels like ${roundedRealFeel}°C. Active rainfall and heavy cloud cover are suppressing thermal sweat triggers, despite high ambient humidity (${humidity.toFixed(0)}%).`
-      : `Feels like ${roundedRealFeel}°C. Cool temperatures keep sweat glands dormant despite ambient moisture (${humidity.toFixed(0)}%).`;
+    if (isActiveRain) {
+      message = 'Rain-cooled air';
+      description = `Feels like ${roundedRealFeel}°C. Rain and clouds keep heat stress low, though the air may still feel damp (${humidity.toFixed(0)}% humidity).`;
+    } else if (humidity >= 75) {
+      message = 'Mild but damp air';
+      description = `Feels like ${roundedRealFeel}°C. Mild temperatures keep heat stress low, though high humidity (${humidity.toFixed(0)}%) can still feel sticky.`;
+    } else {
+      message = 'Comfortable right now';
+      description = `Feels like ${roundedRealFeel}°C with ${humidity.toFixed(0)}% humidity — conditions are calm and gentle on sweating.`;
+    }
 
-  // EXTREME RISK: Intense sun + high humidity OR RealFeel >= 35°C (Afternoon Steam Trap)
+  // EXTREME RISK: RealFeel >= 35°C
   } else if (realFeel >= 35) {
     level = 'extreme';
-    message = 'Extreme Thermal & Moisture Stress';
-    description = `Feels like ${roundedRealFeel}°C. ${describeDrivers(temperature, humidity, uvVal)} Autonomic cooling is overwhelmed.`;
+    message = humidity >= 65 ? 'Very hot & sticky' : 'Intense dry heat';
+    description = `Feels like ${roundedRealFeel}°C. ${describeDrivers(temperature, humidity, uvVal)} Try to rest somewhere cool or shaded.`;
 
-  // HIGH RISK: Daytime evaporative block (Temp >= 24°C AND Humidity >= 85% AND UV >= 2.0) OR RealFeel >= 32°C
+  // HIGH RISK: RealFeel >= 30°C
   } else if (realFeel >= 30) {
     level = 'high';
-    message = 'Evaporative Impairment Flare Risk';
+    message = uvVal >= 7 ? 'Strong sun & heat' : humidity >= 65 ? 'Warm & humid risk' : 'High heat risk';
     description = `Feels like ${roundedRealFeel}°C. ${describeDrivers(temperature, humidity, uvVal)}`;
 
-  // MODERATE RISK: Warm muggy weather (Temp >= 24°C + Humidity >= 70%) OR RealFeel >= 30°C
+  // MODERATE RISK: Warm muggy weather (Temp >= 24°C + Humidity >= 70%) OR RealFeel >= 27°C
   } else if (realFeel >= 27 || (temperature >= 24 && humidity >= 70)) {
     level = 'moderate';
-    message = 'Elevated Moisture Load';
+    message = humidity >= 65 ? 'Warm & sticky air' : 'Mildly warm conditions';
     description = realFeel < 27
-      ? `Feels like ${roundedRealFeel}°C. Humid air (${humidity.toFixed(0)}%) stops sweat evaporating, so skin stays damp and sweating can build. Keep a fan on you and sip cold water.`
-      : `Feels like ${roundedRealFeel}°C. ${describeDrivers(temperature, humidity, uvVal)} Maintain airflow with fans.`;
+      ? `Feels like ${roundedRealFeel}°C. Humid air (${humidity.toFixed(0)}%) slows sweat drying, so skin may feel damp. A fan and cool water help.`
+      : `Feels like ${roundedRealFeel}°C. ${describeDrivers(temperature, humidity, uvVal)} Good airflow will help.`;
 
   // FALLBACK: Low Risk
   } else {
     level = 'low';
-    message = 'Optimal Baseline Conditions';
-    description = `Feels like ${roundedRealFeel}°C. Ambient conditions are within comfortable baseline limits.`;
+    message = 'Comfortable right now';
+    description = `Feels like ${roundedRealFeel}°C — conditions are comfortable and low risk.`;
   }
 
   const triggers: string[] = [];

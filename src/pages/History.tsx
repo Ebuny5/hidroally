@@ -1,19 +1,25 @@
-
-import { useState } from "react";
+import React, { useMemo, useState } from "react";
 import { useNavigate } from "react-router-dom";
-import AppLayout from "@/components/layout/AppLayout";
-import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card";
-import { Badge } from "@/components/ui/badge";
-import { Button } from "@/components/ui/button";
-import { Input } from "@/components/ui/input";
-import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
-import { Calendar, Search, Filter, ChevronRight, Trash2 } from "lucide-react";
+import {
+  ChevronLeft,
+  ChevronRight,
+  Plus,
+  Search,
+  Sparkles,
+  Trash2,
+  Calendar,
+  Clock,
+  MapPin,
+  Zap,
+  SlidersHorizontal,
+} from "lucide-react";
 import { format } from "date-fns";
-import { SeverityLevel } from "@/types";
+import PageTransition from "@/components/layout/PageTransition";
 import { useEpisodes } from "@/hooks/useEpisodes";
 import { useToast } from "@/hooks/use-toast";
 import { canonArea } from "@/features/insights/insightsAnalytics";
-import { matchesHistoryFilters } from "@/features/insights/historyFilters";
+import { buildSamplePreviewEpisodes } from "@/features/insights/samplePreviewData";
+import { TRIGGER_INDEX } from "@/features/insights/insightEngine";
 import {
   AlertDialog,
   AlertDialogAction,
@@ -26,264 +32,507 @@ import {
   AlertDialogTrigger,
 } from "@/components/ui/alert-dialog";
 
-const History = () => {
+type FilterMode = "all" | "flares" | "dry" | "severe";
+type SortMode = "newest" | "oldest" | "severity-high" | "severity-low";
+
+const HDSS_META: Record<
+  number,
+  { label: string; short: string; color: string; bg: string; border: string; bar: string }
+> = {
+  1: {
+    label: "HDSS 1 · Mild",
+    short: "Mild",
+    color: "#2DD4BF",
+    bg: "rgba(13, 148, 136, 0.14)",
+    border: "rgba(45, 212, 191, 0.32)",
+    bar: "#2DD4BF",
+  },
+  2: {
+    label: "HDSS 2 · Moderate",
+    short: "Moderate",
+    color: "#38BDF8",
+    bg: "rgba(2, 132, 199, 0.14)",
+    border: "rgba(56, 189, 248, 0.32)",
+    bar: "#38BDF8",
+  },
+  3: {
+    label: "HDSS 3 · Barely Tolerable",
+    short: "Barely Tolerable",
+    color: "#F59E0B",
+    bg: "rgba(217, 119, 6, 0.14)",
+    border: "rgba(245, 158, 11, 0.34)",
+    bar: "#F59E0B",
+  },
+  4: {
+    label: "HDSS 4 · Intolerable",
+    short: "Intolerable",
+    color: "#F43F5E",
+    bg: "rgba(225, 29, 72, 0.15)",
+    border: "rgba(244, 63, 94, 0.36)",
+    bar: "#F43F5E",
+  },
+};
+
+function triggerDisplay(trigger: any): string {
+  const raw =
+    typeof trigger === "string"
+      ? trigger
+      : trigger?.label || trigger?.value || trigger?.id || "";
+  if (!raw) return "";
+  const idx = TRIGGER_INDEX[raw];
+  if (idx?.label) return idx.label;
+  return String(raw)
+    .replace(/_/g, " ")
+    .replace(/\b\w/g, (c) => c.toUpperCase());
+}
+
+export default function History() {
   const navigate = useNavigate();
-  const { episodes, loading, error, refetch, deleteEpisode } = useEpisodes();
+  const { episodes: realEpisodes, loading, error, refetch, deleteEpisode } = useEpisodes();
   const { toast } = useToast();
+
+  const previewRequested = useMemo(
+    () => typeof window !== "undefined" && new URLSearchParams(window.location.search).get("preview") === "1",
+    []
+  );
+  // A signed-in history always takes precedence over the sample preview.
+  const isPreview = previewRequested && !loading && realEpisodes.length === 0;
+
+  const episodes = useMemo(() => {
+    if (isPreview) {
+      return buildSamplePreviewEpisodes().map((e) => ({
+        ...e,
+        notes: e.is_dry_day ? "Stayed cool indoors and kept well hydrated." : "",
+      })) as any[];
+    }
+    return realEpisodes;
+  }, [isPreview, realEpisodes]);
+
   const [searchTerm, setSearchTerm] = useState("");
-  const [severityFilter, setSeverityFilter] = useState<string>("all");
-  const [sortBy, setSortBy] = useState<string>("newest");
+  const [filterMode, setFilterMode] = useState<FilterMode>("all");
+  const [sortBy, setSortBy] = useState<SortMode>("newest");
 
-  const getSeverityColor = (level: SeverityLevel) => {
-    const colors = {
-      1: "bg-green-100 text-green-800",
-      2: "bg-yellow-100 text-yellow-800",
-      3: "bg-orange-100 text-orange-800", 
-      4: "bg-red-100 text-red-800",
-      5: "bg-purple-100 text-purple-800"
-    };
-    return colors[level] || colors[3];
+  const stats = useMemo(() => {
+    const flares = episodes.filter((e) => !e.is_dry_day);
+    const dryDays = episodes.filter((e) => e.is_dry_day).length;
+    const severities = flares.map((e) => Number(e.severityLevel || e.severity || 0)).filter(Boolean);
+    const avgHdss = severities.length
+      ? Math.round((severities.reduce((a, b) => a + b, 0) / severities.length) * 10) / 10
+      : null;
+    return { total: episodes.length, flares: flares.length, dryDays, avgHdss };
+  }, [episodes]);
+
+  const filteredEpisodes = useMemo(() => {
+    const q = searchTerm.trim().toLowerCase();
+    return episodes
+      .filter((ep) => {
+        if (filterMode === "flares" && ep.is_dry_day) return false;
+        if (filterMode === "dry" && !ep.is_dry_day) return false;
+        if (filterMode === "severe") {
+          const sev = Number(ep.severityLevel || ep.severity || 0);
+          if (ep.is_dry_day || sev < 3) return false;
+        }
+        if (!q) return true;
+        const notesMatch = (ep.notes || "").toLowerCase().includes(q);
+        const areaMatch = (ep.bodyAreas || ep.body_areas || []).some((a: string) => {
+          const label = canonArea(a)?.label || a;
+          return String(label).toLowerCase().includes(q);
+        });
+        const trigMatch = (ep.triggers || []).some((t: any) =>
+          triggerDisplay(t).toLowerCase().includes(q)
+        );
+        return notesMatch || areaMatch || trigMatch;
+      })
+      .sort((a, b) => {
+        const ta = new Date(a.datetime).getTime();
+        const tb = new Date(b.datetime).getTime();
+        const sa = Number(a.severityLevel || a.severity || 0);
+        const sb = Number(b.severityLevel || b.severity || 0);
+        if (sortBy === "oldest") return ta - tb;
+        if (sortBy === "severity-high") return sb - sa || tb - ta;
+        if (sortBy === "severity-low") return sa - sb || tb - ta;
+        return tb - ta;
+      });
+  }, [episodes, searchTerm, filterMode, sortBy]);
+
+  // Group chronologically by month when sorted by date
+  const grouped = useMemo(() => {
+    if (sortBy === "severity-high" || sortBy === "severity-low") {
+      return [{ label: "Sorted by Severity", items: filteredEpisodes }];
+    }
+    const map = new Map<string, any[]>();
+    for (const ep of filteredEpisodes) {
+      const dt = new Date(ep.datetime);
+      const label = format(dt, "MMMM yyyy");
+      if (!map.has(label)) map.set(label, []);
+      map.get(label)!.push(ep);
+    }
+    return Array.from(map.entries()).map(([label, items]) => ({ label, items }));
+  }, [filteredEpisodes, sortBy]);
+
+  const shellStyle = {
+    background:
+      "radial-gradient(55% 40% at 50% 0%, rgba(109, 40, 217, 0.14) 0%, transparent 72%), radial-gradient(40% 35% at 90% 80%, rgba(20, 184, 166, 0.08) 0%, transparent 70%), #050A14",
   };
 
-  const getSeverityLabel = (level: SeverityLevel) => {
-    const labels = {
-      1: "Mild",
-      2: "Moderate", 
-      3: "Medium",
-      4: "Severe",
-      5: "Extreme"
-    };
-    return labels[level] || "Medium";
-  };
-
-  const filteredAndSortedEpisodes = episodes
-    .filter(episode => matchesHistoryFilters(episode, searchTerm, severityFilter))
-    .sort((a, b) => {
-      switch (sortBy) {
-        case "oldest":
-          return a.datetime.getTime() - b.datetime.getTime();
-        case "severity-high":
-          return b.severityLevel - a.severityLevel;
-        case "severity-low":
-          return a.severityLevel - b.severityLevel;
-        default: // newest
-          return b.datetime.getTime() - a.datetime.getTime();
-      }
-    });
-
-  if (loading) {
+  if (!isPreview && loading) {
     return (
-      <AppLayout>
-        <div className="space-y-4 px-4 sm:px-6 max-w-6xl mx-auto">
-          <h1 className="text-2xl sm:text-3xl font-bold">Episode History</h1>
-          <div className="grid gap-3 sm:gap-4">
-            {Array.from({ length: 5 }).map((_, i) => (
-              <div key={i} className="h-24 sm:h-32 animate-pulse bg-muted rounded-lg" />
-            ))}
-          </div>
-        </div>
-      </AppLayout>
-    );
-  }
-
-  if (error) {
-    return (
-      <AppLayout>
-        <div className="space-y-4 px-4 sm:px-6 max-w-6xl mx-auto">
-          <h1 className="text-2xl sm:text-3xl font-bold">Episode History</h1>
-          <div className="text-center py-8 sm:py-12">
-            <div className="space-y-4">
-              <h3 className="text-lg sm:text-xl font-medium text-destructive">Unable to load episodes</h3>
-              <p className="text-sm sm:text-base text-muted-foreground px-4">{error}</p>
-              <Button onClick={refetch} className="w-full sm:w-auto">
-                Try Again
-              </Button>
+      <PageTransition>
+        <div className="min-h-[100dvh] w-full text-white" style={shellStyle}>
+          <div className="w-full max-w-5xl mx-auto px-4 sm:px-6 lg:px-8 pt-6 pb-28 space-y-4">
+            <h1 className="text-2xl font-bold tracking-tight">Episode History</h1>
+            <div className="grid grid-cols-1 lg:grid-cols-2 gap-3.5">
+              {Array.from({ length: 6 }).map((_, i) => (
+                <div key={i} className="h-32 animate-pulse rounded-2xl bg-[#0B1324] border border-white/[0.06]" />
+              ))}
             </div>
           </div>
         </div>
-      </AppLayout>
+      </PageTransition>
+    );
+  }
+
+  if (!isPreview && error) {
+    return (
+      <PageTransition>
+        <div className="min-h-[100dvh] w-full text-white" style={shellStyle}>
+          <div className="w-full max-w-5xl mx-auto px-4 sm:px-6 lg:px-8 pt-10 pb-28">
+            <div className="rounded-2xl bg-[#0B1324] border border-rose-500/30 p-8 text-center space-y-4">
+              <h2 className="text-lg font-bold text-rose-300">Unable to load episodes</h2>
+              <p className="text-sm text-slate-400">{error}</p>
+              <button
+                onClick={refetch}
+                className="inline-flex items-center justify-center px-5 py-2.5 rounded-xl bg-teal-400 text-[#051114] text-sm font-bold"
+              >
+                Try Again
+              </button>
+            </div>
+          </div>
+        </div>
+      </PageTransition>
     );
   }
 
   return (
-    <AppLayout>
-      <div className="space-y-4 sm:space-y-6 px-4 sm:px-6 max-w-6xl mx-auto">
-        <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-4">
-          <h1 className="text-2xl sm:text-3xl font-bold">Episode History</h1>
-          <Button onClick={() => navigate("/log-episode")} className="w-full sm:w-auto">
-            Log New Episode
-          </Button>
-        </div>
-
-        <Card>
-          <CardHeader className="pb-4">
-            <CardTitle className="flex items-center gap-2 text-lg">
-              <Filter className="h-4 w-4 sm:h-5 sm:w-5" />
-              Filter & Search
-            </CardTitle>
-            <CardDescription className="text-sm">
-              Find specific episodes using the filters below
-            </CardDescription>
-          </CardHeader>
-          <CardContent className="pt-0">
-            <div className="flex flex-col space-y-3 sm:space-y-4 lg:flex-row lg:space-x-4 lg:space-y-0">
-              <div className="flex-1">
-                <div className="relative">
-                  <Search className="absolute left-3 top-1/2 transform -translate-y-1/2 h-4 w-4 text-muted-foreground" />
-                  <Input
-                    placeholder="Search episodes..."
-                    value={searchTerm}
-                    onChange={(e) => setSearchTerm(e.target.value)}
-                    className="pl-10 w-full"
-                  />
-                </div>
-              </div>
-              <div className="flex flex-col sm:flex-row gap-3 sm:gap-4">
-                <Select value={severityFilter} onValueChange={setSeverityFilter}>
-                  <SelectTrigger className="w-full sm:w-[180px]">
-                    <SelectValue placeholder="Severity Level" />
-                  </SelectTrigger>
-                  <SelectContent>
-                    <SelectItem value="all">All Severities</SelectItem>
-                    <SelectItem value="dry">Dry Days</SelectItem>
-                    <SelectItem value="1">Mild (1)</SelectItem>
-                    <SelectItem value="2">Moderate (2)</SelectItem>
-                    <SelectItem value="3">Medium (3)</SelectItem>
-                    <SelectItem value="4">Severe (4)</SelectItem>
-                    <SelectItem value="5">Extreme (5)</SelectItem>
-                  </SelectContent>
-                </Select>
-                <Select value={sortBy} onValueChange={setSortBy}>
-                  <SelectTrigger className="w-full sm:w-[180px]">
-                    <SelectValue placeholder="Sort By" />
-                  </SelectTrigger>
-                  <SelectContent>
-                    <SelectItem value="newest">Newest First</SelectItem>
-                    <SelectItem value="oldest">Oldest First</SelectItem>
-                    <SelectItem value="severity-high">Highest Severity</SelectItem>
-                    <SelectItem value="severity-low">Lowest Severity</SelectItem>
-                  </SelectContent>
-                </Select>
+    <PageTransition>
+      <div className="min-h-[100dvh] w-full max-w-[100vw] overflow-x-hidden text-white" style={shellStyle}>
+        <div className="w-full max-w-5xl mx-auto px-4 sm:px-6 lg:px-8 pt-5 pb-28 lg:py-8 space-y-5">
+          {/* Header */}
+          <header className="flex items-center justify-between gap-3">
+            <div className="flex items-center gap-3 min-w-0">
+              <button
+                onClick={() => (window.history.length > 2 ? navigate(-1) : navigate("/home"))}
+                aria-label="Go back"
+                className="w-10 h-10 rounded-xl bg-white/[0.04] hover:bg-white/[0.08] border border-white/[0.08] flex items-center justify-center transition-colors shrink-0"
+              >
+                <ChevronLeft className="w-5 h-5 text-slate-300" />
+              </button>
+              <div className="min-w-0">
+                <h1 className="text-[19px] lg:text-2xl font-bold tracking-tight text-white leading-tight truncate">
+                  Episode History
+                </h1>
+                <p className="text-[12px] lg:text-[13px] text-slate-400 leading-snug truncate">
+                  Your logged flares, triggers & dry days
+                </p>
               </div>
             </div>
-          </CardContent>
-        </Card>
 
-        <div className="space-y-3 sm:space-y-4">
-          {filteredAndSortedEpisodes.length === 0 ? (
-            <Card className="text-center py-8 sm:py-12">
-              <CardContent>
-                <Calendar className="h-10 w-10 sm:h-12 sm:w-12 mx-auto text-muted-foreground mb-4" />
-                <h3 className="text-base sm:text-lg font-medium mb-2">No Episodes Found</h3>
-                <p className="text-sm text-muted-foreground mb-4 px-4">
-                  {episodes.length === 0 
-                    ? "You haven't logged any episodes yet. Start by logging your first episode!"
-                    : "No episodes match your current filters. Try adjusting your search criteria."
-                  }
+            <button
+              onClick={() => navigate("/log-episode")}
+              className="inline-flex items-center gap-1.5 px-3.5 py-2.5 rounded-xl bg-teal-400 hover:bg-teal-300 active:scale-[0.99] text-[#051114] text-xs sm:text-[13px] font-bold transition-all shadow-[0_8px_24px_rgba(45,212,191,0.18)] shrink-0"
+            >
+              <Plus className="w-4 h-4 stroke-[2.5]" />
+              <span>Log Episode</span>
+            </button>
+          </header>
+
+          {isPreview && (
+            <div className="inline-flex items-center gap-1.5 px-3 py-1 rounded-full bg-white/[0.04] border border-white/[0.08] text-[10px] font-semibold uppercase tracking-[0.08em] text-teal-300">
+              <span className="w-1.5 h-1.5 rounded-full bg-teal-400" />
+              Sample preview · {episodes.length} entries
+            </div>
+          )}
+
+          {/* 4-stat Summary Strip */}
+          {episodes.length > 0 && (
+            <section className="grid grid-cols-2 sm:grid-cols-4 gap-2.5 lg:gap-3.5">
+              <div className="rounded-2xl bg-[#0B1324] border border-white/[0.08] p-3.5 lg:p-4">
+                <p className="text-[10px] font-semibold uppercase tracking-[0.12em] text-slate-400">
+                  Total Logs
                 </p>
-                <Button onClick={() => navigate("/log-episode")} className="w-full sm:w-auto">
-                  Log Your First Episode
-                </Button>
-              </CardContent>
-            </Card>
-          ) : (
-            filteredAndSortedEpisodes.map((episode) => (
-              <Card 
-                key={episode.id} 
-                className="hover:shadow-md transition-shadow cursor-pointer" 
-                onClick={() => navigate(`/episode/${episode.id}`)}
+                <p className="text-[22px] lg:text-[26px] font-bold tabular-nums text-white mt-1 leading-none">
+                  {stats.total}
+                </p>
+                <p className="text-[10px] text-slate-500 mt-1">All entries</p>
+              </div>
+              <div className="rounded-2xl bg-[#0B1324] border border-white/[0.08] p-3.5 lg:p-4">
+                <p className="text-[10px] font-semibold uppercase tracking-[0.12em] text-slate-400">
+                  Flare-Ups
+                </p>
+                <p className="text-[22px] lg:text-[26px] font-bold tabular-nums text-amber-400 mt-1 leading-none">
+                  {stats.flares}
+                </p>
+                <p className="text-[10px] text-slate-500 mt-1">Logged episodes</p>
+              </div>
+              <div className="rounded-2xl bg-[#0B1324] border border-white/[0.08] p-3.5 lg:p-4">
+                <p className="text-[10px] font-semibold uppercase tracking-[0.12em] text-slate-400">
+                  Dry Days
+                </p>
+                <p className="text-[22px] lg:text-[26px] font-bold tabular-nums text-teal-300 mt-1 leading-none">
+                  {stats.dryDays}
+                </p>
+                <p className="text-[10px] text-slate-500 mt-1">Calm wins</p>
+              </div>
+              <div className="rounded-2xl bg-[#0B1324] border border-white/[0.08] p-3.5 lg:p-4">
+                <p className="text-[10px] font-semibold uppercase tracking-[0.12em] text-slate-400">
+                  Avg HDSS
+                </p>
+                <p className="text-[22px] lg:text-[26px] font-bold tabular-nums text-violet-300 mt-1 leading-none">
+                  {stats.avgHdss != null ? stats.avgHdss.toFixed(1) : "—"}
+                </p>
+                <p className="text-[10px] text-slate-500 mt-1">Out of 4.0</p>
+              </div>
+            </section>
+          )}
+
+          {/* Search, Filter Pills & Sort Bar */}
+          <section className="rounded-2xl bg-[#0B1324] border border-white/[0.08] p-3.5 lg:p-4 space-y-3">
+            <div className="flex flex-col sm:flex-row gap-2.5">
+              <div className="relative flex-1">
+                <Search className="absolute left-3 top-1/2 -translate-y-1/2 w-4 h-4 text-slate-500" />
+                <input
+                  type="text"
+                  placeholder="Search body area, trigger, or note..."
+                  value={searchTerm}
+                  onChange={(e) => setSearchTerm(e.target.value)}
+                  className="w-full h-10 pl-9 pr-3 rounded-xl bg-white/[0.04] border border-white/[0.08] text-[13px] text-white placeholder:text-slate-500 focus:outline-none focus:border-teal-400/50 transition-colors"
+                />
+              </div>
+
+              <div className="relative sm:w-44 shrink-0">
+                <SlidersHorizontal className="absolute left-3 top-1/2 -translate-y-1/2 w-3.5 h-3.5 text-slate-500 pointer-events-none" />
+                <select
+                  value={sortBy}
+                  onChange={(e) => setSortBy(e.target.value as SortMode)}
+                  aria-label="Sort episodes"
+                  className="w-full h-10 pl-8 pr-3 rounded-xl bg-white/[0.04] border border-white/[0.08] text-[12px] font-medium text-slate-200 focus:outline-none focus:border-teal-400/50 appearance-none cursor-pointer"
+                >
+                  <option value="newest" className="bg-[#0B1324] text-white">Newest first</option>
+                  <option value="oldest" className="bg-[#0B1324] text-white">Oldest first</option>
+                  <option value="severity-high" className="bg-[#0B1324] text-white">Highest HDSS</option>
+                  <option value="severity-low" className="bg-[#0B1324] text-white">Lowest HDSS</option>
+                </select>
+              </div>
+            </div>
+
+            <div className="flex items-center gap-2 overflow-x-auto pb-0.5">
+              {(
+                [
+                  { id: "all", label: "All Logs" },
+                  { id: "flares", label: "Flare-Ups" },
+                  { id: "dry", label: "Dry Days" },
+                  { id: "severe", label: "HDSS 3–4" },
+                ] as { id: FilterMode; label: string }[]
+              ).map((f) => (
+                <button
+                  key={f.id}
+                  onClick={() => setFilterMode(f.id)}
+                  className={`px-3 py-1.5 rounded-lg text-[11px] font-semibold whitespace-nowrap border transition-all ${
+                    filterMode === f.id
+                      ? "bg-teal-400/15 border-teal-400/40 text-teal-300"
+                      : "bg-white/[0.03] border-white/[0.06] text-slate-400 hover:text-slate-200"
+                  }`}
+                >
+                  {f.label}
+                </button>
+              ))}
+            </div>
+          </section>
+
+          {/* Episode List / Empty State */}
+          {filteredEpisodes.length === 0 ? (
+            <div className="rounded-2xl bg-[#0B1324] border border-white/[0.08] p-10 text-center space-y-4">
+              <div className="w-14 h-14 mx-auto rounded-2xl bg-violet-500/10 border border-violet-400/20 flex items-center justify-center">
+                <Calendar className="w-7 h-7 text-violet-300" />
+              </div>
+              <div className="space-y-1.5">
+                <h2 className="text-base font-semibold text-white">No matching entries</h2>
+                <p className="text-[13px] text-slate-400 max-w-xs mx-auto leading-relaxed">
+                  {episodes.length === 0
+                    ? "Start logging flares or dry days to uncover your personal triggers and unlock your clinical report."
+                    : "Try clearing your search or choosing a different filter above."}
+                </p>
+              </div>
+              <button
+                onClick={() => navigate("/log-episode")}
+                className="inline-flex items-center gap-2 px-5 py-2.5 rounded-xl bg-teal-400 hover:bg-teal-300 text-[#051114] text-[13px] font-bold transition-colors"
               >
-                <CardContent className="p-4 sm:p-6">
-                  <div className="flex items-center justify-between gap-4">
-                    <div className="flex-1 min-w-0">
-                      <div className="flex flex-col sm:flex-row sm:items-center gap-2 sm:gap-3 mb-2">
-                        <h3 className="font-medium text-sm sm:text-base truncate">
-                          {format(episode.datetime, "EEEE, MMMM d, yyyy")}
-                        </h3>
-                        <div className="flex items-center gap-2 flex-wrap">
-                          {episode.is_dry_day ? (
-                            <Badge className="bg-green-100 text-green-800 border-green-200 text-xs shadow-sm">
-                              ✨ Dry Day
-                            </Badge>
-                          ) : (
-                            <Badge className={`${getSeverityColor(episode.severityLevel)} text-xs`}>
-                              {getSeverityLabel(episode.severityLevel)}
-                            </Badge>
-                          )}
-                          <span className="text-xs sm:text-sm text-muted-foreground">
-                            {format(episode.datetime, "h:mm a")}
-                          </span>
-                        </div>
-                      </div>
-                      
-                      <div className="flex flex-wrap gap-1 sm:gap-2 mb-2">
-                        {Array.from(new Set(episode.bodyAreas.map(a => canonArea(a)?.label).filter(Boolean))).slice(0, 3).map((areaLabel) => (
-                          <Badge key={areaLabel as string} variant="secondary" className="text-xs">
-                            {areaLabel as string}
-                          </Badge>
-                        ))}
-                        {Array.from(new Set(episode.bodyAreas.map(a => canonArea(a)?.label).filter(Boolean))).length > 3 && (
-                          <Badge variant="secondary" className="text-xs">
-                            +{Array.from(new Set(episode.bodyAreas.map(a => canonArea(a)?.label).filter(Boolean))).length - 3} more
-                          </Badge>
-                        )}
-                      </div>
-
-                      {episode.notes && (
-                        <p className="text-xs sm:text-sm text-muted-foreground truncate">
-                          {episode.notes}
-                        </p>
-                      )}
-                    </div>
-
-                    <div className="flex items-center gap-2 shrink-0">
-                      <AlertDialog>
-                        <AlertDialogTrigger asChild>
-                          <Button
-                            variant="ghost"
-                            size="icon"
-                            className="h-8 w-8 text-muted-foreground hover:text-destructive hover:bg-destructive/10"
-                            onClick={(e) => e.stopPropagation()}
-                          >
-                            <Trash2 className="h-4 w-4" />
-                          </Button>
-                        </AlertDialogTrigger>
-                        <AlertDialogContent className="rounded-3xl">
-                          <AlertDialogHeader>
-                            <AlertDialogTitle>Delete Episode?</AlertDialogTitle>
-                            <AlertDialogDescription>
-                              This action cannot be undone. This will permanently delete the episode record.
-                            </AlertDialogDescription>
-                          </AlertDialogHeader>
-                          <AlertDialogFooter>
-                            <AlertDialogCancel className="rounded-xl">Cancel</AlertDialogCancel>
-                            <AlertDialogAction
-                              className="bg-destructive text-destructive-foreground hover:bg-destructive/90 rounded-xl"
-                              onClick={async (e) => {
-                                e.stopPropagation();
-                                const { error: deleteError } = await deleteEpisode(episode.id);
-                                toast(deleteError
-                                  ? { title: "Could not delete this record", description: "It is still in your history. Please try again.", variant: "destructive" }
-                                  : { title: "Record deleted", description: "Analytics, Care Guide and your report now use the updated history." });
-                              }}
-                            >
-                              Delete
-                            </AlertDialogAction>
-                          </AlertDialogFooter>
-                        </AlertDialogContent>
-                      </AlertDialog>
-
-                      <ChevronRight className="h-4 w-4 sm:h-5 sm:w-5 text-muted-foreground" />
-                    </div>
+                <Plus className="w-4 h-4 stroke-[2.5]" />
+                Log Your First Episode
+              </button>
+            </div>
+          ) : (
+            <div className="space-y-6">
+              {grouped.map((group) => (
+                <section key={group.label} className="space-y-3">
+                  <div className="flex items-center justify-between px-1">
+                    <h2 className="text-[11px] font-bold uppercase tracking-[0.14em] text-slate-400">
+                      {group.label}
+                    </h2>
+                    <span className="text-[11px] text-slate-500 tabular-nums">
+                      {group.items.length} {group.items.length === 1 ? "entry" : "entries"}
+                    </span>
                   </div>
-                </CardContent>
-              </Card>
-            ))
+
+                  <div className="grid grid-cols-1 lg:grid-cols-2 gap-3 lg:gap-4">
+                    {group.items.map((ep) => {
+                      const dt = new Date(ep.datetime);
+                      const isDry = Boolean(ep.is_dry_day);
+                      const sev = Math.min(4, Math.max(1, Number(ep.severityLevel || ep.severity || 1)));
+                      const meta = HDSS_META[sev] || HDSS_META[2];
+                      const areaLabels = Array.from(
+                        new Set(
+                          (ep.bodyAreas || ep.body_areas || [])
+                            .map((a: string) => canonArea(a)?.label || a)
+                            .filter(Boolean)
+                        )
+                      ) as string[];
+                      const triggerLabels = Array.from(
+                        new Set((ep.triggers || []).map(triggerDisplay).filter(Boolean))
+                      ) as string[];
+
+                      return (
+                        <article
+                          key={ep.id}
+                          onClick={() => {
+                            if (!isPreview) navigate(`/episode/${ep.id}`);
+                          }}
+                          className={`group relative overflow-hidden rounded-2xl bg-[#0B1324] border border-white/[0.08] p-4 transition-all ${
+                            isPreview
+                              ? ""
+                              : "cursor-pointer hover:border-white/[0.16] hover:bg-[#0E1830]"
+                          }`}
+                        >
+                          {/* Subtle left accent bar */}
+                          <span
+                            className="absolute left-0 top-0 bottom-0 w-1"
+                            style={{ background: isDry ? "#2DD4BF" : meta.bar }}
+                          />
+
+                          <div className="pl-2 space-y-3">
+                            {/* Top Row: Date + Time + Severity Pill */}
+                            <div className="flex items-start justify-between gap-2.5">
+                              <div className="min-w-0">
+                                <h3 className="text-[14px] font-bold text-white leading-snug truncate">
+                                  {format(dt, "EEE, MMM d, yyyy")}
+                                </h3>
+                                <p className="inline-flex items-center gap-1 text-[11px] text-slate-400 mt-0.5">
+                                  <Clock className="w-3 h-3 text-slate-500" />
+                                  {format(dt, "h:mm a")}
+                                </p>
+                              </div>
+
+                              {isDry ? (
+                                <span className="inline-flex items-center gap-1 px-2.5 py-1 rounded-full text-[10px] font-bold uppercase tracking-[0.06em] shrink-0 border whitespace-nowrap text-teal-300 bg-teal-400/10 border-teal-400/30">
+                                  <Sparkles className="w-3 h-3" />
+                                  Dry Day
+                                </span>
+                              ) : (
+                                <span
+                                  className="inline-flex items-center px-2.5 py-1 rounded-full text-[10px] font-bold uppercase tracking-[0.06em] shrink-0 border whitespace-nowrap"
+                                  style={{ color: meta.color, background: meta.bg, borderColor: meta.border }}
+                                >
+                                  {meta.label}
+                                </span>
+                              )}
+                            </div>
+
+                            {/* Areas & Triggers (subtle compact metadata rows) */}
+                            {!isDry && (areaLabels.length > 0 || triggerLabels.length > 0) && (
+                              <div className="space-y-1.5 text-[12px]">
+                                {areaLabels.length > 0 && (
+                                  <div className="flex items-center gap-1.5 text-slate-300">
+                                    <MapPin className="w-3.5 h-3.5 text-violet-400 shrink-0" />
+                                    <span className="truncate">
+                                      {areaLabels.slice(0, 3).join(", ")}
+                                      {areaLabels.length > 3 ? ` +${areaLabels.length - 3}` : ""}
+                                    </span>
+                                  </div>
+                                )}
+                                {triggerLabels.length > 0 && (
+                                  <div className="flex items-center gap-1.5 text-slate-400">
+                                    <Zap className="w-3.5 h-3.5 text-amber-400 shrink-0" />
+                                    <span className="truncate">
+                                      {triggerLabels.slice(0, 2).join(" · ")}
+                                      {triggerLabels.length > 2 ? ` +${triggerLabels.length - 2}` : ""}
+                                    </span>
+                                  </div>
+                                )}
+                              </div>
+                            )}
+
+                            {ep.notes && (
+                              <p className="text-[12px] text-slate-400 leading-relaxed line-clamp-2">
+                                {ep.notes}
+                              </p>
+                            )}
+
+                            {/* Footer Row */}
+                            {!isPreview && (
+                              <div className="flex items-center justify-between pt-1 border-t border-white/[0.06]">
+                                <AlertDialog>
+                                  <AlertDialogTrigger asChild>
+                                    <button
+                                      onClick={(e) => e.stopPropagation()}
+                                      className="inline-flex items-center gap-1 text-[11px] text-slate-500 hover:text-rose-400 transition-colors"
+                                    >
+                                      <Trash2 className="w-3.5 h-3.5" />
+                                      Delete
+                                    </button>
+                                  </AlertDialogTrigger>
+                                  <AlertDialogContent className="rounded-2xl bg-[#0B1324] border border-white/[0.10] text-white">
+                                    <AlertDialogHeader>
+                                      <AlertDialogTitle className="text-white">Delete this entry?</AlertDialogTitle>
+                                      <AlertDialogDescription className="text-slate-400">
+                                        This action cannot be undone and will permanently remove this record from your history.
+                                      </AlertDialogDescription>
+                                    </AlertDialogHeader>
+                                    <AlertDialogFooter>
+                                      <AlertDialogCancel className="rounded-xl bg-white/[0.06] border-white/[0.10] text-slate-200 hover:bg-white/[0.10]">
+                                        Cancel
+                                      </AlertDialogCancel>
+                                      <AlertDialogAction
+                                        className="rounded-xl bg-rose-500 hover:bg-rose-600 text-white"
+                                        onClick={async (e) => {
+                                          e.stopPropagation();
+                                          const { error: deleteError } = await deleteEpisode(ep.id);
+                                          toast(deleteError
+                                            ? { title: "Could not delete this record", description: "It is still in your history. Please try again.", variant: "destructive" }
+                                            : { title: "Record deleted", description: "Analytics, Care Guide and your report now use the updated history." });
+                                        }}
+                                      >
+                                        Delete
+                                      </AlertDialogAction>
+                                    </AlertDialogFooter>
+                                  </AlertDialogContent>
+                                </AlertDialog>
+
+                                <span className="inline-flex items-center gap-0.5 text-[11px] font-medium text-teal-300 group-hover:translate-x-0.5 transition-transform">
+                                  View details <ChevronRight className="w-3.5 h-3.5" />
+                                </span>
+                              </div>
+                            )}
+                          </div>
+                        </article>
+                      );
+                    })}
+                  </div>
+                </section>
+              ))}
+            </div>
           )}
         </div>
       </div>
-    </AppLayout>
+    </PageTransition>
   );
-};
-
-export default History;
+}

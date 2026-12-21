@@ -316,9 +316,9 @@ const WarriorLaunchpad = () => {
       const msg = FIRST_TIMER_ONBOARDING_MESSAGES[index];
       return { icon: msg.icon, text: msg.text.replace("{firstName || 'Warrior'}", (profile as any)?.first_name || 'Warrior') };
     }
-    if (sweatRisk && bannerWeather && !bannerWeather.isSimulated) return riskBannerTip(sweatRisk, bannerWeather?.temperature, bannerWeather?.humidity, riskTipStep);
+    if (sweatRisk && bannerWeather && !bannerWeather.isSimulated) return riskBannerTip(sweatRisk, bannerWeather?.temperature, bannerWeather?.humidity, riskTipStep, bannerWeather?.uvIndex);
     return { icon: "💡", text: rawWarriorInsight.message };
-  }, [riskTipStep, sweatRisk, bannerWeather?.isSimulated, bannerWeather?.temperature, bannerWeather?.humidity, rawWarriorInsight.message, episodes.length, (profile as any)?.first_name]);
+  }, [riskTipStep, sweatRisk, bannerWeather?.isSimulated, bannerWeather?.temperature, bannerWeather?.humidity, bannerWeather?.uvIndex, rawWarriorInsight.message, episodes.length, (profile as any)?.first_name]);
 
   const tip = COMMUNITY_TIPS[tipIndex];
 

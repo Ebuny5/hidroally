@@ -1,5 +1,5 @@
 import { supabase } from '@/integrations/supabase/client';
-import { calculateSweatRisk, shouldTriggerAlert } from '@/utils/sweatRiskCalculator';
+import { calculateSweatRisk, shouldTriggerAlert, climateAlertCopy, climateAlertStep } from '@/utils/sweatRiskCalculator';
 import { notificationManager } from './NotificationManager';
 
 const WEATHER_REFRESH_INTERVAL = 15 * 60 * 1000; // 15 minutes
@@ -122,8 +122,7 @@ class ClimateAlertService {
       notificationManager.send({
         channel: 'climate',
         kind: risk.level as any,
-        title: `HidroAlly Alert — ${risk.message}`,
-        body: `${risk.description} (RealFeel ${rf.toFixed(1)}°C, Humidity ${weatherData.humidity.toFixed(0)}%, UV ${uvLabel})`,
+        ...climateAlertCopy(risk, { ...weatherData, realFeel: rf }, climateAlertStep()),
         dedupKey: `climate:${risk.level}:${new Date().toISOString().slice(0, 13)}`,
         url: '/climate',
         toastVariant: risk.level === 'extreme' || risk.level === 'high' ? 'destructive' : 'default',
