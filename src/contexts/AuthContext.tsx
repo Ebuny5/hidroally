@@ -1,5 +1,6 @@
 
 import React, { createContext, useContext, useEffect, useState } from 'react';
+import { markReturningDevice } from '@/utils/entryRoute';
 import { User, Session } from '@supabase/supabase-js';
 import { supabase } from '@/integrations/supabase/client';
 
@@ -70,6 +71,8 @@ export const AuthProvider: React.FC<{ children: React.ReactNode }> = ({ children
         if (!mounted) return;
 
         console.log('Auth state changed:', event, session?.user?.id);
+        // Returning users skip the marketing page next time, even after signing out.
+        if (session?.user) markReturningDevice();
         
         // For OAuth callbacks (SIGNED_IN with session), ensure we update state
         if (event === 'SIGNED_IN' && session) {

@@ -3,7 +3,7 @@ import { useNavigate } from "react-router-dom";
 import { useAuth } from "@/contexts/AuthContext";
 import { Play, X } from "lucide-react";
 import { Capacitor } from "@capacitor/core";
-import { entryDecision } from "@/utils/entryRoute";
+import { entryDecision, isReturningDevice } from "@/utils/entryRoute";
 
 
 const HidroAllyLanding = () => {
@@ -22,7 +22,9 @@ const HidroAllyLanding = () => {
 
   // The installed app never shows this marketing page: Home or sign-in instead.
   const isNative = Capacitor.isNativePlatform();
-  const entry = entryDecision({ native: isNative, loading, signedIn: !!user });
+  // Someone who has signed in on this device before skips it too.
+  const returning = isReturningDevice();
+  const entry = entryDecision({ native: isNative, loading, signedIn: !!user, returning });
 
   useEffect(() => {
     if (entry === '/home' || entry === '/login') {
@@ -1366,7 +1368,7 @@ const HidroAllyLanding = () => {
     }
   `;
 
-  if (isNative) return <div className="auth-lilac-page min-h-screen" />;
+  if (isNative || entry !== 'landing') return <div className="auth-lilac-page min-h-screen" />;
 
   return (
     <div className="w-full max-w-[100vw] overflow-x-hidden relative">

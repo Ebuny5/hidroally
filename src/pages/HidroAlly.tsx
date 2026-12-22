@@ -2,7 +2,7 @@ import { useState, useRef, useEffect, useCallback, useMemo } from 'react';
 import { useSearchParams, useNavigate } from 'react-router-dom';
 import PageTransition from '@/components/layout/PageTransition';
 import { Send, Sparkles, Loader2, Copy, Check, Mic, MicOff,
-  Trash2, Volume2, VolumeX, FileText, ChevronRight, ChevronLeft,
+  Trash2, Volume2, VolumeX, ChevronRight, ChevronLeft,
   Zap, AlertTriangle, PenSquare, History, ImagePlus, X,
   Square, Settings2 } from 'lucide-react';
 import { useAuth } from '@/contexts/AuthContext';
@@ -201,23 +201,6 @@ const MessageBubble = ({
                 ? <VolumeX className="h-3.5 w-3.5 text-teal-400" />
                 : <Volume2 className="h-3.5 w-3.5 text-white/30 hover:text-white/60" />}
             </button>
-            {isReport && (
-              <button
-                onClick={() => {
-                  const blob = new Blob([message.content], { type: 'text/plain' });
-                  const url  = URL.createObjectURL(blob);
-                  const a    = document.createElement('a');
-                  a.href = url;
-                  a.download = `sweatsmart-warrior-report-${format(new Date(), 'yyyy-MM-dd')}.txt`;
-                  a.click();
-                  URL.revokeObjectURL(url);
-                  toast.success('Warrior Report downloaded');
-                }}
-                className="flex items-center gap-1 px-2.5 py-1 rounded-lg text-[10px] font-bold text-teal-300 border border-teal-500/40 hover:bg-teal-500/20 transition-colors ml-1"
-              >
-                <FileText className="h-3 w-3" /> Download Report
-              </button>
-            )}
           </div>
         )}
       </div>
@@ -1154,14 +1137,6 @@ const HidroAlly = () => {
             >
               <History className="h-4 w-4" />
             </button>
-            {dashboardAnalytics && (
-              <button
-                onClick={generatePDFReport}
-                className="flex items-center gap-1.5 px-3 py-1.5 rounded-lg text-[11px] font-bold text-teal-300 border border-teal-500/40 hover:bg-teal-500/20 transition-colors"
-              >
-                <FileText className="h-3.5 w-3.5" /> Report
-              </button>
-            )}
           </div>
         </div>
 

@@ -250,7 +250,8 @@ async function sendFcmPush(
             channel_id: channelId,
             color: '#3A7BD5',
             sound: androidSound,
-            click_action: 'FCM_PLUGIN_ACTIVITY',
+            // No click_action: a tap then opens the app's own launch screen. A name no
+            // screen answers to (the old FCM_PLUGIN_ACTIVITY) made the tap do nothing.
             notification_priority: 'PRIORITY_MAX',
             default_vibrate_timings: true,
           },

@@ -12,7 +12,11 @@ describe('entryDecision', () => {
   it('never shows the marketing page in the installed app while the session loads', () => {
     expect(entryDecision({ native: true, loading: true, signedIn: false })).toBe('wait');
   });
-  it('keeps the marketing page for website visitors', () => {
+  it('sends a signed-out website user who has signed in here before to sign-in, not the marketing page', () => {
+    expect(entryDecision({ native: false, loading: false, signedIn: false, returning: true })).toBe('/login');
+    expect(entryDecision({ native: false, loading: true, signedIn: false, returning: true })).toBe('wait');
+  });
+  it('keeps the marketing page for first-time website visitors', () => {
     expect(entryDecision({ native: false, loading: false, signedIn: false })).toBe('landing');
     expect(entryDecision({ native: false, loading: true, signedIn: false })).toBe('landing');
   });
