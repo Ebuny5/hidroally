@@ -84,8 +84,8 @@ const VerifyEmail = () => {
 
   return (
     <AppLayout isAuthenticated={false}>
-      <div className="flex justify-center items-center min-h-screen bg-background p-4">
-        <div className="bg-card rounded-2xl shadow-md border border-border p-6 sm:p-8 max-w-md w-full text-center">
+      <div className="flex justify-center items-center min-h-[100dvh] w-full auth-lilac-page p-4">
+        <div className="auth-lilac-card rounded-2xl shadow-md border p-6 sm:p-8 max-w-md w-full text-center">
           <div className="mx-auto w-12 h-12 bg-primary/10 text-primary rounded-full flex items-center justify-center mb-4">
             <MailCheck className="w-6 h-6" />
           </div>

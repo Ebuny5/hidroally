@@ -16,7 +16,6 @@ import {
   Heart,
   HelpCircle,
   Mail,
-  ClipboardList,
   Medal,
 } from "lucide-react";
 import { cn } from "@/lib/utils";
@@ -71,11 +70,6 @@ const menuItems = [
     path: "/hidro-ally",
     icon: Sparkles,
     label: "HidroAlly",
-  },
-  {
-    path: "/survey",
-    icon: ClipboardList,
-    label: "Survey",
   },
   {
     path: "/feedback",

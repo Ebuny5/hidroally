@@ -17,7 +17,6 @@ import {
   Heart,
   HelpCircle,
   Mail,
-  ClipboardList,
   Medal,
 } from "lucide-react";
 import { cn } from "@/lib/utils";
@@ -68,7 +67,6 @@ const moreItems = [
   { path: "/specialist-radar", icon: MapPin,       label: "Specialist", },
   { path: "/hidro-ally",     icon: Sparkles,         label: "HidroAlly", },
   { path: "/history",      icon: History,          label: "History", },
-  { path: "/survey",       icon: ClipboardList,    label: "Survey", },
   { path: "/feedback",     icon: Heart,            label: "Feedback", },
   { path: "/faqs",         icon: HelpCircle,       label: "FAQs", },
   { path: "/contact",      icon: Mail,             label: "Contact", },

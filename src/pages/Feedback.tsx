@@ -23,7 +23,7 @@ import {
 import AppLayout from "@/components/layout/AppLayout";
 
 const SUPPORT_EMAIL = "support@hidroally.com";
-const GOOGLE_SURVEY_URL =
+const FEEDBACK_FORM_URL =
   "https://docs.google.com/forms/d/e/1FAIpQLSfHBkUOMxFhB03UyfpnrEQk5VlszVUFN2n-TqjRwJ1ehqSeTw/viewform?fbzx=7815900527824722421";
 
 type FeedbackTopicId = "idea" | "bug" | "design" | "alerts" | "love";
@@ -172,7 +172,7 @@ const Feedback = () => {
         >
           <div className="max-w-6xl mx-auto px-5 sm:px-8 lg:px-10 pt-8 pb-10 lg:py-12">
             <div className="grid grid-cols-1 lg:grid-cols-12 gap-7 items-end">
-              <div className="lg:col-span-8 space-y-3.5">
+              <div className="lg:col-span-12 space-y-3.5">
                 <p className="text-xs font-semibold tracking-wide text-rose-100">
                   Shape HidroAlly Together
                   <span className="mx-2 opacity-60">·</span>
@@ -182,21 +182,9 @@ const Feedback = () => {
                   Share Your Feedback
                 </h1>
                 <p className="text-sm sm:text-base text-rose-50/95 leading-relaxed max-w-2xl">
-                  Every improvement inside HidroAlly — from clearer weather alerts to dermatologist
-                  reports — starts with honest feedback from people living with hyperhidrosis.
+                  HidroAlly grows through honest feedback from people living with hyperhidrosis.
+                  Tell us what works, what doesn't, and what you need next.
                 </p>
-              </div>
-
-              <div className="lg:col-span-4 lg:flex lg:justify-end">
-                <a
-                  href={GOOGLE_SURVEY_URL}
-                  target="_blank"
-                  rel="noopener noreferrer"
-                  className="inline-flex items-center justify-center gap-2 min-h-[46px] px-5 py-2.5 rounded-2xl bg-white text-rose-700 hover:bg-rose-50 text-xs sm:text-sm font-semibold shadow-lg shadow-rose-900/15 transition-colors whitespace-nowrap"
-                >
-                  Open Full Survey Form
-                  <ExternalLink className="w-4 h-4 shrink-0" />
-                </a>
               </div>
             </div>
           </div>
@@ -221,7 +209,7 @@ const Feedback = () => {
                         Your feedback is formatted and ready. Tap below to send it straight to our
                         team at{" "}
                         <span className="font-semibold text-slate-800">{SUPPORT_EMAIL}</span> or
-                        copy it to share in our survey.
+                        copy it to share in our community feedback form.
                       </p>
                     </div>
                   </div>
@@ -445,7 +433,7 @@ const Feedback = () => {
               )}
             </div>
 
-            {/* Right Column: Community Impact + Survey + Support */}
+            {/* Right Column: Community Impact + Feedback Form + Support */}
             <aside className="lg:col-span-4 space-y-4">
               <div
                 className="rounded-3xl p-6 text-white space-y-3"
@@ -456,25 +444,24 @@ const Feedback = () => {
               >
                 <h2 className="text-lg font-bold tracking-tight">Built with warriors, for warriors</h2>
                 <p className="text-xs sm:text-sm text-purple-50/95 leading-relaxed">
-                  Real suggestions from our community directly led to Climate History, smarter
-                  check-in alerts, cleaner dermatologist PDF reports, and clearer HDSS severity
-                  tracking.
+                  HidroAlly began with our founder's own lived experience of hyperhidrosis. Your
+                  feedback keeps it true to what warriors really need.
                 </p>
               </div>
 
               <div className="rounded-2xl bg-white border border-rose-100 p-5 space-y-3">
-                <h3 className="text-sm font-bold text-slate-900">Prefer our quick survey?</h3>
+                <h3 className="text-sm font-bold text-slate-900">Prefer the community form?</h3>
                 <p className="text-xs text-slate-600 leading-relaxed">
-                  You can also submit structured feedback anytime through the official HidroAlly
-                  community Google Form.
+                  You can also share your feedback anytime through the official HidroAlly
+                  community feedback form.
                 </p>
                 <a
-                  href={GOOGLE_SURVEY_URL}
+                  href={FEEDBACK_FORM_URL}
                   target="_blank"
                   rel="noopener noreferrer"
                   className="w-full min-h-[44px] inline-flex items-center justify-center gap-2 px-4 py-2.5 rounded-xl bg-rose-50 hover:bg-rose-100 border border-rose-200 text-rose-800 text-xs sm:text-sm font-semibold transition-colors whitespace-nowrap"
                 >
-                  Open Google Form
+                  Open Feedback Form
                   <ExternalLink className="w-4 h-4 shrink-0" />
                 </a>
               </div>
