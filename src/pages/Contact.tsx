@@ -230,7 +230,7 @@ const Contact = () => {
                       </div>
 
                       <span className="inline-flex items-center gap-1.5 text-xs font-semibold text-teal-700 whitespace-nowrap">
-                        Email this team
+                        Email the team
                         <ArrowUpRight className="w-3.5 h-3.5 transition-transform group-hover:translate-x-0.5 group-hover:-translate-y-0.5" />
                       </span>
                     </a>

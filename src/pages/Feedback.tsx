@@ -444,8 +444,8 @@ const Feedback = () => {
               >
                 <h2 className="text-lg font-bold tracking-tight">Built with warriors, for warriors</h2>
                 <p className="text-xs sm:text-sm text-purple-50/95 leading-relaxed">
-                  HidroAlly began with our founder's own lived experience of hyperhidrosis. Your
-                  feedback keeps it true to what warriors really need.
+                  HidroAlly was born out of our founder's lived experience with hyperhidrosis. Your
+                  feedback keeps us focused on what warriors truly need.
                 </p>
               </div>
 

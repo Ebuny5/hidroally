@@ -22,6 +22,14 @@ describe("dry days match History everywhere", () => {
     expect(vm.dry.total).toBe(3);
   });
 
+  it("keeps report period boundaries inclusive at the start and exclusive at the end", () => {
+    const rows = [dry("first-start", 4, 0), dry("first-end", 10, 23), dry("second-start", 11, 0), dry("second-end", 11, 23)];
+    const report = buildReportContent({ rows, patient: { name: "Test" }, now });
+    expect(report.dryCount).toBe(4);
+    expect(Number(report.timeRows[0][3])).toBe(2);
+    expect(Number(report.timeRows[1][3])).toBe(2);
+  });
+
   it("gives Analytics charts and the doctor's report the same total", () => {
     const chart = buildBuckets(history, "days", now).reduce((sum, b) => sum + b.dry, 0);
     const report = buildReportContent({ rows: history, patient: { name: "Test" }, now });
