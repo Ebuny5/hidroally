@@ -28,6 +28,8 @@ export const TRIGGER_GROUPS = [
     phase: "Phase 1: Environment & Situation",
     desc: "Physical surroundings and thermal changes that amplify eccrine activity",
     colorKey: "sky" as const,
+    customType: "environment",
+    placeholder: "e.g. Humid subway, A/C blast...",
     items: [
       { id: "hot_temperature", label: "Hot Temperature", type: "environment", icon: "🌡️" },
       { id: "humidity", label: "High Humidity", type: "environment", icon: "💧" },
@@ -45,6 +47,8 @@ export const TRIGGER_GROUPS = [
     phase: "Phase 2: Emotional & Cognitive",
     desc: "Psychological and cognitive catalysts that activate the sympathetic fight-or-flight reflex",
     colorKey: "rose" as const,
+    customType: "emotional",
+    placeholder: "e.g. Job interview, Social worry...",
     items: [
       { id: "work_pressure", label: "Work Pressure", type: "emotional", icon: "💼" },
       { id: "fear", label: "Fear", type: "emotional", icon: "😱" },
@@ -62,6 +66,8 @@ export const TRIGGER_GROUPS = [
     phase: "Phase 3: Physical, Dietary & Lifestyle",
     desc: "Locomotion, exertion, stimulants, and gustatory triggers elevating core temperature",
     colorKey: "orange" as const,
+    customType: "physical",
+    placeholder: "e.g. Cycling, Energy drink...",
     items: [
       { id: "dancing", label: "Dancing", type: "physical", icon: "💃" },
       { id: "trekking", label: "Trekking / Walking", type: "physical", icon: "🥾" },
@@ -78,6 +84,8 @@ export const TRIGGER_GROUPS = [
     phase: "Phase 4: Medication, Systemic & Hormonal",
     desc: "Pharmacological and endocrine changes that alter central thermoregulation",
     colorKey: "purple" as const,
+    customType: "medication",
+    placeholder: "e.g. Antidepressant, Thyroid flare...",
     items: [
       { id: "bp_meds", label: "Blood Pressure Medication", type: "medication", icon: "💊" },
       { id: "diabetes_meds", label: "Insulin / Diabetes Medication", type: "medication", icon: "💉" },

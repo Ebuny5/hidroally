@@ -27,7 +27,7 @@ const About = () => {
             </p>
             
             <p>
-              In partnership with the <a href="https://www.beyondsweat.life" target="_blank" rel="noopener noreferrer" className="text-blue-600 hover:underline inline-flex items-center gap-1">
+              In partnership with the <a href="https://www.beyondsweat.org" target="_blank" rel="noopener noreferrer" className="text-blue-600 hover:underline inline-flex items-center gap-1">
                 Beyond Sweat Foundation <ExternalLink className="w-4 h-4" />
               </a>, we are also developing eco-capsule cooling devices and thermoelectric gloves and socks — practical, affordable solutions to give hyperhidrosis warriors comfort and confidence, especially in Africa's hot climate.
             </p>
