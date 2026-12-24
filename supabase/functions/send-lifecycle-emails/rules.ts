@@ -16,10 +16,10 @@ export const SPOTLIGHT_GAP_DAYS = 14;
 export const REQUIRED_EPISODES = 10;
 export const REQUIRED_WEEKS = 2;
 
-/** The owner's audience decision, excluding accounts already created earlier today too. */
+/** Launch timestamp kept for optional cutoff testing; all accounts are included by default. */
 export const LIFECYCLE_LAUNCH = '2026-12-24T16:48:00Z';
-/** Whether accounts created before that day receive them too; the owner decides. */
-export const INCLUDE_EARLIER_ACCOUNTS = false;
+/** Include every confirmed account (existing and new), evaluated strictly by logging history. */
+export const INCLUDE_EARLIER_ACCOUNTS = true;
 
 export interface Person {
   createdAt: string;
