@@ -87,7 +87,7 @@ export const CHECK_IN_BODY = 'A quick check-in helps HidroAlly spot your trigger
 export const CHECK_IN_WORDINGS: { title: string; body: string }[] = [
   { title: CHECK_IN_TITLE, body: CHECK_IN_BODY },
   { title: 'How has today been for you? 🌿', body: 'Whether it was a calm day or a sweaty one, a quick note helps HidroAlly learn what sets you off.' },
-  { title: 'A moment for you, Warrior 💙', body: 'Log how your skin has been lately. Every entry helps HidroAlly warn you earlier before tough days.' },
+  { title: 'A moment for you, Warrior 💙.', body: 'Log how your skin has been lately. Every entry helps HidroAlly warn you earlier before tough days.' },
 ];
 export function checkInPayload(step = 0) {
   const { title, body } = CHECK_IN_WORDINGS[(Number.isFinite(step) ? Math.max(0, Math.floor(step)) : 0) % CHECK_IN_WORDINGS.length];

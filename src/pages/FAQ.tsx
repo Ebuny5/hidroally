@@ -15,7 +15,7 @@ import {
   ArrowRight,
   AlertTriangle,
 } from "lucide-react";
-import AppLayout from "@/components/layout/AppLayout";
+import PageTransition from "@/components/layout/PageTransition";
 
 type FaqCategory =
   | "all"
@@ -237,7 +237,7 @@ const FAQ = () => {
   }, []);
 
   return (
-    <AppLayout>
+    <PageTransition>
       <div className="min-h-[100dvh] w-full bg-[#F5F7FD] lg:bg-transparent text-slate-900">
         {/* Bright Blended Indigo-Cerulean Hero (no black) */}
         <section
@@ -526,7 +526,7 @@ const FAQ = () => {
           </div>
         </div>
       </div>
-    </AppLayout>
+    </PageTransition>
   );
 };
 

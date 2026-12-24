@@ -15,7 +15,7 @@ import {
   MessageSquareHeart,
   Globe2,
 } from "lucide-react";
-import AppLayout from "@/components/layout/AppLayout";
+import PageTransition from "@/components/layout/PageTransition";
 
 const SUPPORT_EMAIL = "support@hidroally.com";
 
@@ -119,7 +119,7 @@ const Contact = () => {
   };
 
   return (
-    <AppLayout>
+    <PageTransition>
       <div className="min-h-[100dvh] w-full bg-[#F3F9FB] lg:bg-transparent text-slate-900">
         {/* Bright Blended Coastal Cyan → Teal → Blue Hero (no black) */}
         <section
@@ -347,7 +347,7 @@ const Contact = () => {
           </section>
         </div>
       </div>
-    </AppLayout>
+    </PageTransition>
   );
 };
 

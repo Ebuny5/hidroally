@@ -1726,7 +1726,7 @@ const HidroAllyLanding = () => {
           </div>
         </div>
         <p className="footer-copy">
-          © {new Date().getFullYear()} HidroAlly by{' '}
+          © {new Date().getFullYear()} HidroAlly · Powered by{' '}
           <a
             href="https://giftovate.world"
             target="_blank"
