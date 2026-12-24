@@ -408,6 +408,7 @@ class WebPushService {
     humidity_threshold?: number;
     uv_threshold?: number;
     is_active?: boolean;
+    origin?: string;
   }): Promise<boolean> {
     if (!this.subscription) {
       await this.getSubscription();
@@ -569,7 +570,10 @@ class WebPushService {
 
     const coords = await this.getCurrentCoords();
 
-    const updates: any = {};
+    // Every open records the address this browser is on, so one already registered on
+    // hidroally.com is recognised (and switched back on); the old address stays retired.
+    const updates: any = { origin: window.location.origin };
+    if (!/(^|\.)hidroally\.space$/i.test(window.location.hostname)) updates.is_active = true;
     if (userId) updates.user_id = userId;
     if (coords) {
       updates.latitude = coords.latitude;
