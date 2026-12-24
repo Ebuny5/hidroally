@@ -1,21 +1,5 @@
-// The welcome email. Social icons are hosted image files (pointers in src/assets/email)
-// because mail apps do not draw inline SVG.
-const SITE = 'https://www.hidroally.com';
-const LOGO = `${SITE}/sweatsmart-logo.png`;
-
-const SOCIALS = [
-  { name: 'Facebook', href: 'https://www.facebook.com/giftovatetherapeutics', icon: 'https://www.hidroally.com/__l5e/assets-v1/24a358b7-0345-434d-b176-dadb98af6a55/email-facebook.png' },
-  { name: 'Instagram', href: 'https://www.instagram.com/giftovatetherapeutics', icon: 'https://www.hidroally.com/__l5e/assets-v1/397cd3d2-391b-4342-9df4-d2e50aab1cc2/email-instagram.png' },
-  { name: 'LinkedIn', href: 'https://www.linkedin.com/company/giftovate-therapeutics-ltd/', icon: 'https://www.hidroally.com/__l5e/assets-v1/11e5cca5-f5ec-455b-8748-0ac5110c37b6/email-linkedin.png' },
-  { name: 'X', href: 'https://x.com/giftovatethera', icon: 'https://www.hidroally.com/__l5e/assets-v1/87988967-8a95-4748-b48e-a94cae8736ba/email-x.png' },
-];
-
-const FOOTER_LINKS = [
-  { label: 'About', href: `${SITE}/about` },
-  { label: 'Contact', href: `${SITE}/contact` },
-  { label: 'Terms', href: `${SITE}/terms` },
-  { label: 'Privacy', href: `${SITE}/privacy` },
-];
+// The welcome email. The footer it ends with is shared by every HidroAlly email.
+import { emailFooterHtml, SITE } from '../_shared/emailLayout.ts';
 
 const FEATURES: [string, string][] = [
   ['Precision Logging', 'Track flare-ups, triggers, and HDSS severity scores with daily tracking and dry day records.'],
@@ -26,28 +10,6 @@ const FEATURES: [string, string][] = [
   ['Specialist Radar', 'Locate certified dermatologists near you and share your Clinical Referral Report to start your care path.'],
   ['Wearable Sensor Simulator', 'Test simulated Electrodermal Activity (EDA) and heart rate responses to understand autonomic patterns.'],
 ];
-
-/** The designed footer every HidroAlly email ends with. */
-export function emailFooterHtml(unsubscribeUrl: string, year: number): string {
-  const socials = SOCIALS.map((s) =>
-    `<td style="padding: 0 7px;"><a href="${s.href}" target="_blank" style="text-decoration: none;"><img src="${s.icon}" width="36" height="36" alt="${s.name}" style="display: block; border: 0; border-radius: 18px;"></a></td>`).join('');
-  const links = FOOTER_LINKS.map((l) =>
-    `<a href="${l.href}" target="_blank" style="color: #F0ABFC; text-decoration: none; font-weight: 600;">${l.label}</a>`).join('<span style="color: #7C5CB8;">&nbsp;&nbsp;&middot;&nbsp;&nbsp;</span>');
-  return `<tr>
-            <td align="center" bgcolor="#1B0B3A" style="background-color: #1B0B3A; background-image: linear-gradient(160deg, #1B0B3A, #3B1375); padding: 36px 24px 30px 24px; color: #ffffff;">
-              <img src="${LOGO}" width="56" height="56" alt="HidroAlly" style="display: block; border: 0; border-radius: 28px; margin: 0 auto 12px auto;">
-              <p style="margin: 0; font-size: 18px; font-weight: bold; color: #ffffff;">HidroAlly</p>
-              <p style="margin: 4px 0 0 0; font-size: 13px; color: #D8B4FE;">Powered by Giftovate Therapeutics Ltd.</p>
-              <table border="0" cellspacing="0" cellpadding="0" align="center" style="margin: 22px auto 20px auto;">
-                <tr>${socials}</tr>
-              </table>
-              <p style="margin: 0; font-size: 13px; line-height: 1.8;">${links}</p>
-              <table width="100%" border="0" cellspacing="0" cellpadding="0" style="margin: 22px 0 18px 0;"><tr><td style="border-top: 1px solid #5B3A99; font-size: 0; line-height: 0;">&nbsp;</td></tr></table>
-              <p style="margin: 0; font-size: 12px; line-height: 1.7; color: #C4B5FD;">You are receiving this email because you created a HidroAlly account.<br><a href="${unsubscribeUrl}" target="_blank" style="color: #ffffff; text-decoration: underline;">Unsubscribe</a> anytime from HidroAlly updates and tips.</p>
-              <p style="margin: 14px 0 0 0; font-size: 11px; line-height: 1.6; color: #A78BFA;">&copy; ${year} HidroAlly &middot; Powered by Giftovate Therapeutics Ltd. All rights reserved.</p>
-            </td>
-          </tr>`;
-}
 
 export function welcomeEmailHtml(unsubscribeUrl: string, year: number): string {
   const features = FEATURES.map(([name, text]) => `<li style="margin-bottom: 10px;"><strong>${name}:</strong> ${text}</li>`).join('\n                ');

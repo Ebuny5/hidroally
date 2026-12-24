@@ -38,3 +38,6 @@ verify_jwt = true
 
 [functions.email-unsubscribe]
 verify_jwt = false
+
+[functions.send-lifecycle-emails]
+verify_jwt = false

@@ -1077,3 +1077,159 @@ body {
 .analytics-overview-value { text-wrap: balance; }
 .analytics-overview-value-number { font-size: clamp(1.5rem, 15cqw, 1.875rem); }
 .analytics-overview-value-text { font-size: clamp(1.0625rem, 11cqw, 1.5rem); }
+
+/* "HidroAlly is catching its breath" screen: the same night, plum, magenta and gold as the
+   offline page (public/offline.html), kept here as tokens. */
+:root {
+  --breath-night: 260 68% 14%;
+  --breath-plum: 264 72% 27%;
+  --breath-violet: 262 83% 58%;
+  --breath-magenta: 324 71% 49%;
+  --breath-gold: 37 91% 55%;
+  --breath-gold-deep: 36 91% 46%;
+  --breath-ink: 264 65% 19%;
+  --breath-lilac: 260 100% 90%;
+  --breath-paper: 0 0% 100%;
+}
+.breath-screen {
+  min-height: 100vh;
+  min-height: 100dvh;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  padding: 24px;
+  padding-bottom: calc(24px + env(safe-area-inset-bottom));
+  text-align: center;
+  color: hsl(var(--breath-paper));
+  font-family: -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, sans-serif;
+  background:
+    radial-gradient(60% 45% at 15% 10%, hsl(var(--breath-magenta) / 0.55), transparent 70%),
+    radial-gradient(55% 45% at 90% 85%, hsl(var(--breath-violet) / 0.65), transparent 70%),
+    linear-gradient(160deg, hsl(var(--breath-night)) 0%, hsl(var(--breath-plum)) 100%);
+}
+.breath-card {
+  width: 100%;
+  max-width: 400px;
+  padding: 40px 24px 28px;
+  border-radius: 32px;
+  background: hsl(var(--breath-paper) / 0.09);
+  border: 1px solid hsl(var(--breath-paper) / 0.22);
+  box-shadow: 0 24px 60px hsl(var(--breath-night) / 0.6), inset 0 1px 0 hsl(var(--breath-paper) / 0.25);
+  -webkit-backdrop-filter: blur(18px);
+  backdrop-filter: blur(18px);
+}
+.breath-logo-wrap { position: relative; width: 112px; height: 112px; margin: 0 auto 28px; }
+.breath-logo-wrap::before,
+.breath-logo-wrap::after {
+  content: "";
+  position: absolute;
+  inset: 0;
+  border-radius: 30px;
+  border: 2px solid hsl(var(--breath-gold));
+  opacity: 0;
+  animation: breath-ring 2.8s ease-out infinite;
+}
+.breath-logo-wrap::after { animation-delay: 1.4s; }
+.breath-logo {
+  position: relative;
+  z-index: 1;
+  display: block;
+  width: 112px;
+  height: 112px;
+  border-radius: 28px;
+  object-fit: cover;
+  background: hsl(var(--breath-paper));
+  box-shadow: 0 14px 34px hsl(var(--breath-magenta) / 0.45), 0 0 0 3px hsl(var(--breath-paper) / 0.9);
+}
+@keyframes breath-ring {
+  0% { transform: scale(1); opacity: 0.8; }
+  100% { transform: scale(1.55); opacity: 0; }
+}
+.breath-pill {
+  display: inline-block;
+  margin-bottom: 14px;
+  padding: 6px 14px;
+  border-radius: 999px;
+  font-size: 0.72rem;
+  font-weight: 800;
+  letter-spacing: 0.16em;
+  text-transform: uppercase;
+  color: hsl(var(--breath-gold));
+  background: hsl(var(--breath-gold) / 0.14);
+  border: 1px solid hsl(var(--breath-gold) / 0.45);
+}
+.breath-title { font-size: 1.85rem; line-height: 1.18; margin: 0 0 14px; font-weight: 800; text-wrap: balance; }
+.breath-text { font-size: 1.05rem; line-height: 1.6; margin: 0 0 28px; color: hsl(var(--breath-lilac)); }
+.breath-note { margin: 18px 0 0; font-size: 0.85rem; color: hsl(var(--breath-lilac) / 0.75); }
+.breath-primary,
+.breath-secondary {
+  width: 100%;
+  min-height: 56px;
+  padding: 14px 24px;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 10px;
+  font-size: 1.05rem;
+  font-weight: 800;
+  border-radius: 999px;
+  cursor: pointer;
+  transition: transform 0.15s ease;
+}
+.breath-primary {
+  color: hsl(var(--breath-ink));
+  border: 0;
+  background: linear-gradient(135deg, hsl(var(--breath-gold)) 0%, hsl(var(--breath-gold-deep)) 100%);
+  box-shadow: 0 10px 26px hsl(var(--breath-gold) / 0.4), inset 0 1px 0 hsl(var(--breath-paper) / 0.55);
+}
+.breath-secondary {
+  color: hsl(var(--breath-paper));
+  background: hsl(var(--breath-paper) / 0.1);
+  border: 1px solid hsl(var(--breath-paper) / 0.35);
+}
+.breath-primary:active, .breath-secondary:active { transform: scale(0.97); }
+.breath-primary:focus-visible, .breath-secondary:focus-visible { outline: 3px solid hsl(var(--breath-paper)); outline-offset: 3px; }
+.breath-panel {
+  margin-top: 28px;
+  padding: 20px 16px 16px;
+  text-align: left;
+  border-radius: 24px;
+  background: hsl(var(--breath-night) / 0.6);
+  border: 1px solid hsl(var(--breath-magenta) / 0.6);
+}
+.breath-panel-tag {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  font-size: 0.7rem;
+  font-weight: 800;
+  letter-spacing: 0.1em;
+  text-transform: uppercase;
+  color: hsl(var(--breath-gold));
+}
+.breath-panel-hint { margin-top: 6px; font-size: 0.8rem; color: hsl(var(--breath-lilac) / 0.8); }
+.breath-panel-error {
+  margin-top: 14px;
+  font-family: ui-monospace, SFMono-Regular, Menlo, monospace;
+  font-size: 0.85rem;
+  line-height: 1.5;
+  overflow-wrap: anywhere;
+  color: hsl(var(--breath-paper));
+}
+.breath-panel-page { margin-top: 8px; font-size: 0.8rem; overflow-wrap: anywhere; color: hsl(var(--breath-lilac)); }
+.breath-panel-details { margin-top: 12px; font-size: 0.8rem; color: hsl(var(--breath-lilac)); }
+.breath-panel-details summary { cursor: pointer; min-height: 44px; display: flex; align-items: center; font-weight: 700; }
+.breath-panel-details pre {
+  max-height: 220px;
+  overflow: auto;
+  padding: 12px;
+  border-radius: 12px;
+  font-size: 0.7rem;
+  line-height: 1.5;
+  white-space: pre-wrap;
+  overflow-wrap: anywhere;
+  background: hsl(var(--breath-night) / 0.8);
+}
+@media (prefers-reduced-motion: reduce) {
+  .breath-logo-wrap::before, .breath-logo-wrap::after { animation: none; }
+}
