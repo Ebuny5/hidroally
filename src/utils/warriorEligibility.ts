@@ -9,85 +9,71 @@ export interface WarriorEligibilityResult {
   message: string;
 }
 
-const REQUIRED_EPISODES = 8;
-const REQUIRED_WEEKS = 2;
+/** The owner's rule: the doctor's report and the Warrior badge open after this many flare-ups… */
+export const REQUIRED_EPISODES = 10;
+/** …logged in at least this many different calendar weeks. */
+export const REQUIRED_WEEKS = 2;
+
+const RULE = `at least ${REQUIRED_EPISODES} flare-up episodes across ${REQUIRED_WEEKS} different weeks`;
+const plural = (n: number, word: string) => `${n} more ${word}${n === 1 ? "" : "s"}`;
+
+const episodeDate = (ep: any): Date | null => {
+  const value = ep?.date || ep?.datetime || ep?.created_at;
+  if (!value) return null;
+  const d = new Date(value);
+  return isNaN(d.getTime()) ? null : d;
+};
+const dayKey = (d: Date) => format(d, "yyyy-MM-dd");
 
 /**
- * Evaluates whether the user qualifies for Clinical Report download and Hyperhidrosis Warrior Badge.
- * Criteria: At least 8 non-dry flare-up episodes logged across at least 2 distinct calendar weeks.
+ * Whether the person may download the doctor's report and share the Warrior badge.
+ * Dry days never count: only flare-up episodes, in at least two different calendar weeks.
  */
 export function checkWarriorEligibility(episodes: any[]): WarriorEligibilityResult {
-  if (!Array.isArray(episodes) || episodes.length === 0) {
-    return {
-      unlocked: false,
-      totalEpisodes: 0,
-      distinctWeeks: 0,
-      episodesNeeded: REQUIRED_EPISODES,
-      weeksNeeded: REQUIRED_WEEKS,
-      message: `You have logged 0 episodes. To unlock clinical reports and the Hyperhidrosis Warrior Badge, you must log at least 8 flare-up episodes across 2 distinct weeks.`,
-    };
-  }
-
-  // Filter out dry days or invalid rows
-  const flareUps = episodes.filter(ep => {
-    if (ep.is_dry_day) return false;
-    const dateVal = ep.date || ep.datetime || ep.created_at;
-    if (!dateVal) return false;
-    const d = new Date(dateVal);
-    return !isNaN(d.getTime());
-  });
-
+  const flareUps = (Array.isArray(episodes) ? episodes : []).filter(ep => !ep?.is_dry_day && episodeDate(ep));
   const totalEpisodes = flareUps.length;
+  const distinctWeeks = new Set(
+    flareUps.map(ep => dayKey(startOfWeek(episodeDate(ep)!, { weekStartsOn: 1 })))
+  ).size;
 
-  // Compute distinct calendar weeks (starting on Monday/Sunday normalized via date-fns startOfWeek)
-  const weekSet = new Set<string>();
-  flareUps.forEach(ep => {
-    const dateVal = ep.date || ep.datetime || ep.created_at;
-    const dateObj = new Date(dateVal);
-    const weekKey = format(startOfWeek(dateObj, { weekStartsOn: 1 }), "yyyy-MM-dd");
-    weekSet.add(weekKey);
-  });
-
-  const distinctWeeks = weekSet.size;
   const unlocked = totalEpisodes >= REQUIRED_EPISODES && distinctWeeks >= REQUIRED_WEEKS;
-
   const episodesNeeded = Math.max(0, REQUIRED_EPISODES - totalEpisodes);
   const weeksNeeded = Math.max(0, REQUIRED_WEEKS - distinctWeeks);
 
-  let message = "";
+  let message: string;
   if (unlocked) {
     message = "Warrior Status active: You have unlocked clinical reports and badge status!";
-  } else if (totalEpisodes < REQUIRED_EPISODES && distinctWeeks < REQUIRED_WEEKS) {
-    message = `Clinical report locked: Log ${episodesNeeded} more flare-up episode${episodesNeeded === 1 ? '' : 's'} across ${weeksNeeded} more week${weeksNeeded === 1 ? '' : 's'} (minimum 8 episodes across 2 weeks required).`;
-  } else if (totalEpisodes < REQUIRED_EPISODES) {
-    message = `Clinical report locked: Log ${episodesNeeded} more flare-up episode${episodesNeeded === 1 ? '' : 's'} to meet the 8-episode minimum.`;
+  } else if (totalEpisodes === 0) {
+    message = `You have logged 0 episodes. To unlock clinical reports and the Hyperhidrosis Warrior Badge, you must log ${RULE}.`;
+  } else if (episodesNeeded > 0 && weeksNeeded > 0) {
+    message = `Clinical report locked: Log ${plural(episodesNeeded, "flare-up episode")} across ${plural(weeksNeeded, "week")} (${RULE} required).`;
+  } else if (episodesNeeded > 0) {
+    message = `Clinical report locked: Log ${plural(episodesNeeded, "flare-up episode")} to meet the ${REQUIRED_EPISODES}-episode minimum.`;
   } else {
-    message = `Clinical report locked: Log flare-up episodes across ${weeksNeeded} more week${weeksNeeded === 1 ? '' : 's'} to satisfy the 2-week observation rule.`;
+    message = `Clinical report locked: Log flare-up episodes across ${plural(weeksNeeded, "week")} to meet the ${REQUIRED_WEEKS}-week rule.`;
   }
 
-  return {
-    unlocked,
-    totalEpisodes,
-    distinctWeeks,
-    episodesNeeded,
-    weeksNeeded,
-    message,
-  };
+  return { unlocked, totalEpisodes, distinctWeeks, episodesNeeded, weeksNeeded, message };
 }
 
 /**
- * Checks if a non-warrior user has already logged an episode today.
+ * One flare-up log a day, for everyone. True when a flare-up is already recorded for the day being
+ * logged, or one was already saved today (so back-dating cannot be used to log several in a day).
+ * Dry days are not limited and do not count.
  */
-export function hasLoggedToday(episodes: any[]): boolean {
-  if (!Array.isArray(episodes) || episodes.length === 0) return false;
-
-  const todayStr = format(new Date(), "yyyy-MM-dd");
-
+export function dailyLogLimitReached(episodes: any[], logDate: Date, now: Date = new Date()): boolean {
+  if (!Array.isArray(episodes)) return false;
+  const target = dayKey(logDate);
+  const today = dayKey(now);
   return episodes.some(ep => {
-    if (ep.is_dry_day) return false;
-    const dateVal = ep.date || ep.datetime || ep.created_at;
-    if (!dateVal) return false;
-    const epDateStr = format(new Date(dateVal), "yyyy-MM-dd");
-    return epDateStr === todayStr;
+    if (ep?.is_dry_day) return false;
+    const d = episodeDate(ep);
+    if (d && dayKey(d) === target) return true;
+    const saved = ep?.created_at ? new Date(ep.created_at) : null;
+    return Boolean(saved && !isNaN(saved.getTime()) && dayKey(saved) === today);
   });
 }
+
+export const DAILY_LIMIT_TITLE = "You've already logged a flare-up for this day ✨";
+export const DAILY_LIMIT_MESSAGE =
+  "HidroAlly keeps one flare-up entry a day so your pattern stays clear. For questions or tips right now, chat with HidroAlly.";

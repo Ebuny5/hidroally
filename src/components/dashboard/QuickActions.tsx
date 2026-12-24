@@ -9,6 +9,7 @@ import { gaugeHDSS } from "@/utils/hdssGauger";
 import { CURRENT_HDSS_KEY, LAST_LOG_TIME_KEY } from "@/services/LoggingReminderService";
 import { Thermometer, Droplets, Sun, Wind, RefreshCw, ChevronRight, AlertTriangle, Shield, Loader2, Activity, Heart } from "lucide-react";
 import WarriorBadge from "@/components/dashboard/WarriorBadge";
+import { dailyLogLimitReached, DAILY_LIMIT_TITLE, DAILY_LIMIT_MESSAGE } from "@/utils/warriorEligibility";
 import { edaManager } from "@/utils/edaManager";
 import { getWarriorInsight } from "@/utils/warriorLogic";
 import { useEngagement } from "@/hooks/useEngagement";
@@ -324,6 +325,15 @@ const WarriorLaunchpad = () => {
 
   const handleQuickSave = async () => {
     if (!user || quickHDSS === null) return;
+    // One flare-up log a day, the same rule as the full Log Episode form.
+    if (dailyLogLimitReached(episodes, new Date())) {
+      toast(DAILY_LIMIT_TITLE, {
+        description: DAILY_LIMIT_MESSAGE,
+        action: { label: "Open chat", onClick: () => navigate("/hidro-ally") },
+      });
+      setQuickLogOpen(false);
+      return;
+    }
     setIsSaving(true);
     try {
       const now = new Date();
@@ -544,7 +554,7 @@ const WarriorLaunchpad = () => {
               <WarriorBadge
                 userName={displayName}
                 episodeCount={nonDryEpisodes.length}
-                episodes={episodes.map(e => ({ datetime: e.datetime }))}
+                episodes={nonDryEpisodes.map(e => ({ datetime: e.datetime }))}
               />
             </div>
             <DialogFooter className="sm:justify-center">

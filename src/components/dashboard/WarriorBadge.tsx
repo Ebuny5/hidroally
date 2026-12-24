@@ -1,7 +1,7 @@
 import { useRef, useEffect, useState, useCallback, useMemo } from "react";
 import { Download, Share2, RefreshCw, X, Linkedin, Instagram, Facebook, MessageCircle } from "lucide-react";
 import { Dialog, DialogContent, DialogHeader, DialogTitle } from "@/components/ui/dialog";
-import { checkWarriorEligibility } from "@/utils/warriorEligibility";
+import { checkWarriorEligibility, REQUIRED_EPISODES, REQUIRED_WEEKS } from "@/utils/warriorEligibility";
 import BadgeCelebration, { CELEBRATION_MS } from "@/components/dashboard/BadgeCelebration";
 
 // ─────────────────────────────────────────────────────────────────────────────
@@ -311,8 +311,6 @@ function drawBadge(
 // ─────────────────────────────────────────────────────────────────────────────
 // Unlock requirement constants
 // ─────────────────────────────────────────────────────────────────────────────
-const REQUIRED_EPISODES  = 8;
-const REQUIRED_WEEKS     = 2;
 
 interface WarriorBadgeProps {
   userName?: string;

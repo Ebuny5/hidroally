@@ -1,5 +1,5 @@
 import { useState, useEffect, useMemo, useRef, useCallback } from "react";
-import { useNavigate, useLocation } from "react-router-dom";
+import { useNavigate, useLocation, Link } from "react-router-dom";
 import { useToast } from "@/hooks/use-toast";
 import { format } from "date-fns";
 import AppLayout from "@/components/layout/AppLayout";
@@ -32,7 +32,8 @@ import { ConversationProvider } from "@elevenlabs/react";
 import { PRIMARY_ZONES, TRUNCAL_ZONES, TRIGGER_GROUPS } from "@/features/voice/episodeChoices";
 import { useVoiceLogging } from "@/hooks/useVoiceLogging";
 import VoiceVisualizer from "@/components/episode/VoiceVisualizer";
-import { checkWarriorEligibility, hasLoggedToday } from "@/utils/warriorEligibility";
+import { dailyLogLimitReached, DAILY_LIMIT_TITLE, DAILY_LIMIT_MESSAGE } from "@/utils/warriorEligibility";
+import { ToastAction } from "@/components/ui/toast";
 
 // ── COMPREHENSIVE CLINICAL KNOWLEDGE MATRIX ──────────────────────────────────
 const CLINICAL_KNOWLEDGE: Record<string, { title: string; mechanism: string; icon: string }> = {
@@ -593,6 +594,10 @@ const LogEpisodeContent = () => {
     d.setHours(isNaN(h) ? 0 : h, isNaN(m) ? 0 : m, 0, 0);
     return d;
   }, [date, time]);
+  const dayAlreadyLogged = useMemo(
+    () => Boolean(date) && dailyLogLimitReached(episodes || [], date as Date),
+    [episodes, date]
+  );
   const [bodyAreas, setBodyAreas] = useState<string[]>([]);
   const [triggers, setTriggers] = useState<Trigger[]>([]);
   const [notes, setNotes] = useState<string>("");
@@ -781,13 +786,12 @@ const LogEpisodeContent = () => {
       }
     }
 
-    // Daily limit check for non-warriors
-    const eligibility = checkWarriorEligibility(episodes || []);
-    if (!eligibility.unlocked && hasLoggedToday(episodes || [])) {
+    // One flare-up log a day for everyone; dry days are not limited.
+    if (!isDryDay && dailyLogLimitReached(episodes || [], date)) {
       toast({
-        title: "Daily logging limit reached ⏳",
-        description: "Non-warriors can log 1 episode per day. Log 8 flare-ups across 2 weeks to unlock the Hyperhidrosis Warrior Badge for unlimited daily logs.",
-        variant: "destructive",
+        title: DAILY_LIMIT_TITLE,
+        description: DAILY_LIMIT_MESSAGE,
+        action: <ToastAction altText="Chat with HidroAlly" onClick={() => navigate("/hidro-ally")}>Open chat</ToastAction>,
       });
       return false;
     }
@@ -1189,6 +1193,18 @@ const LogEpisodeContent = () => {
                     </div>
                   </div>
                 </div>
+
+                {dayAlreadyLogged && !isDryDay && (
+                  <div role="status" data-testid="daily-limit-notice" className="order-2 lg:order-none w-full bg-indigo-50 rounded-3xl p-5 lg:p-6 border border-indigo-200">
+                    <h4 className="text-sm lg:text-base font-bold text-indigo-900">{DAILY_LIMIT_TITLE}</h4>
+                    <p className="text-xs lg:text-sm text-indigo-800 mt-1 leading-relaxed">
+                      {DAILY_LIMIT_MESSAGE} Had a calm day instead? Switch on Dry Mode below.
+                    </p>
+                    <Link to="/hidro-ally" className="mt-3 inline-flex items-center justify-center min-h-14 px-5 rounded-2xl bg-indigo-600 hover:bg-indigo-500 text-white text-sm font-bold">
+                      Chat with HidroAlly
+                    </Link>
+                  </div>
+                )}
 
                 {/* ── CARD: DRY MODE TOGGLE ────────────────────────────────────── */}
                 <div className="order-2 lg:order-none w-full bg-white rounded-3xl p-5 lg:p-6 shadow-xs border border-slate-100 flex items-center justify-between gap-3">

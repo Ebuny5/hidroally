@@ -3,6 +3,7 @@ import { useAuth } from "@/contexts/AuthContext";
 import { useProfile } from "@/hooks/useProfile";
 import { useEpisodes } from "@/hooks/useEpisodes";
 import WarriorBadge from "@/components/dashboard/WarriorBadge";
+import { checkWarriorEligibility } from "@/utils/warriorEligibility";
 import { ChevronLeft } from "lucide-react";
 import { useNavigate } from "react-router-dom";
 
@@ -16,11 +17,8 @@ const Achievements = () => {
   const nonDryEpisodes = useMemo(() => episodes.filter(e => !e.is_dry_day), [episodes]);
   const hasEpisodes = nonDryEpisodes.length > 0;
 
-  const uniqueDays = useMemo(() => {
-    return new Set(episodes.map(e => new Date(e.datetime).toDateString())).size;
-  }, [episodes]);
-
-  const isUnlocked = episodes.length >= 10 && uniqueDays >= 5;
+  // Same rule as the badge and the doctor's report: dry days never count.
+  const isUnlocked = useMemo(() => checkWarriorEligibility(episodes).unlocked, [episodes]);
 
   return (
     <div className="min-h-screen pb-24" style={{ backgroundColor: "#f5f4f7" }}>
@@ -53,7 +51,7 @@ const Achievements = () => {
           <WarriorBadge
             userName={displayName}
             episodeCount={nonDryEpisodes.length}
-            episodes={episodes.map(e => ({ datetime: e.datetime }))}
+            episodes={nonDryEpisodes.map(e => ({ datetime: e.datetime }))}
           />
         </div>
 

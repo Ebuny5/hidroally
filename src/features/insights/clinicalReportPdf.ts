@@ -6,11 +6,11 @@
  *   - Insights page "Download report" -> downloadClinicalReport({...})
  *   - Profile page "Download report"  -> downloadClinicalReport({...})
  *
- * Layout: 4 clean, structured A4 pages with color-coded section badges,
+ * Layout: structured A4 pages that flow with the amount logged (no fixed page count), color-coded section badges,
  * keep-together pagination (no orphaned headings or split tables), inline
  * percentage bars, a monthly/weekly vector bar chart, Body Region grouping,
  * a compact stepwise treatment discussion matrix, sex-aware safety notes,
- * and a dedicated tear-off Clinician Consultation Worksheet on Page 4.
+ * and a dedicated tear-off Clinician Consultation Worksheet on the last page.
  */
 import jsPDF from "jspdf";
 import { hdssRound, TRIGGER_INDEX, type UserProfileInput } from "./insightEngine";
@@ -23,12 +23,22 @@ import type { ReportFonts } from "./reportFont";
 import { checkWarriorEligibility } from "@/utils/warriorEligibility";
 
 // ───────────────────────────── Types & Content ─────────────────────────────
+/** Clinical Profile answers the person saved in the app, exactly as they chose them. */
+export interface IntakeAnswers {
+  onset?: string | null;
+  familyHistory?: string | null;
+  nightSweats?: string | null;
+  onMedication?: boolean | null;
+  conditions?: string[] | null;
+}
+
 export interface PatientInfo {
   name: string;
   age?: number | string | null;
   sex?: string | null;
   country?: string | null;
   diagnosis?: string | null;
+  intake?: IntakeAnswers | null;
 }
 
 export interface TriggerEntry {
@@ -136,14 +146,33 @@ function sexAwareTellList(sex?: string | null): string[] {
     });
 }
 
-function sexAwareIntakeList(sex?: string | null): { label: string; hint?: string }[] {
+export interface IntakeItem { label: string; hint?: string; /** The person's own profile answer; set only when they gave one. */ reported?: string }
+
+const answered = (v?: string | null) => { const t = (v ?? "").trim(); return t && !/^not sure$/i.test(t) ? t : ""; };
+const unsure = (v?: string | null) => /^not sure$/i.test((v ?? "").trim());
+
+/**
+ * The clinician's intake checklist. An item the person answered in their profile is marked as
+ * reported in the app with their own answer; everything else stays open for the doctor.
+ * Nothing is inferred: "Not sure" and unanswered both stay open.
+ */
+export function intakeChecklist(sex?: string | null, intake?: IntakeAnswers | null): IntakeItem[] {
   const kind = detectSex(sex);
-  const base: { label: string; hint?: string }[] = [
-    { label: "Age when sweating started", hint: "Childhood / teens / adult" },
-    { label: "Family history of heavy sweating", hint: "Yes / No" },
-    { label: "Sweating during sleep (nocturnal)", hint: "Yes / No" },
+  const open = (label: string, options: string, v?: string | null): IntakeItem =>
+    answered(v) ? { label, reported: answered(v) }
+      : { label, hint: unsure(v) ? `Patient not sure in app  |  ${options}` : options };
+  const med = intake?.onMedication;
+  const base: IntakeItem[] = [
+    open("Age when sweating started", "Childhood / teens / adult", intake?.onset),
+    open("Family history of heavy sweating", "Yes / No", intake?.familyHistory),
+    open("Sweating during sleep (nocturnal)", "Yes / No", intake?.nightSweats),
     { label: "Bilateral & symmetric pattern", hint: "Yes / No" },
-    { label: "Current medicines & supplements" },
+    {
+      label: "Current medicines & supplements",
+      hint: med === true ? "Regular medicine reported in app  |  Names: ____________"
+        : med === false ? "No regular medicine reported in app  |  Supplements: ______"
+          : undefined,
+    },
     { label: "Prior treatments tried & response" },
     { label: "Systemic red flags (fever, weight loss)", hint: "Yes / No" },
   ];
@@ -152,6 +181,9 @@ function sexAwareIntakeList(sex?: string | null): { label: string; hint?: string
   } else {
     base.push({ label: "Urinary or prostate symptoms", hint: "Yes / No" });
   }
+  const conditions = (intake?.conditions ?? []).map((x) => String(x).trim()).filter(Boolean);
+  const named = conditions.filter((x) => !/^none$/i.test(x));
+  if (conditions.length) base.push({ label: "Known health conditions", reported: named.length ? named.join(", ") : "None" });
   return base;
 }
 
@@ -162,6 +194,13 @@ export function patientFromProfile(p: any, user?: any): PatientInfo {
     sex: p?.biological_sex ?? p?.sex ?? null,
     country: p?.country ?? null,
     diagnosis: p?.diagnosis_type ?? p?.diagnosis ?? p?.hyperhidrosis_type ?? null,
+    intake: {
+      onset: p?.onset_bracket ?? null,
+      familyHistory: p?.family_history ?? null,
+      nightSweats: p?.night_sweats ?? null,
+      onMedication: typeof p?.on_medication === "boolean" ? p.on_medication : null,
+      conditions: Array.isArray(p?.conditions) ? p.conditions : null,
+    },
   };
 }
 
@@ -348,7 +387,7 @@ export function buildReportContent(args: {
     `Pattern reading (logs only): ${reading}.`,
     ...reviewPoints,
   ];
-  const notCaptured = sexAwareIntakeList(args.patient.sex).map((x) => x.label);
+  const notCaptured = intakeChecklist(args.patient.sex, args.patient.intake).filter((x) => !x.reported).map((x) => x.label);
   const discuss = [...guide.areas, ...(guide.review ? [guide.review] : [])].map((a) => `${a.title}: ${a.options.map((o) => o.name).join("; ")}.`);
 
   const keyCards = [
@@ -672,38 +711,11 @@ export function renderClinicalReport(c: ReportContent, fonts?: ReportFonts): jsP
     y += 10.2;
   });
 
-  // Quick HDSS 1-4 Reference & Report Guide strips anchored cleanly on Page 1
+  // HDSS 1-4 reference directly under the trigger table. No list of page contents:
+  // the number of pages depends on how much each person has logged.
   const refH = 56;
-  const navH = 44;
-  const canShowNav = y + 18 + navH + 10 + refH + 10 <= H - BOTTOM;
-  const stackH = canShowNav ? navH + 10 + refH : refH;
-  const stackTop = Math.min(H - BOTTOM - stackH - 10, Math.max(y + 20, H - BOTTOM - stackH - 36));
-
-  if (canShowNav) {
-    doc.setFillColor(...LAVENDER).setDrawColor(...LAVENDER_LINE).setLineWidth(0.6)
-      .roundedRect(M, stackTop, CW, navH, 6, 6, "FD");
-    doc.setFont(FONT, "bold").setFontSize(6.6).setTextColor(...PURPLE_DARK)
-      .text("INSIDE THIS REPORT", M + 12, stackTop + 12.5);
-    const navItems = [
-      { p: "PART 1", t: "Snapshot & Triggers" },
-      { p: "PART 2", t: "Timeline, Areas & Self-Care" },
-      { p: "PART 3", t: "Treatment Discussion Guide" },
-      { p: "PART 4", t: "Clinician Worksheet" },
-    ];
-    const nw = (CW - 24) / 4;
-    navItems.forEach((item, i) => {
-      const nx = M + 12 + i * nw;
-      if (i > 0) {
-        doc.setDrawColor(...LAVENDER_LINE).setLineWidth(0.5).line(nx - 6, stackTop + 18, nx - 6, stackTop + 37);
-      }
-      doc.setFont(FONT, "bold").setFontSize(6.8).setTextColor(...PURPLE)
-        .text(item.p, nx, stackTop + 24);
-      doc.setFont(FONT, "normal").setFontSize(6.9).setTextColor(...INK)
-        .text(item.t, nx, stackTop + 34.5, { maxWidth: nw - 12 });
-    });
-  }
-
-  const refY = canShowNav ? stackTop + navH + 10 : stackTop;
+  ensureSpace(refH + 12);
+  const refY = y + 12;
   if (refY + refH <= H - BOTTOM) {
     doc.setFillColor(...SLATE_BG).setDrawColor(...BORDER).setLineWidth(0.6)
       .roundedRect(M, refY, CW, refH, 6, 6, "FD");
@@ -726,19 +738,19 @@ export function renderClinicalReport(c: ReportContent, fonts?: ReportFonts): jsP
         doc.text(ln, sx + 8, refY + 35.5 + li * 8);
       });
     });
+    y = refY + refH;
   }
 
-  // ═════════════════════════ PAGE 2: TIMELINE, AREAS & SELF-CARE ═════════════════════════
-  newPage();
-
-  // SECTION 03: TEMPORAL PATTERN (compact so 03 + 04 + 05 stay strictly together!)
+  // ═════════════════════════ TIMELINE, AREAS & SELF-CARE ═════════════════════════
+  // Flows on from the first page; a new page starts only when the section would not fit.
+  // SECTION 03: TEMPORAL PATTERN
   sectionHeader(
     "03",
     "Temporal Pattern & Peak Timing",
     c.timeTitle === "Month" ? "Monthly distribution" : "Weekly distribution",
     TEAL,
-    180,
-    0
+    122, // the chart and time-of-day strip; the table below carries its heading onto the next page
+    12
   );
 
   // Mini Vector Bar Chart
@@ -817,6 +829,7 @@ export function renderClinicalReport(c: ReportContent, fonts?: ReportFonts): jsP
     });
     y += 17;
   };
+  ensureSpace(17 + 16); // never leave the table heading alone at the foot of a page
   drawTimeHead();
   c.timeRows.forEach((row, idx) => {
     if (y + 16 > H - BOTTOM) {
@@ -914,9 +927,9 @@ export function renderClinicalReport(c: ReportContent, fonts?: ReportFonts): jsP
     y += questionH + 8;
   }
 
-  // ═════════════════════════ PAGE 3: TREATMENT DISCUSSION MATRIX ═════════════════════════
-  newPage();
-  sectionHeader("06", "Treatment Discussion Guide", "Options to review with a dermatologist", TEAL, 140, 0);
+  // ═════════════════════════ TREATMENT DISCUSSION MATRIX ═════════════════════════
+  // No forced page break: a break here once left a page nearly empty after the questions box.
+  sectionHeader("06", "Treatment Discussion Guide", "Options to review with a dermatologist", TEAL, 110, 6);
 
   // Disclaimer Banner
   const discLines = splitLines(
@@ -945,12 +958,15 @@ export function renderClinicalReport(c: ReportContent, fonts?: ReportFonts): jsP
   const mxx = mxCols.reduce<number[]>((acc, w, i) => [...acc, i ? acc[i - 1] + mxCols[i - 1] : M], []);
   const mxHeaders = ["BODY ZONE", "STEP 1\nTOPICAL", "STEP 2\nDEVICE / WIPES", "STEP 3\nINJECTABLE", "STEP 4\nORAL", "LAST\nRESORT"];
 
-  doc.setFillColor(...PURPLE_DARK).rect(M, y, CW, 24, "F");
-  doc.setFont(FONT, "bold").setFontSize(6.5).setTextColor(...WHITE);
-  mxHeaders.forEach((h, i) => {
-    h.split("\n").forEach((ln, li) => doc.text(ln, mxx[i] + 6, y + 9.5 + li * 8.5));
-  });
-  y += 24;
+  const drawMatrixHead = () => {
+    doc.setFillColor(...PURPLE_DARK).rect(M, y, CW, 24, "F");
+    doc.setFont(FONT, "bold").setFontSize(6.5).setTextColor(...WHITE);
+    mxHeaders.forEach((h, i) => {
+      h.split("\n").forEach((ln, li) => doc.text(ln, mxx[i] + 6, y + 9.5 + li * 8.5));
+    });
+    y += 24;
+  };
+  drawMatrixHead();
 
   [...c.guide.areas, ...(c.guide.review ? [c.guide.review] : [])].forEach((area, idx) => {
     const checkCause = area.options.some((o) => matrixSlot(o.name) === -1);
@@ -980,7 +996,7 @@ export function renderClinicalReport(c: ReportContent, fonts?: ReportFonts): jsP
     const titleLines = splitLines(area.title, mxCols[0] - 12, 8, true);
     const slotLines = slots.map((val, si) => splitLines(val, mxCols[si + 1] - 10, 7, val !== "-"));
     const rowH = Math.max(checkCause ? 29 : 23, titleLines.length * 9 + (checkCause ? 18 : 10), ...slotLines.map(lines => lines.length * 8.2 + 12));
-    ensureSpace(rowH);
+    if (y + rowH > H - BOTTOM) { newPage(); drawMatrixHead(); } // a table carried over keeps its column headings
     doc.setFillColor(...(idx % 2 === 1 ? SLATE_BG : WHITE)).setDrawColor(...BORDER).setLineWidth(0.5)
       .rect(M, y, CW, rowH, "FD");
     doc.setFont(FONT, "bold").setFontSize(8).setTextColor(...PURPLE_DARK)
@@ -1046,7 +1062,7 @@ export function renderClinicalReport(c: ReportContent, fonts?: ReportFonts): jsP
     y += rowH + 5;
   }
 
-  // Sex-aware Safety Checklist box (fits cleanly on Page 3!)
+  // Sex-aware Safety Checklist box
   y += 6;
   const tellLines = c.tell.flatMap((t) => splitLines(`- ${t}`, CW - 24, 7.5));
   const tellH = tellLines.length * 10 + 24;
@@ -1107,8 +1123,13 @@ export function renderClinicalReport(c: ReportContent, fonts?: ReportFonts): jsP
     y += rfH + 10;
   }
 
-  sectionHeader("A", "Clinical Intake Checklist (Not Captured by App)", "Tick or annotate during visit", PURPLE, 120, 4);
-  const intakeItems = sexAwareIntakeList(c.patient.sex);
+  const intakeItems = intakeChecklist(c.patient.sex, c.patient.intake);
+  sectionHeader(
+    "A",
+    "Clinical Intake Checklist",
+    intakeItems.some((x) => x.reported) ? "Ticked = reported by patient in app  |  Confirm and complete the rest" : "Not captured by app  |  Tick or annotate during visit",
+    PURPLE, 120, 4
+  );
   const inGap = 10;
   const inW = (CW - inGap) / 2;
   const inRows = Math.ceil(intakeItems.length / 2);
@@ -1120,11 +1141,23 @@ export function renderClinicalReport(c: ReportContent, fonts?: ReportFonts): jsP
       const iy = y;
       doc.setFillColor(...WHITE).setDrawColor(...BORDER).setLineWidth(0.5)
         .roundedRect(ix, iy, inW, 30, 4, 4, "FD");
-      doc.setDrawColor(...GREY).setLineWidth(0.8).rect(ix + 9, iy + 9, 10, 10, "S");
+      if (item.reported) {
+        // Filled box with a drawn tick: the report typeface is a subset without a check glyph.
+        doc.setFillColor(...TEAL).setDrawColor(...TEAL).setLineWidth(0.8).rect(ix + 9, iy + 9, 10, 10, "FD");
+        doc.setDrawColor(...WHITE).setLineWidth(1.3)
+          .line(ix + 11.2, iy + 14.2, ix + 13.4, iy + 16.6).line(ix + 13.4, iy + 16.6, ix + 17, iy + 11.4);
+      } else {
+        doc.setDrawColor(...GREY).setLineWidth(0.8).rect(ix + 9, iy + 9, 10, 10, "S");
+      }
       doc.setFont(FONT, "bold").setFontSize(7.8).setTextColor(...INK)
         .text(clean(item.label), ix + 25, iy + 13.5, { maxWidth: inW - 32 });
-      doc.setFont(FONT, "normal").setFontSize(6.8).setTextColor(...GREY)
-        .text(clean(item.hint || "Notes: ____________________________"), ix + 25, iy + 23.5);
+      if (item.reported) {
+        const line = splitLines(`Reported in app: ${item.reported}`, inW - 34, 6.8, true)[0];
+        doc.setFont(FONT, "bold").setFontSize(6.8).setTextColor(...TEAL).text(line, ix + 25, iy + 23.5);
+      } else {
+        doc.setFont(FONT, "normal").setFontSize(6.8).setTextColor(...GREY)
+          .text(clean(item.hint || "Notes: ____________________________"), ix + 25, iy + 23.5);
+      }
     }
     y += 35;
   }
