@@ -827,7 +827,7 @@ async function handleRequest(req: Request): Promise<Response> {
         String(b.updated_at || '').localeCompare(String(a.updated_at || '')));
       const settledUsers = new Set<string>();
       let sent = 0, skipped = 0, failed = 0;
-      const skipReasons = { quietHours: 0, dailyLimit: 0, recentReminder: 0, recentLog: 0, otherDevice: 0, siteNotUpdated: 0 };
+      const skipReasons = { establishedLogger: 0, quietHours: 0, dailyLimit: 0, recentReminder: 0, recentLog: 0, otherDevice: 0, siteNotUpdated: 0 };
 
       for (const sub of ordered) {
         try {
@@ -851,15 +851,19 @@ async function handleRequest(req: Request): Promise<Response> {
             sub.last_reminder_sent_at ? new Date(sub.last_reminder_sent_at).getTime() : 0);
 
           let lastLogMs = 0;
+          let episodeCount = 0;
           if (sub.user_id) {
-            const { data: lastEpisode, error: episodeError } = await supabase.from('episodes')
-              .select('created_at').eq('user_id', sub.user_id)
+            const { data: lastEpisode, count, error: episodeError } = await supabase.from('episodes')
+              .select('created_at', { count: 'exact' }).eq('user_id', sub.user_id)
               .order('created_at', { ascending: false }).limit(1).maybeSingle();
             if (episodeError) throw new Error('Unable to verify last log');
+            if (count === null) throw new Error('Unable to verify episode count');
+            episodeCount = count;
             if (lastEpisode?.created_at) lastLogMs = new Date(lastEpisode.created_at).getTime();
           }
 
           const reason = checkInSkipReason({
+            episodeCount,
             localHour: estimatedLocalHour(new Date(nowMs).getUTCHours(), sub.longitude),
             sentToday: sentToday || 0,
             sinceReminderMs: lastReminderMs ? nowMs - lastReminderMs : null,

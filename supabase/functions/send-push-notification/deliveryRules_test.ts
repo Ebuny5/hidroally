@@ -41,7 +41,11 @@ Deno.test('dry air is never described as humid', () => {
 });
 import { checkInPayload, checkInSkipReason, estimatedLocalHour, isRetiredCheckIn, isCheckInNotification } from './deliveryRules.ts';
 const HOUR = 3600000;
-const free = { localHour: 12, sentToday: 0, sinceReminderMs: null, sinceLogMs: null };
+const free = { localHour: 12, sentToday: 0, sinceReminderMs: null, sinceLogMs: null, episodeCount: 0 };
+Deno.test('check-ins stay eligible with five through nine episodes but stop at ten or more', () => {
+  for (const episodeCount of [0, 5, 9]) assertEquals(checkInSkipReason({ ...free, episodeCount }), null);
+  for (const episodeCount of [10, 11, 70]) assertEquals(checkInSkipReason({ ...free, episodeCount }), 'establishedLogger');
+});
 Deno.test('check-in uses the repo wording with its emoji and buttons', () => {
   const payload = checkInPayload();
   assertEquals(payload.title, 'How are you feeling today?');

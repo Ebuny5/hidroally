@@ -1,4 +1,5 @@
 export const REMINDER_LIMIT = 2;
+export const CHECK_IN_EPISODE_CUTOFF = 10;
 export const CLIMATE_LIMIT = 6;
 export const REMINDER_INTERVAL_MS = 8 * 60 * 60 * 1000;
 export const CLIMATE_COOLDOWN_MS = 2 * 60 * 60 * 1000;
@@ -67,11 +68,12 @@ export function estimatedLocalHour(utcHour: number, longitude: unknown): number 
   const offset = typeof longitude === 'number' && Number.isFinite(longitude) ? Math.round(longitude / 15) : 0;
   return (((utcHour + offset) % 24) + 24) % 24;
 }
-export type CheckInSkip = 'quietHours' | 'dailyLimit' | 'recentReminder' | 'recentLog';
+export type CheckInSkip = 'establishedLogger' | 'quietHours' | 'dailyLimit' | 'recentReminder' | 'recentLog';
 /** The repo's check-in conditions, in its order. Null means the check-in may be sent. */
 export function checkInSkipReason(state: {
-  localHour: number; sentToday: number; sinceReminderMs: number | null; sinceLogMs: number | null;
+  localHour: number; sentToday: number; sinceReminderMs: number | null; sinceLogMs: number | null; episodeCount: number;
 }): CheckInSkip | null {
+  if (state.episodeCount >= CHECK_IN_EPISODE_CUTOFF) return 'establishedLogger';
   if (isQuietHour(state.localHour)) return 'quietHours';
   if (state.sentToday >= REMINDER_LIMIT) return 'dailyLimit';
   if (state.sinceReminderMs !== null && state.sinceReminderMs < REMINDER_INTERVAL_MS) return 'recentReminder';
