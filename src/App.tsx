@@ -34,6 +34,7 @@ import AuthConfirm from "./pages/AuthConfirm";
 import GiftovateBand from "./pages/GiftovateBand";
 import Home from "./pages/Home";
 import Contact from "./pages/Contact";
+import Unsubscribe from "./pages/Unsubscribe";
 import Feedback from "./pages/Feedback";
 import FAQ from "./pages/FAQ";
 import Privacy from "./pages/Privacy";
@@ -248,6 +249,7 @@ const AppRoutes = () => {
 
     } />
     <Route path="/contact" element={<Contact />} />
+    <Route path="/unsubscribe" element={<Unsubscribe />} />
     <Route path="/feedback" element={<Feedback />} />
     <Route path="/faqs" element={<FAQ />} />
     <Route path="/privacy" element={<Privacy />} />

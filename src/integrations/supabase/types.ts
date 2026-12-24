@@ -287,6 +287,22 @@ export type Database = {
         }
         Relationships: []
       }
+      email_unsubscribes: {
+        Row: {
+          unsubscribed_at: string
+          user_id: string
+        }
+        ComputedFields: never
+        Insert: {
+          unsubscribed_at?: string
+          user_id: string
+        }
+        Update: {
+          unsubscribed_at?: string
+          user_id?: string
+        }
+        Relationships: []
+      }
       episodes: {
         Row: {
           body_areas: string[]

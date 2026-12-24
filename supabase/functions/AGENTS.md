@@ -6,3 +6,5 @@
 - Closed-app climate pushes pick their Android channel and sound through climateVoiceDelivery (send-push-notification/deliveryRules.ts); ids and res/raw names must match ensureNativeChannels and native/android/res/raw — a mismatch falls back silently to the default sound.
 
 - send_logging_reminders sends the smart check-in once per person per run (phone app first) with conditions from checkInSkipReason; browsers are skipped until the published app-version.json has checkIns true — older workers drop check-ins silently.
+
+- Marketing-style emails end with emailFooterHtml and a link signed by `_shared/unsubscribeToken.ts`; email-unsubscribe (no sign-in, signed link only) records the choice in email_unsubscribes, which every update or tip sender must check — an unsubscribe link has to work. Email images are hosted files with absolute hidroally.com URLs; mail apps do not draw inline SVG.
