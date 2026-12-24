@@ -91,9 +91,9 @@ async function sendAll(admin: any, due: Due[], serviceKey: string, functionsUrl:
     const { error: claimError } = await admin.from('lifecycle_email_deliveries').insert({ user_id: item.userId, kind: item.kind, status: 'sending' });
     if (claimError) { skipped++; continue; }
     // The person may have unsubscribed since the list was built.
-    const { data: left } = await admin.from('email_unsubscribes').select('user_id').eq('user_id', item.userId).maybeSingle();
+    const { data: left, error: preferenceError } = await admin.from('email_unsubscribes').select('user_id').eq('user_id', item.userId).maybeSingle();
     const release = () => admin.from('lifecycle_email_deliveries').delete().eq('user_id', item.userId).eq('kind', item.kind).eq('status', 'sending');
-    if (left) { await release(); skipped++; continue; }
+    if (left || preferenceError) { await release(); skipped++; continue; }
     try {
       const content = LIFECYCLE_EMAILS[item.kind];
       const token = await unsubscribeToken(item.userId, serviceKey);

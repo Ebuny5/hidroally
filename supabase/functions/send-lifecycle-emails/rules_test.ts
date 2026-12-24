@@ -80,3 +80,8 @@ Deno.test('accounts from before the launch day are left out unless the owner inc
   assertEquals(nextEmail(early, NOW, false), null);
   assertEquals(nextEmail(early, NOW, true), 'first_log_nudge');
 });
+
+Deno.test('existing accounts created earlier on launch day stay excluded too', () => {
+  assertEquals(nextEmail(person({ createdAt: '2026-12-24T16:47:59Z' }), NOW), null);
+  assertEquals(nextEmail(person({ createdAt: '2026-12-24T16:48:00Z' }), NOW), 'first_log_nudge');
+});

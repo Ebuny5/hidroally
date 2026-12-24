@@ -16,8 +16,8 @@ export const SPOTLIGHT_GAP_DAYS = 14;
 export const REQUIRED_EPISODES = 10;
 export const REQUIRED_WEEKS = 2;
 
-/** The day the automated emails started. */
-export const LIFECYCLE_LAUNCH = '2026-12-24T00:00:00Z';
+/** The owner's audience decision, excluding accounts already created earlier today too. */
+export const LIFECYCLE_LAUNCH = '2026-12-24T16:48:00Z';
 /** Whether accounts created before that day receive them too; the owner decides. */
 export const INCLUDE_EARLIER_ACCOUNTS = false;
 
