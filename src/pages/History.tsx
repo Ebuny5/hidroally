@@ -19,7 +19,7 @@ import { useEpisodes } from "@/hooks/useEpisodes";
 import { useToast } from "@/hooks/use-toast";
 import { canonArea } from "@/features/insights/insightsAnalytics";
 import { buildSamplePreviewEpisodes } from "@/features/insights/samplePreviewData";
-import { TRIGGER_INDEX } from "@/features/insights/insightEngine";
+import { TRIGGER_INDEX, hdssRound } from "@/features/insights/insightEngine";
 import {
   AlertDialog,
   AlertDialogAction,
@@ -117,7 +117,7 @@ export default function History() {
     const dryDays = episodes.filter((e) => e.is_dry_day).length;
     const severities = flares.map((e) => Number(e.severityLevel || e.severity || 0)).filter(Boolean);
     const avgHdss = severities.length
-      ? Math.round((severities.reduce((a, b) => a + b, 0) / severities.length) * 10) / 10
+      ? hdssRound(severities.reduce((a, b) => a + b, 0) / severities.length)
       : null;
     return { total: episodes.length, flares: flares.length, dryDays, avgHdss };
   }, [episodes]);
@@ -288,9 +288,9 @@ export default function History() {
                   Avg HDSS
                 </p>
                 <p className="text-[22px] lg:text-[26px] font-bold tabular-nums text-violet-300 mt-1 leading-none">
-                  {stats.avgHdss != null ? stats.avgHdss.toFixed(1) : "—"}
+                  {stats.avgHdss != null ? stats.avgHdss : "—"}
                 </p>
-                <p className="text-[10px] text-slate-500 mt-1">Out of 4.0</p>
+                <p className="text-[10px] text-slate-500 mt-1">Grade 1–4</p>
               </div>
             </section>
           )}

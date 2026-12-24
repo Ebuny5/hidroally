@@ -7,6 +7,7 @@ import { createClient } from "https://esm.sh/@supabase/supabase-js@2.50.5";
 import { corsHeaders } from 'npm:@supabase/supabase-js@2/cors';
 import { z } from 'npm:zod@3.23.8';
 import { buildGeminiRequest, EPISODE_MODEL, readGeminiText } from './gemini.ts';
+import { hdssGrade } from '../_shared/hdss.ts';
 
 const RequestSchema = z.object({
   severity: z.number().int().min(1).max(4),
@@ -124,7 +125,7 @@ serve(async (req) => {
       .sort((a, b) => b[1] - a[1]).slice(0, 8).map(([k, v]) => `${k} (${v})`).join(", ");
     const areaHist = count(flares.flatMap((e: any) => e.body_areas || []));
     const trigHist = count(flares.flatMap((e: any) => (Array.isArray(e.triggers) ? e.triggers : []).map(triggerLabel)));
-    const avg = flares.length ? (flares.reduce((s: number, e: any) => s + (e.severity || 0), 0) / flares.length).toFixed(1) : "n/a";
+    const avg = flares.length ? String(hdssGrade(flares.reduce((s: number, e: any) => s + (e.severity || 0), 0) / flares.length)) : "n/a";
     const recent = flares.slice(0, 5).map((e: any) =>
       `- ${String(e.date).slice(0, 10)} HDSS ${e.severity}; areas: ${(e.body_areas || []).join(", ")}; triggers: ${(Array.isArray(e.triggers) ? e.triggers : []).map(triggerLabel).join(", ")}${e.notes ? `; notes: ${clean(e.notes, 160)}` : ""}`).join("\n");
     const dryCount = past.filter((e: any) => e.is_dry_day).length;
@@ -156,7 +157,7 @@ serve(async (req) => {
 - Profile: ${JSON.stringify(profile).slice(0, 600)}
 - Live climate at the user's location right now: ${climate || "unavailable"}
 
-History (${historyError ? "unavailable; do not infer counts or trends" : `${Math.max(0, (historyTotal ?? past.length) - (hist?.some(e => e.id === episodeId) ? 1 : 0))} total prior records; recent sample of ${flares.length} sweating episodes and ${dryCount} dry days; sample average HDSS ${avg}`}):
+History (${historyError ? "unavailable; do not infer counts or trends" : `${Math.max(0, (historyTotal ?? past.length) - (hist?.some(e => e.id === episodeId) ? 1 : 0))} total prior records; recent sample of ${flares.length} sweating episodes and ${dryCount} dry days; typical HDSS grade in this sample ${avg} (a whole grade; never write a decimal HDSS)`}):
 - Most frequent areas: ${areaHist || "none yet"}
 - Most frequent triggers: ${trigHist || "none yet"}
 Recent episodes:

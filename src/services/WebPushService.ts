@@ -242,6 +242,8 @@ class WebPushService {
           humidity_threshold: thresholds?.humidity || 75,
           uv_threshold: thresholds?.uv || 6,
           is_active: true,
+          // The address this browser registered on, so alerts can be kept to hidroally.com.
+          origin: window.location.origin,
         }, {
           onConflict: 'endpoint',
         });

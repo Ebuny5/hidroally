@@ -26,7 +26,7 @@ import { buildGuide, GUIDE_SOURCES, TELL_YOUR_DERMATOLOGIST, type Guide } from "
 import { AREA_CARE, AREA_CARE_DEFAULT } from "@/features/insights/areaCare";
 import { Reveal, TypewriterTitle, type RevealKind } from "@/components/insights/CareMotion";
 import { buildSamplePreviewEpisodes, selectEpisodeRows } from "@/features/insights/samplePreviewData";
-import { applyCareGuide, careGuideRequest } from "@/features/insights/careGuideAI";
+import { applyCareGuide, careGuideRequest, episodeKey } from "@/features/insights/careGuideAI";
 import { useCareGuideAI } from "@/features/insights/useCareGuideAI";
 
 const DISPLAY = "'Fraunces', Georgia, serif";
@@ -432,7 +432,9 @@ const Insights = () => {
   const baseGuide = useMemo(() => buildGuide({ areas: vm.areas, grade: vm.typical, lean: vm.pattern.lean, linked: vm.pattern.linked, review: vm.pattern.review, episodeAreas: vm.areaSets }), [vm]);
   // Gemini words the guide from the signed-in person's own Analytics; the built-in text shows until it arrives, offline, and for the sample preview.
   const aiRequest = useMemo(() => (user ? careGuideRequest(vm, baseGuide, profileRow?.country) : null), [user, vm, baseGuide, profileRow]);
-  const { ai, pending: aiPending } = useCareGuideAI(user?.id, aiRequest, !loading && !episodesLoading);
+  // Tied to the person's own saved logs: the wording is rewritten only when a log is added or removed.
+  const logsKey = useMemo(() => episodeKey(rawEpisodes as any[]), [rawEpisodes]);
+  const { ai, pending: aiPending } = useCareGuideAI(user?.id, aiRequest, !loading && !episodesLoading, logsKey);
   const guide = useMemo(() => applyCareGuide(baseGuide, ai), [baseGuide, ai]);
 
   const shell = (children: React.ReactNode) => (

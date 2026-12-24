@@ -7,6 +7,12 @@ import { useNavigate } from 'react-router-dom';
 import { useReadAloud } from '@/hooks/useReadAloud';
 import jsPDF from 'jspdf';
 import { cn } from '@/lib/utils';
+import { cleanHdssDecimals } from '@/utils/hdssGauger';
+
+/** HDSS is a whole grade: any decimal the AI wrote is replaced before it is shown, read aloud, copied or downloaded. */
+const wholeGrades = <T,>(value: T): T =>
+  typeof value === 'string' ? cleanHdssDecimals(value) as unknown as T
+    : Array.isArray(value) ? value.map(wholeGrades) as unknown as T : value;
 
 const cleanTextForPdf = (text: string): string => {
   if (!text) return "";
@@ -38,7 +44,18 @@ interface AIInsightsProps {
   };
 }
 
-const AIGeneratedInsights: React.FC<AIInsightsProps> = ({ insights }) => {
+const AIGeneratedInsights: React.FC<AIInsightsProps> = ({ insights: rawInsights }) => {
+  const insights = React.useMemo(() => ({
+    ...rawInsights,
+    clinicalAnalysis: wholeGrades(rawInsights.clinicalAnalysis),
+    immediateRelief: wholeGrades(rawInsights.immediateRelief),
+    treatmentOptions: wholeGrades(rawInsights.treatmentOptions),
+    lifestyleModifications: wholeGrades(rawInsights.lifestyleModifications),
+    patternTracker: wholeGrades(rawInsights.patternTracker),
+    medicalAttention: wholeGrades(rawInsights.medicalAttention),
+    emotionalOpener: wholeGrades(rawInsights.emotionalOpener),
+    emotionalSupport: wholeGrades(rawInsights.emotionalSupport),
+  }), [rawInsights]);
   const { toast } = useToast();
   const navigate = useNavigate();
   const { toggle, isSpeaking, isLoading: isAudioLoading, activeKey } = useReadAloud();

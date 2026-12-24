@@ -80,4 +80,23 @@ describe('check-in alerts', () => {
     expect(shown.length).toBe(1);
     expect(shown[0][0]).toBe('Climate Alert');
   });
+  it('drops an alert that arrives after its 45-minute expiry and shows one that is still current', async () => {
+    const handlers: Record<string, Function> = {};
+    const shown: unknown[][] = [];
+    runInNewContext(readFileSync('public/sw.js', 'utf8'), {
+      self: { addEventListener: (name: string, cb: Function) => { handlers[name] = cb; },
+        registration: { showNotification: async (...args: unknown[]) => { shown.push(args); } },
+        clients: { matchAll: async () => [], claim: async () => {} }, navigator: {} }, console, Date,
+    });
+    const climate = { title: 'High Sweat Alert', body: 'RealFeel 34.0°C', tag: 'climate-alert', kind: 'high', type: 'high' };
+    const pending: Promise<unknown>[] = [];
+    const waitUntil = (promise: Promise<unknown>) => pending.push(promise);
+    // Sent at 2 PM, reaching the device two hours later.
+    handlers.push({ data: { json: () => ({ ...climate, expiresAt: Date.now() - 75 * 60000 }) }, waitUntil });
+    await Promise.all(pending);
+    expect(shown.length).toBe(0);
+    handlers.push({ data: { json: () => ({ ...climate, expiresAt: Date.now() + 40 * 60000 }) }, waitUntil });
+    await Promise.all(pending);
+    expect(shown.length).toBe(1);
+  });
 });

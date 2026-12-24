@@ -556,6 +556,7 @@ export type Database = {
           last_seen_at: string | null
           latitude: number | null
           longitude: number | null
+          origin: string | null
           p256dh: string | null
           platform: string | null
           temperature_threshold: number | null
@@ -578,6 +579,7 @@ export type Database = {
           last_seen_at?: string | null
           latitude?: number | null
           longitude?: number | null
+          origin?: string | null
           p256dh?: string | null
           platform?: string | null
           temperature_threshold?: number | null
@@ -599,6 +601,7 @@ export type Database = {
           last_seen_at?: string | null
           latitude?: number | null
           longitude?: number | null
+          origin?: string | null
           p256dh?: string | null
           platform?: string | null
           temperature_threshold?: number | null

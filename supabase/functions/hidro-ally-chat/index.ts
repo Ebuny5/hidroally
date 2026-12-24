@@ -3,6 +3,7 @@ import { decodeAudio, MAX_AUDIO_BYTES, transcribeSpeech } from "../_shared/eleve
 import { corsHeaders } from "npm:@supabase/supabase-js@2/cors";
 import { serve } from "https://deno.land/std@0.168.0/http/server.ts";
 import { createClient } from "https://esm.sh/@supabase/supabase-js@2.50.5";
+import { hdssGrade } from '../_shared/hdss.ts';
 
 const MAX_MESSAGES    = 100;
 const MAX_MSG_LENGTH  = 10000;
@@ -333,15 +334,15 @@ serve(async (req) => {
       });
       const topTriggers = [...triggerMap.entries()].sort((a, b) => b[1] - a[1]).slice(0, 3).map(([t]) => t);
       const topAreas    = [...areaMap.entries()].sort((a, b) => b[1] - a[1]).slice(0, 3).map(([a]) => a);
-      const hdssAvg     = avgSeverity.toFixed(1);
-      const hdssLabel   = avgSeverity >= 3.5 ? 'severe (HDSS 4)' : avgSeverity >= 2.5 ? 'frequent (HDSS 3)' : avgSeverity >= 1.5 ? 'tolerable (HDSS 2)' : 'mild (HDSS 1)';
+      const hdssAvg     = hdssGrade(avgSeverity);
+      const hdssLabel   = ['mild (HDSS 1)', 'tolerable (HDSS 2)', 'frequent (HDSS 3)', 'severe (HDSS 4)'][hdssAvg - 1];
 
       userContext = `
 
 WARRIOR'S PERSONAL DATA (last ${sweatEpisodes.length} sweat episodes — USE THIS to personalise every response):
 - Sweat episodes in this window: ${sweatEpisodes.length}
 - Dry days (sweat-free / treatment days) in this window: ${dryDays.length} — these are EXCLUDED from the HDSS average and should be acknowledged as progress
-- Average HDSS severity: ${hdssAvg}/4 — clinically ${hdssLabel}
+- Typical HDSS grade: ${hdssAvg} of 4 — clinically ${hdssLabel}
 - Most common triggers: ${topTriggers.join(', ') || 'none yet'}
 - Most affected body areas: ${topAreas.join(', ') || 'none yet'}
 - Most recent episode details:

@@ -1,7 +1,7 @@
 import { describe, expect, it } from "bun:test";
 import { buildInsightsViewModel } from "./insightsAnalytics";
 import { buildGuide } from "./treatmentGuide";
-import { acceptCareGuide, applyCareGuide, careGuideRequest, requestSignature, type CareGuideRequest } from "./careGuideAI";
+import { acceptCareGuide, applyCareGuide, careGuideRequest, episodeKey, requestSignature, shouldRequestGuide, type CareGuideRequest } from "./careGuideAI";
 
 /** 10 episodes at HDSS 3: palms in all, face in 7; Stress in all. */
 const rows = (extra: Record<string, unknown> = {}) => Array.from({ length: 10 }, (_, i) => ({
@@ -147,5 +147,26 @@ describe("AI wording is kept only inside the app's own figures, reading, pages a
     expect(acceptCareGuide(null, req)).toBe(null);
     expect(acceptCareGuide({}, req)).toBe(null);
     expect(applyCareGuide(guide, null)).toBe(guide);
+  });
+});
+
+describe("Care Guide wording is rewritten only when the logs change", () => {
+  const logs = [
+    { id: "a", created_at: "2026-12-01T10:00:00Z" },
+    { id: "b", created_at: "2026-12-20T10:00:00Z" },
+    { id: "c", created_at: "2026-12-10T10:00:00Z" },
+  ];
+  it("keeps the same key across refreshes, days and list order", () => {
+    expect(episodeKey(logs)).toBe("3:b");
+    expect(episodeKey([...logs].reverse())).toBe("3:b");
+  });
+  it("changes the key when an episode is logged", () => {
+    expect(episodeKey([...logs, { id: "d", created_at: "2026-12-24T08:00:00Z" }])).toBe("4:d");
+  });
+  it("never asks Gemini again once wording is saved, and at most twice when a reply fails", () => {
+    expect(shouldRequestGuide(null)).toBe(true);
+    expect(shouldRequestGuide({ guide: { summary: "x" }, attempts: 1 })).toBe(false);
+    expect(shouldRequestGuide({ guide: null, attempts: 1 })).toBe(true);
+    expect(shouldRequestGuide({ guide: null, attempts: 2 })).toBe(false);
   });
 });

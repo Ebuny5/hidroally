@@ -1,7 +1,37 @@
-export const REMINDER_LIMIT = 2;
+export const REMINDER_LIMIT = 1;
 export const CHECK_IN_EPISODE_CUTOFF = 10;
 export const CLIMATE_LIMIT = 6;
-export const REMINDER_INTERVAL_MS = 8 * 60 * 60 * 1000;
+/** A newcomer gets a check-in at most once every 48 hours. */
+export const REMINDER_INTERVAL_MS = 48 * 60 * 60 * 1000;
+/** No check-in within eight hours of the person's last log. */
+export const RECENT_LOG_MS = 8 * 60 * 60 * 1000;
+/** An alert describes the weather now: one not delivered within 45 minutes is dropped, never shown late. */
+export const PUSH_TTL_SECONDS = 45 * 60;
+export const pushExpiry = (sentAtMs: number) => sentAtMs + PUSH_TTL_SECONDS * 1000;
+export const isExpiredPush = (expiresAt: unknown, nowMs: number) => {
+  const at = Number(expiresAt);
+  return Number.isFinite(at) && at > 0 && nowMs > at;
+};
+/** Browser alerts belong to hidroally.com; registrations made on the old hidroally.space address are retired. */
+const OFFICIAL_HOSTS = ['hidroally.com', 'www.hidroally.com'];
+const hostOf = (origin: unknown) => { try { return new URL(String(origin || '')).hostname.toLowerCase(); } catch { return ''; } };
+export const isOfficialOrigin = (origin: unknown) => OFFICIAL_HOSTS.includes(hostOf(origin));
+/**
+ * Browser registrations to switch off: any made on hidroally.space, and any with no recorded
+ * address once the same account has a browser confirmed on hidroally.com. Phone-app
+ * registrations and browsers of people without an account are never touched.
+ */
+export function retiredWebSubscriptionIds(
+  subs: { id: string; user_id?: string | null; device_token?: string | null; origin?: string | null }[],
+): Set<string> {
+  const web = subs.filter(sub => !sub.device_token);
+  const confirmed = new Set(web.filter(sub => sub.user_id && isOfficialOrigin(sub.origin)).map(sub => sub.user_id));
+  return new Set(web.filter(sub => {
+    const host = hostOf(sub.origin);
+    if (host === 'hidroally.space' || host.endsWith('.hidroally.space')) return true;
+    return !sub.origin && !!sub.user_id && confirmed.has(sub.user_id);
+  }).map(sub => sub.id));
+}
 export const CLIMATE_COOLDOWN_MS = 2 * 60 * 60 * 1000;
 export const isQuietHour = (hour: number) => hour >= 22 || hour < 6;
 export const hasCoordinates = (latitude: unknown, longitude: unknown) => typeof latitude === 'number' && Number.isFinite(latitude) && latitude >= -90 && latitude <= 90 && typeof longitude === 'number' && Number.isFinite(longitude) && longitude >= -180 && longitude <= 180;
@@ -53,9 +83,16 @@ export function climatePushCopy(risk: string, realFeel: number, humidity: number
 /** The smart check-in, worded exactly as the owner's newgooglehidro repo writes it. */
 export const CHECK_IN_TITLE = 'How are you feeling today?';
 export const CHECK_IN_BODY = 'A quick check-in helps HidroAlly spot your triggers and warn you before tough days ✨';
-export function checkInPayload() {
+/** The owner's wording first, then gentle alternatives; they take turns with each check-in a person has had. */
+export const CHECK_IN_WORDINGS: { title: string; body: string }[] = [
+  { title: CHECK_IN_TITLE, body: CHECK_IN_BODY },
+  { title: 'How has today been for you? 🌿', body: 'Whether it was a calm day or a sweaty one, a quick note helps HidroAlly learn what sets you off.' },
+  { title: 'A moment for you, Warrior 💙', body: 'Log how your skin has been lately. Every entry helps HidroAlly warn you earlier before tough days.' },
+];
+export function checkInPayload(step = 0) {
+  const { title, body } = CHECK_IN_WORDINGS[(Number.isFinite(step) ? Math.max(0, Math.floor(step)) : 0) % CHECK_IN_WORDINGS.length];
   return {
-    title: CHECK_IN_TITLE, body: CHECK_IN_BODY, tag: 'predictive-checkin', type: 'reminder', kind: 'reminder',
+    title, body, tag: 'predictive-checkin', type: 'reminder', kind: 'reminder',
     url: '/log-episode',
     actions: [
       { action: 'log', title: 'Quick check-in', url: '/log-episode' },
@@ -77,7 +114,7 @@ export function checkInSkipReason(state: {
   if (isQuietHour(state.localHour)) return 'quietHours';
   if (state.sentToday >= REMINDER_LIMIT) return 'dailyLimit';
   if (state.sinceReminderMs !== null && state.sinceReminderMs < REMINDER_INTERVAL_MS) return 'recentReminder';
-  if (state.sinceLogMs !== null && state.sinceLogMs < REMINDER_INTERVAL_MS) return 'recentLog';
+  if (state.sinceLogMs !== null && state.sinceLogMs < RECENT_LOG_MS) return 'recentLog';
   return null;
 }
 /** The old eight-hour and missed check-in alerts stay retired, whoever queues one. */

@@ -1,4 +1,4 @@
-import { isCheckInNotification, isRetiredCheckIn, checkInPayload, checkInSkipReason, estimatedLocalHour, climateVoiceDelivery, CLIMATE_LIMIT, climatePushCopy, isQuietHour, hasCoordinates, climateCooldownBlocks } from './deliveryRules.ts';
+import { isCheckInNotification, isRetiredCheckIn, checkInPayload, checkInSkipReason, estimatedLocalHour, climateVoiceDelivery, CLIMATE_LIMIT, climatePushCopy, isQuietHour, hasCoordinates, climateCooldownBlocks, PUSH_TTL_SECONDS, pushExpiry, retiredWebSubscriptionIds } from './deliveryRules.ts';
 import { fcmFailure, type PushResult } from './backgroundTestRules.ts';
 import { handleBackgroundTests } from './backgroundTests.ts';
 import { corsHeaders } from 'npm:@supabase/supabase-js@2/cors';
@@ -246,6 +246,7 @@ async function sendFcmPush(
         data: toFcmData({ ...payload, title, body, url, kind, tag, channel: isClimate ? 'climate' : 'reminder' }),
         android: {
           priority: 'HIGH',
+          ttl: `${PUSH_TTL_SECONDS}s`,
           notification: {
             channel_id: channelId,
             color: '#3A7BD5',
@@ -257,7 +258,7 @@ async function sendFcmPush(
           },
         },
         apns: {
-          headers: { 'apns-priority': '10' },
+          headers: { 'apns-priority': '10', 'apns-expiration': String(Math.floor(Date.now() / 1000) + PUSH_TTL_SECONDS) },
           payload: {
             aps: {
               alert: { title, body },
@@ -302,6 +303,9 @@ async function deliverPush(
   vapid: { publicKey: string; privateKey: string; subject: string },
 ): Promise<{ success: boolean; error?: string }> {
   if (isRetiredCheckIn(payload)) return { success: false, error: 'check_in_alerts_disabled' };
+  // Stamped so a device that was offline drops the alert instead of showing it late.
+  const sentAt = Date.now();
+  payload = { ...payload, sentAt, expiresAt: pushExpiry(sentAt) };
   if (sub?.device_token) {
     return sendFcmPush(String(sub.device_token), payload, sub?.platform);
   }
@@ -315,6 +319,16 @@ async function deliverPush(
     );
   }
   return { success: false, error: 'no_transport' };
+}
+
+/** Switches off browser registrations that do not belong to hidroally.com and returns the rest. */
+async function withoutRetiredWeb(supabase: any, subs: any[]): Promise<any[]> {
+  const retired = retiredWebSubscriptionIds(subs);
+  if (!retired.size) return subs;
+  const { error } = await supabase.from('push_subscriptions').update({ is_active: false }).in('id', [...retired]);
+  if (error) console.error('Unable to retire old-address registrations:', error.message);
+  else console.log(`Retired ${retired.size} old-address browser registration(s)`);
+  return subs.filter(sub => !retired.has(sub.id));
 }
 
 // ── Encrypt push message (RFC 8291) ──
@@ -436,7 +450,7 @@ async function sendWebPush(
         'Authorization': `vapid t=${token},k=${normalizedPublicKey}`,
         'Crypto-Key': `dh=${uint8ArrayToBase64Url(serverPublicKey)}`,
         'Encryption': `salt=${uint8ArrayToBase64Url(salt)}`,
-        'TTL': '86400',
+        'TTL': String(PUSH_TTL_SECONDS),
         'Urgency': 'high',
       },
       body: ciphertext,
@@ -776,7 +790,7 @@ async function handleRequest(req: Request): Promise<Response> {
       }
 
       let sent = 0, failed = 0, expired = 0;
-      const rows = subs || [];
+      const rows = await withoutRetiredWeb(supabase, subs || []);
       const CHUNK = 20;
 
       for (let i = 0; i < rows.length; i += CHUNK) {
@@ -822,7 +836,7 @@ async function handleRequest(req: Request): Promise<Response> {
       const nowMs = Date.now();
       const today = new Date(nowMs).toISOString().split('T')[0];
       // The phone app first, then the most recently used browser, so one person gets one check-in.
-      const ordered = [...(subs || [])].sort((a: any, b: any) =>
+      const ordered = [...(await withoutRetiredWeb(supabase, subs || []))].sort((a: any, b: any) =>
         Number(!!b.device_token) - Number(!!a.device_token) ||
         String(b.updated_at || '').localeCompare(String(a.updated_at || '')));
       const settledUsers = new Set<string>();
@@ -877,7 +891,11 @@ async function handleRequest(req: Request): Promise<Response> {
 
           if (dryRun) { sent++; if (sub.user_id) settledUsers.add(sub.user_id); continue; }
 
-          const result = await deliverPush(sub, checkInPayload(),
+          // Wordings take turns with each check-in this person has already had.
+          const { count: sentBefore } = await supabase.from('notification_log')
+            .select('*', { count: 'exact', head: true })
+            .eq(ownerColumn, ownerValue).eq('notification_type', 'logging_reminder');
+          const result = await deliverPush(sub, checkInPayload(sentBefore || 0),
             { publicKey: vapidPublicKey, privateKey: vapidPrivateKey, subject: vapidSubject });
           if (result.success) {
             sent++;
@@ -917,7 +935,7 @@ async function handleRequest(req: Request): Promise<Response> {
       let sent = 0, skipped = 0, failed = 0;
       const skipReasons = { missingLocation: 0, outsideDaytime: 0, lowRisk: 0, dailyLimit: 0, cooldown: 0 };
 
-      for (const sub of subs || []) {
+      for (const sub of await withoutRetiredWeb(supabase, subs || [])) {
         if (!hasCoordinates(sub.latitude, sub.longitude)) { skipped++; skipReasons.missingLocation++; continue; }
 
         try {

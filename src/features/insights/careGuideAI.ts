@@ -167,6 +167,22 @@ export function applyCareGuide(guide: Guide, ai: CareGuideAI | null): Guide {
   };
 }
 
+/**
+ * What the saved wording is tied to: how many logs the person has and which is newest.
+ * It changes only when a log is added or removed, never with the date, a refresh or a new sign-in.
+ */
+export function episodeKey(episodes: { id?: string | null; created_at?: string | null; date?: unknown }[]): string {
+  const stamp = (e: { created_at?: string | null; date?: unknown }) => String(e.created_at || e.date || "");
+  const newest = episodes.reduce<typeof episodes[number] | null>((a, e) => (!a || stamp(e) > stamp(a) ? e : a), null);
+  return `${episodes.length}:${newest?.id ?? "none"}`;
+}
+/** Gemini is asked at most twice for the same set of logs; a saved guide is never asked for again. */
+export const MAX_GUIDE_ATTEMPTS = 2;
+export function shouldRequestGuide(saved: { guide?: unknown; attempts?: number } | null): boolean {
+  if (!saved) return true;
+  return !saved.guide && (saved.attempts ?? 0) < MAX_GUIDE_ATTEMPTS;
+}
+
 /** A short fingerprint of the request: the saved wording is reused until the person's Analytics change. */
 export function requestSignature(req: CareGuideRequest): string {
   const s = JSON.stringify(req); let h = 5381;

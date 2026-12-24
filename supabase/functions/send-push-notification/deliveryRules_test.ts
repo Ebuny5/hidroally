@@ -1,8 +1,29 @@
 import { assertEquals } from 'https://deno.land/std@0.224.0/assert/mod.ts';
-import { REMINDER_LIMIT, CLIMATE_LIMIT, REMINDER_INTERVAL_MS, isQuietHour, hasCoordinates, climateCooldownBlocks } from './deliveryRules.ts';
-Deno.test('check-ins allow at most two a day', () => assertEquals(REMINDER_LIMIT, 2));
+import { REMINDER_LIMIT, CLIMATE_LIMIT, REMINDER_INTERVAL_MS, PUSH_TTL_SECONDS, pushExpiry, isExpiredPush, retiredWebSubscriptionIds, isQuietHour, hasCoordinates, climateCooldownBlocks } from './deliveryRules.ts';
+Deno.test('check-ins allow at most one a day', () => assertEquals(REMINDER_LIMIT, 1));
 Deno.test('climate allows at most six a day', () => assertEquals(CLIMATE_LIMIT, 6));
-Deno.test('check-in interval is eight hours', () => assertEquals(REMINDER_INTERVAL_MS, 28800000));
+Deno.test('check-ins are at least 48 hours apart', () => assertEquals(REMINDER_INTERVAL_MS, 48 * 3600000));
+Deno.test('an alert expires 45 minutes after it is sent', () => {
+  assertEquals(PUSH_TTL_SECONDS, 2700);
+  const sentAt = Date.UTC(2026, 11, 24, 14, 0);
+  assertEquals(isExpiredPush(pushExpiry(sentAt), sentAt + 45 * 60000), false);
+  assertEquals(isExpiredPush(pushExpiry(sentAt), sentAt + 45 * 60000 + 1), true);
+  // A 2 PM heat alert reaching the device at 4 PM is dropped; one with no expiry (older sender) still shows.
+  assertEquals(isExpiredPush(String(pushExpiry(sentAt)), sentAt + 2 * 3600000), true);
+  assertEquals(isExpiredPush(undefined, sentAt + 2 * 3600000), false);
+});
+Deno.test('hidroally.space browsers are retired, hidroally.com and the phone app are kept', () => {
+  const retired = retiredWebSubscriptionIds([
+    { id: 'space', user_id: 'u1', origin: 'https://hidroally.space' },
+    { id: 'com', user_id: 'u1', origin: 'https://www.hidroally.com' },
+    { id: 'unknown', user_id: 'u1', origin: null },
+    { id: 'phone', user_id: 'u1', device_token: 'abc', origin: null },
+    { id: 'other-unknown', user_id: 'u2', origin: null },
+    { id: 'guest', user_id: null, origin: null },
+    { id: 'apex', user_id: 'u3', origin: 'https://hidroally.com' },
+  ]);
+  assertEquals([...retired].sort(), ['space', 'unknown']);
+});
 Deno.test('quiet hours are 10 PM until 6 AM', () => {
   assertEquals(isQuietHour(22), true); assertEquals(isQuietHour(5), true);
   assertEquals(isQuietHour(6), false); assertEquals(isQuietHour(21), false);
@@ -54,19 +75,31 @@ Deno.test('check-in uses the repo wording with its emoji and buttons', () => {
   assertEquals(payload.url, '/log-episode');
   assertEquals(payload.actions.map(a => a.title), ['Quick check-in', 'See weather']);
 });
+Deno.test('check-in wordings take turns, starting with the repo wording, and all are recognised as check-ins', () => {
+  const titles = [0, 1, 2, 3].map(step => checkInPayload(step).title);
+  assertEquals(titles[0], 'How are you feeling today?');
+  assertEquals(new Set(titles.slice(0, 3)).size, 3);
+  assertEquals(titles[3], titles[0]);
+  for (const step of [0, 1, 2]) {
+    const payload = checkInPayload(step);
+    assertEquals(isCheckInNotification(payload), true);
+    assertEquals(isRetiredCheckIn(payload), false);
+    assertEquals(payload.tag, 'predictive-checkin');
+  }
+});
 Deno.test('check-in is silent from 10 PM until 6 AM', () => {
   assertEquals(checkInSkipReason({ ...free, localHour: 22 }), 'quietHours');
   assertEquals(checkInSkipReason({ ...free, localHour: 5 }), 'quietHours');
   assertEquals(checkInSkipReason({ ...free, localHour: 6 }), null);
   assertEquals(checkInSkipReason({ ...free, localHour: 21 }), null);
 });
-Deno.test('check-in stops after two in a day', () => {
-  assertEquals(checkInSkipReason({ ...free, sentToday: 1 }), null);
-  assertEquals(checkInSkipReason({ ...free, sentToday: 2 }), 'dailyLimit');
+Deno.test('check-in stops after one in a day', () => {
+  assertEquals(checkInSkipReason({ ...free, sentToday: 0 }), null);
+  assertEquals(checkInSkipReason({ ...free, sentToday: 1 }), 'dailyLimit');
 });
-Deno.test('check-in waits eight hours after the last check-in', () => {
-  assertEquals(checkInSkipReason({ ...free, sinceReminderMs: 8 * HOUR - 1 }), 'recentReminder');
-  assertEquals(checkInSkipReason({ ...free, sinceReminderMs: 8 * HOUR }), null);
+Deno.test('check-in waits 48 hours after the last check-in', () => {
+  assertEquals(checkInSkipReason({ ...free, sinceReminderMs: 48 * HOUR - 1 }), 'recentReminder');
+  assertEquals(checkInSkipReason({ ...free, sinceReminderMs: 48 * HOUR }), null);
 });
 Deno.test('check-in is skipped when the user logged in the last eight hours', () => {
   assertEquals(checkInSkipReason({ ...free, sinceLogMs: 8 * HOUR - 1 }), 'recentLog');

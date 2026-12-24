@@ -1,7 +1,7 @@
 // Professional Service Worker for SweatSmart App - FIXED FOR ANDROID
 // NOW INCLUDES: High-priority push notifications + Android support
 // Version control for cache busting
-const CACHE_VERSION = 'v2.9.0-smart-checkins';
+const CACHE_VERSION = 'v2.10.0-alert-expiry';
 const CACHE_NAME = `sweatsmart-${CACHE_VERSION}`;
 
 const OFFLINE_FALLBACK_URL = '/offline.html';
@@ -11,6 +11,23 @@ function isRetiredCheckIn(payload = {}) {
   return [payload.type, payload.kind].some(value => String(value) === 'missed-checkin')
     || /logging-reminder/i.test(String(payload.tag || ''))
     || /missed|eight.hour|8.hour|time\s+to\s+log/i.test(`${payload.title || ''} ${payload.body || ''}`);
+}
+
+// An alert describes the weather now. One that reaches the device after its expiry
+// (the device was offline) is dropped rather than shown late.
+function isExpiredPush(payload = {}) {
+  const at = Number(payload.expiresAt);
+  return Number.isFinite(at) && at > 0 && Date.now() > at;
+}
+// Alerts belong to hidroally.com. A copy of this worker still running on the old
+// hidroally.space address stops its own alerts and sends taps to the official site.
+const OFFICIAL_SITE = 'https://www.hidroally.com';
+const ON_OLD_ADDRESS = /(^|\.)hidroally\.space$/i.test((self.location && self.location.hostname) || '');
+async function retireOldAddress() {
+  try {
+    const subscription = await self.registration.pushManager.getSubscription();
+    if (subscription) await subscription.unsubscribe();
+  } catch (e) { /* nothing to retire */ }
 }
 
 // ============= INSTALL & ACTIVATE =============
@@ -43,7 +60,8 @@ self.addEventListener('activate', (event) => {
             })
         );
       }),
-      self.clients.claim()
+      self.clients.claim(),
+      ON_OLD_ADDRESS ? retireOldAddress() : Promise.resolve()
     ])
   );
 });
@@ -81,7 +99,8 @@ self.addEventListener('notificationclick', (event) => {
   const notifData = event.notification.data || {};
   const buttons = Array.isArray(notifData.actions) ? notifData.actions : [];
   const button = event.action ? buttons.find((a) => a && a.action === event.action) : null;
-  const urlToOpen = (button && button.url) || notifData.url || '/';
+  const path = (button && button.url) || notifData.url || '/';
+  const urlToOpen = ON_OLD_ADDRESS && path.startsWith('/') ? OFFICIAL_SITE + path : path;
 
   event.waitUntil(
     self.clients.matchAll({ type: 'window', includeUncontrolled: true }).then((clientList) => {
@@ -122,6 +141,8 @@ self.addEventListener('push', (event) => {
   }
 
   if (isRetiredCheckIn(data)) return;
+  if (isExpiredPush(data)) { console.log('📱 [SW] Late alert dropped'); return; }
+  if (ON_OLD_ADDRESS) { event.waitUntil(retireOldAddress()); return; }
   const isClimate = data.tag?.includes('climate') || data.channel === 'climate' || ['climate', 'low', 'moderate', 'high', 'extreme'].includes(data.type);
   const title = data.title || 'HidroAlly Alert';
   // Buttons sent with the alert (the check-in's "Quick check-in" / "See weather"), each with its own page.
