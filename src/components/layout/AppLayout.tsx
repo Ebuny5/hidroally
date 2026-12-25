@@ -1,4 +1,5 @@
 import React from "react";
+import { useLocation } from "react-router-dom";
 import { SidebarProvider } from "@/components/ui/sidebar";
 import Header from "./Header";
 import Sidebar from "./Sidebar";
@@ -9,12 +10,15 @@ import { useIsMobile } from "@/hooks/use-mobile";
 interface AppLayoutProps {
   children: React.ReactNode;
   isAuthenticated?: boolean;
+  showHeader?: boolean;
 }
 
-const AppLayout: React.FC<AppLayoutProps> = ({ children, isAuthenticated }) => {
+const AppLayout: React.FC<AppLayoutProps> = ({ children, isAuthenticated, showHeader }) => {
   const { user, loading } = useAuth();
   const isMobile = useIsMobile();
+  const { pathname } = useLocation();
   const authenticated = isAuthenticated ?? !!user;
+  const shouldShowHeader = showHeader ?? pathname === "/home";
 
   if (loading && isAuthenticated !== false) {
     return (
@@ -36,8 +40,8 @@ const AppLayout: React.FC<AppLayoutProps> = ({ children, isAuthenticated }) => {
 
   return (
     <SidebarProvider>
-      <div className="min-h-screen flex w-full max-w-[100vw] overflow-x-hidden flex-col">
-        <Header isAuthenticated={authenticated} />
+      <div className={`min-h-screen flex w-full max-w-[100vw] overflow-x-hidden flex-col ${!shouldShowHeader ? "safe-area-top" : ""}`}>
+        {shouldShowHeader && <Header isAuthenticated={authenticated} />}
         <div className="flex flex-1 w-full max-w-[100vw] overflow-x-hidden safe-area-left safe-area-right">
           {authenticated && !isMobile && <Sidebar />}
           <main className={`flex-1 w-full max-w-[100vw] overflow-x-hidden ${isMobile ? `px-0 py-0 ${authenticated ? "pb-20" : ""}` : "container py-6"}`}>

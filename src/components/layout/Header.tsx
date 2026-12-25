@@ -7,7 +7,7 @@ import {
   DropdownMenuSeparator,
   DropdownMenuTrigger,
 } from "@/components/ui/dropdown-menu";
-import { useNavigate, useLocation, Link } from "react-router-dom";
+import { useNavigate } from "react-router-dom";
 import { useAuth } from "@/contexts/AuthContext";
 import { useProfile } from "@/hooks/useProfile";
 import { LogOut, User, Settings, MessageSquare } from "lucide-react";
@@ -32,7 +32,6 @@ const getAvatarGradient = (initials: string) => {
 
 const Header: React.FC<HeaderProps> = ({ isAuthenticated }) => {
   const navigate = useNavigate();
-  const { pathname } = useLocation();
   const { user, signOut } = useAuth();
   const { profile } = useProfile();
 
@@ -85,7 +84,11 @@ const Header: React.FC<HeaderProps> = ({ isAuthenticated }) => {
             onClick={() => navigate(user ? "/home" : "/")}
           >
             <div className="flex items-center justify-center">
-              <span className="text-2xl drop-shadow-md">🤖</span>
+              <img
+                src="/sweatsmart-logo.png"
+                alt="HidroAlly"
+                className="w-9 h-9 rounded-xl object-cover shadow-md border border-white/30"
+              />
             </div>
             <div className="brand-container">
               <h1 className="text-white drop-shadow-md brand-title">
@@ -138,22 +141,7 @@ const Header: React.FC<HeaderProps> = ({ isAuthenticated }) => {
                   </DropdownMenuItem>
                 </DropdownMenuContent>
               </DropdownMenu>
-            ) : (
-              <div className="auth-buttons-container">
-                {pathname !== "/login" && <Link
-                  to="/login"
-                  className="nav-btn btn-login"
-                >
-                  Login
-                </Link>}
-                {pathname !== "/register" && <Link
-                  to="/register"
-                  className="nav-btn btn-signup"
-                >
-                  Sign Up
-                </Link>}
-              </div>
-            )}
+            ) : null}
           </div>
         </div>
       </div>
