@@ -362,24 +362,32 @@ body {
 
 @keyframes didYouKnowSoloGlide {
   0% {
-    transform: translate3d(-92%, 0, 0);
+    transform: translate3d(-108%, 0, 0);
     opacity: 0;
   }
-  5% {
+  4% {
     opacity: 1;
   }
-  92% {
+  37.5% {
+    transform: translate3d(0%, 0, 0);
+    opacity: 1;
+  }
+  62.5% {
+    transform: translate3d(0%, 0, 0);
+    opacity: 1;
+  }
+  95% {
     opacity: 1;
   }
   100% {
-    transform: translate3d(105%, 0, 0);
+    transform: translate3d(108%, 0, 0);
     opacity: 0;
   }
 }
 
 .did-you-know-solo {
   width: 100%;
-  animation: didYouKnowSoloGlide 30s linear 1 forwards;
+  animation: didYouKnowSoloGlide 40s linear 1 forwards;
   will-change: transform, opacity;
 }
 

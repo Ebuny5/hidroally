@@ -111,19 +111,44 @@ const DID_YOU_KNOW_SLIDES = [
 ] as const;
 
 const DidYouKnowCarousel = () => {
-  const [activeIndex, setActiveIndex] = useState(0);
-  const [slideKey, setSlideKey] = useState(0);
+  const [current, setCurrent] = useState({ index: 0, key: 0 });
+  const [exiting, setExiting] = useState<{ index: number; key: number } | null>(null);
   const [isPaused, setIsPaused] = useState(false);
   const resumeTimerRef = useRef<number | null>(null);
+  const elapsedRef = useRef(0);
+  const nextKeyRef = useRef(1);
+  const currentRef = useRef(current);
+  currentRef.current = current;
 
   useEffect(() => {
-    const reduced = typeof window !== "undefined" && window.matchMedia?.("(prefers-reduced-motion: reduce)")?.matches;
-    if (!reduced || isPaused) return;
+    const reduced =
+      typeof window !== "undefined" &&
+      window.matchMedia?.("(prefers-reduced-motion: reduce)")?.matches;
+    const handoffMs = reduced ? 40000 : 32000;
+    let lastTick = Date.now();
+
     const interval = window.setInterval(() => {
-      if (document.visibilityState === "visible") {
-        setActiveIndex((prev) => (prev + 1) % DID_YOU_KNOW_SLIDES.length);
+      const now = Date.now();
+      const delta = now - lastTick;
+      lastTick = now;
+
+      if (isPaused || document.visibilityState !== "visible") return;
+      elapsedRef.current += delta;
+
+      if (elapsedRef.current >= handoffMs) {
+        elapsedRef.current = 0;
+        const prev = currentRef.current;
+        const next = {
+          index: (prev.index + 1) % DID_YOU_KNOW_SLIDES.length,
+          key: nextKeyRef.current++,
+        };
+        if (!reduced) {
+          setExiting(prev);
+        }
+        setCurrent(next);
       }
-    }, 30000);
+    }, 250);
+
     return () => window.clearInterval(interval);
   }, [isPaused]);
 
@@ -148,20 +173,23 @@ const DidYouKnowCarousel = () => {
     }, 2000);
   };
 
-  const handleAnimationEnd = () => {
-    setActiveIndex((prev) => (prev + 1) % DID_YOU_KNOW_SLIDES.length);
-  };
-
   const handleDotClick = (idx: number) => {
-    setActiveIndex(idx);
-    setSlideKey((k) => k + 1);
+    elapsedRef.current = 0;
+    setExiting(null);
+    setCurrent({ index: idx, key: nextKeyRef.current++ });
   };
 
-  const activeSlide = DID_YOU_KNOW_SLIDES[activeIndex];
+  const activeSlide = DID_YOU_KNOW_SLIDES[current.index];
+  const visibleSlides = exiting
+    ? [
+        { ...exiting, isExiting: true },
+        { ...current, isExiting: false },
+      ]
+    : [{ ...current, isExiting: false }];
 
   return (
     <div
-      className="mt-3 min-h-[215px] sm:min-h-[235px] flex flex-col justify-between rounded-2xl p-5 sm:p-6 border border-violet-200/75 bg-gradient-to-br from-[#F5F3FF] via-[#FFF1F2] to-[#ECFDF5] shadow-sm overflow-hidden select-none"
+      className="mt-3 min-h-[225px] sm:min-h-[245px] flex flex-col justify-between rounded-2xl p-5 sm:p-6 border border-violet-200/75 bg-gradient-to-br from-[#F5F3FF] via-[#FFF1F2] to-[#ECFDF5] shadow-sm overflow-hidden select-none"
       onMouseEnter={() => setIsPaused(true)}
       onMouseLeave={() => setIsPaused(false)}
       onTouchStart={handleTouchStart}
@@ -170,33 +198,45 @@ const DidYouKnowCarousel = () => {
       aria-roledescription="carousel"
       aria-label="Hyperhidrosis facts"
     >
-      <p className={`text-xs sm:text-sm font-black transition-colors duration-500 ${activeSlide.textClass}`}>
+      <p className={`text-sm sm:text-base font-black transition-colors duration-500 ${activeSlide.textClass}`}>
         💡 Did you know?
       </p>
 
       <div className="flex-1 flex items-center overflow-hidden w-full py-3">
-        <div
-          key={`${activeIndex}-${slideKey}`}
-          className="did-you-know-solo"
-          data-paused={isPaused ? "true" : "false"}
-          onAnimationEnd={handleAnimationEnd}
-        >
-          <p className={`text-[13px] sm:text-sm font-medium leading-relaxed ${activeSlide.textClass}`}>
-            {activeSlide.lead ? (
-              <>
-                <strong className="font-extrabold">{activeSlide.lead}</strong>
-                {activeSlide.body}
-              </>
-            ) : (
-              activeSlide.body
-            )}
-          </p>
+        <div className="grid w-full">
+          {visibleSlides.map((item) => {
+            const slide = DID_YOU_KNOW_SLIDES[item.index];
+            return (
+              <div
+                key={item.key}
+                aria-hidden={item.isExiting}
+                className="col-start-1 row-start-1 did-you-know-solo"
+                data-paused={isPaused ? "true" : "false"}
+                onAnimationEnd={
+                  item.isExiting
+                    ? () => setExiting((ex) => (ex?.key === item.key ? null : ex))
+                    : undefined
+                }
+              >
+                <p className={`text-[15px] sm:text-base font-semibold leading-relaxed ${slide.textClass}`}>
+                  {slide.lead ? (
+                    <>
+                      <strong className="font-extrabold">{slide.lead}</strong>
+                      {slide.body}
+                    </>
+                  ) : (
+                    slide.body
+                  )}
+                </p>
+              </div>
+            );
+          })}
         </div>
       </div>
 
       <div className="flex items-center justify-center gap-1.5 pt-2" role="tablist" aria-label="Fact slides">
         {DID_YOU_KNOW_SLIDES.map((slide, idx) => {
-          const isCurrent = idx === activeIndex;
+          const isCurrent = idx === current.index;
           return (
             <button
               key={idx}
