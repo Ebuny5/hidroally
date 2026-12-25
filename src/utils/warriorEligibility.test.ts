@@ -1,5 +1,5 @@
 import { describe, it, expect } from "bun:test";
-import { checkWarriorEligibility, dailyLogLimitReached } from "./warriorEligibility";
+import { checkWarriorEligibility, dailyLogLimitReached, dailyDryDayLimitReached } from "./warriorEligibility";
 
 const flare = (date: string, extra: object = {}) => ({ date, created_at: date, is_dry_day: false, ...extra });
 const days = (n: number, start = 1) => Array.from({ length: n }, (_, i) => flare(`2026-12-${String(start + i).padStart(2, "0")}T10:00:00`));
@@ -43,5 +43,23 @@ describe("one flare-up log a day", () => {
   });
   it("blocks a second entry for a past day that already has one", () => {
     expect(dailyLogLimitReached([flare("2026-12-20T08:00:00")], new Date("2026-12-20T18:00:00"), now)).toBe(true);
+  });
+});
+
+describe("one dry-day log a day", () => {
+  const now = new Date("2026-12-24T15:00:00");
+  const dry = (date: string, extra: object = {}) => ({ date, created_at: date, is_dry_day: true, ...extra });
+  it("allows the first dry day of the day", () => {
+    expect(dailyDryDayLimitReached([dry("2026-12-23T09:00:00")], now, now)).toBe(false);
+  });
+  it("blocks a second dry day on the same day", () => {
+    expect(dailyDryDayLimitReached([dry("2026-12-24T08:00:00")], now, now)).toBe(true);
+  });
+  it("lets a flare-up already logged today stand beside a dry day", () => {
+    expect(dailyDryDayLimitReached([flare("2026-12-24T08:00:00")], now, now)).toBe(false);
+  });
+  it("blocks back-dating a second dry day after one was saved today", () => {
+    const savedToday = dry("2026-12-20T08:00:00", { created_at: "2026-12-24T09:00:00" });
+    expect(dailyDryDayLimitReached([savedToday], new Date("2026-12-21T10:00:00"), now)).toBe(true);
   });
 });

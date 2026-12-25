@@ -123,7 +123,11 @@ export const MFASetupDialog = ({ isOpen, onClose, onSuccess }: MFASetupDialogPro
             {qrCodeUrl && (
               <div className="flex flex-col items-center justify-center space-y-4">
                 <div className="bg-white p-4 rounded-xl border border-gray-100 shadow-sm">
-                  <QRCodeSVG value={qrCodeUrl} size={200} />
+                  {qrCodeUrl.startsWith('data:image/') ? (
+                    <img src={qrCodeUrl} alt="Authenticator App QR Code" className="w-[200px] h-[200px] object-contain" />
+                  ) : (
+                    <QRCodeSVG value={qrCodeUrl} size={200} />
+                  )}
                 </div>
                 <div className="text-center space-y-1">
                   <p className="text-sm font-medium text-gray-800">Scan QR Code</p>

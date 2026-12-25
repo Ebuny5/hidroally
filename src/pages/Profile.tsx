@@ -21,6 +21,16 @@ import { NativeBiometric } from "@capgo/capacitor-native-biometric";
 import { Capacitor } from "@capacitor/core";
 import { MFASetupDialog } from "@/components/profile/MFASetupDialog";
 import { supabase } from "@/integrations/supabase/client";
+import { createClient } from "@supabase/supabase-js";
+import { PasswordInput } from "@/components/ui/password-input";
+import {
+  Dialog,
+  DialogContent,
+  DialogDescription,
+  DialogFooter,
+  DialogHeader,
+  DialogTitle,
+} from "@/components/ui/dialog";
 import {
   AlertDialog,
   AlertDialogAction,
@@ -76,6 +86,10 @@ const Profile = () => {
   const [mfaEnabled, setMfaEnabled] = useState(false);
   const [showMfaDialog, setShowMfaDialog] = useState(false);
   const [mfaFactorId, setMfaFactorId] = useState<string | null>(null);
+  const [showBiometricPasswordDialog, setShowBiometricPasswordDialog] = useState(false);
+  const [biometricPassword, setBiometricPassword] = useState("");
+  const [biometricPasswordError, setBiometricPasswordError] = useState<string | null>(null);
+  const [isVerifyingPassword, setIsVerifyingPassword] = useState(false);
 
   const [showDeleteDialog, setShowDeleteDialog] = useState(false);
   const [isDeleting, setIsDeleting] = useState(false);
@@ -138,46 +152,103 @@ const Profile = () => {
           setBiometricSupported(false);
         }
       } else {
-        // Fallback for web testing (optional, usually false on web)
-        setBiometricSupported(true);
+        // Biometric app unlock is only available in the native app
+        setBiometricSupported(false);
       }
     };
     checkBiometric();
   }, []);
 
+  const enableNativeBiometric = async () => {
+    try {
+      await NativeBiometric.verifyIdentity({
+        reason: "For app unlock",
+        title: "Enable App Unlock",
+        subtitle: "Authenticate to enable biometric unlock",
+        description: "Verify your identity to enable biometric unlock",
+      });
+      setBiometricEnabled(true);
+      localStorage.setItem("app_biometric_unlock", "true");
+      toast({ title: "App Unlock Enabled", description: "Biometric unlock has been enabled." });
+    } catch (error) {
+      console.error("Biometric verification failed", error);
+      toast({
+        title: "Authentication Failed",
+        description: "Could not verify identity.",
+        variant: "destructive"
+      });
+      setBiometricEnabled(false);
+    }
+  };
+
+  const hasEmailPasswordAuth = Boolean(
+    user?.email && (
+      user.app_metadata?.provider === "email" ||
+      (Array.isArray(user.app_metadata?.providers) && user.app_metadata.providers.includes("email")) ||
+      user.identities?.some((id) => id.provider === "email")
+    )
+  );
+
   const toggleBiometric = async (checked: boolean) => {
     if (checked) {
-      if (Capacitor.isNativePlatform()) {
-        try {
-          await NativeBiometric.verifyIdentity({
-            reason: "For app unlock",
-            title: "Enable App Unlock",
-            subtitle: "Authenticate to enable biometric unlock",
-            description: "Verify your identity to enable biometric unlock",
-          });
-          // If successful
-          setBiometricEnabled(true);
-          localStorage.setItem("app_biometric_unlock", "true");
-          toast({ title: "App Unlock Enabled", description: "Biometric unlock has been enabled." });
-        } catch (error) {
-          console.error("Biometric verification failed", error);
-          toast({
-            title: "Authentication Failed",
-            description: "Could not verify identity.",
-            variant: "destructive"
-          });
-          setBiometricEnabled(false);
-        }
-      } else {
-        // Web fallback for testing
-        setBiometricEnabled(true);
-        localStorage.setItem("app_biometric_unlock", "true");
-        toast({ title: "App Unlock Enabled", description: "(Web Demo) Biometric unlock has been enabled." });
+      if (!Capacitor.isNativePlatform()) {
+        setBiometricEnabled(false);
+        return;
       }
+      if (hasEmailPasswordAuth) {
+        setBiometricPassword("");
+        setBiometricPasswordError(null);
+        setShowBiometricPasswordDialog(true);
+        return;
+      }
+      await enableNativeBiometric();
     } else {
       setBiometricEnabled(false);
       localStorage.setItem("app_biometric_unlock", "false");
       toast({ title: "App Unlock Disabled", description: "Biometric unlock has been disabled." });
+    }
+  };
+
+  const handleConfirmBiometricPassword = async (e: React.FormEvent) => {
+    e.preventDefault();
+    if (!user?.email || !biometricPassword) {
+      setBiometricPasswordError("Please enter your current password.");
+      return;
+    }
+
+    setIsVerifyingPassword(true);
+    setBiometricPasswordError(null);
+    try {
+      // Use a non-persisting client so checking the password never downgrades an active aal2 MFA session
+      const internal = supabase as unknown as { supabaseUrl?: string; supabaseKey?: string };
+      const url = internal.supabaseUrl || import.meta.env.VITE_SUPABASE_URL;
+      const key = internal.supabaseKey || import.meta.env.VITE_SUPABASE_PUBLISHABLE_KEY;
+      if (!url || !key) {
+        throw new Error("Unable to verify password right now.");
+      }
+      const verifyClient = createClient(url, key, {
+        auth: {
+          persistSession: false,
+          autoRefreshToken: false,
+          detectSessionInUrl: false,
+        },
+      });
+      const { error } = await verifyClient.auth.signInWithPassword({
+        email: user.email,
+        password: biometricPassword,
+      });
+      if (error) {
+        setBiometricPasswordError("Incorrect password. Please try again.");
+        return;
+      }
+      setShowBiometricPasswordDialog(false);
+      setBiometricPassword("");
+      await enableNativeBiometric();
+    } catch (err) {
+      console.error("Password verification error:", err);
+      setBiometricPasswordError("Could not verify password. Please try again.");
+    } finally {
+      setIsVerifyingPassword(false);
     }
   };
 
@@ -849,20 +920,22 @@ const Profile = () => {
                     <ArrowRight className="h-4 w-4 text-gray-400 group-hover:text-blue-500 transition-colors" />
                   </div>
 
-                  {/* App unlock */}
-                  <div className="flex items-center justify-between px-5 py-4 hover:bg-gray-50 transition-colors">
-                    <div className="flex flex-col">
-                      <span className="text-sm font-semibold text-gray-800">App unlock</span>
-                      <span className="text-xs text-gray-400">
-                        {biometricSupported ? "Require biometrics to open app" : "Biometrics not supported on this device"}
-                      </span>
+                  {/* App unlock (native app only) */}
+                  {Capacitor.isNativePlatform() && (
+                    <div className="flex items-center justify-between px-5 py-4 hover:bg-gray-50 transition-colors border-t border-gray-50">
+                      <div className="flex flex-col">
+                        <span className="text-sm font-semibold text-gray-800">App unlock</span>
+                        <span className="text-xs text-gray-400">
+                          {biometricSupported ? "Require biometrics to open app" : "Biometrics not supported on this device"}
+                        </span>
+                      </div>
+                      <Switch
+                        checked={biometricEnabled}
+                        disabled={!biometricSupported}
+                        onCheckedChange={toggleBiometric}
+                      />
                     </div>
-                    <Switch
-                      checked={biometricEnabled}
-                      disabled={!biometricSupported}
-                      onCheckedChange={toggleBiometric}
-                    />
-                  </div>
+                  )}
                 </div>
               </div>
 
@@ -901,6 +974,64 @@ const Profile = () => {
               checkMFAStatus();
             }}
           />
+
+          <Dialog
+            open={showBiometricPasswordDialog}
+            onOpenChange={(open) => {
+              if (!isVerifyingPassword) {
+                setShowBiometricPasswordDialog(open);
+                if (!open) {
+                  setBiometricPassword("");
+                  setBiometricPasswordError(null);
+                }
+              }
+            }}
+          >
+            <DialogContent className="sm:max-w-md bg-white">
+              <DialogHeader>
+                <DialogTitle>Confirm your password</DialogTitle>
+                <DialogDescription>
+                  Enter your current HidroAlly password before enabling biometric app unlock.
+                </DialogDescription>
+              </DialogHeader>
+              <form onSubmit={handleConfirmBiometricPassword} className="space-y-4">
+                <div className="space-y-2">
+                  <Label htmlFor="biometric-confirm-password">Current password</Label>
+                  <PasswordInput
+                    id="biometric-confirm-password"
+                    placeholder="Enter your password"
+                    value={biometricPassword}
+                    onChange={(e) => {
+                      setBiometricPassword(e.target.value);
+                      if (biometricPasswordError) setBiometricPasswordError(null);
+                    }}
+                    autoFocus
+                    required
+                  />
+                  {biometricPasswordError && (
+                    <p className="text-xs font-medium text-red-600">{biometricPasswordError}</p>
+                  )}
+                </div>
+                <DialogFooter className="gap-2 sm:gap-0">
+                  <Button
+                    type="button"
+                    variant="outline"
+                    disabled={isVerifyingPassword}
+                    onClick={() => {
+                      setShowBiometricPasswordDialog(false);
+                      setBiometricPassword("");
+                      setBiometricPasswordError(null);
+                    }}
+                  >
+                    Cancel
+                  </Button>
+                  <Button type="submit" disabled={isVerifyingPassword || !biometricPassword}>
+                    {isVerifyingPassword ? "Verifying..." : "Continue to Biometrics"}
+                  </Button>
+                </DialogFooter>
+              </form>
+            </DialogContent>
+          </Dialog>
 
           <AlertDialog open={showDeleteDialog} onOpenChange={setShowDeleteDialog}>
             <AlertDialogContent>

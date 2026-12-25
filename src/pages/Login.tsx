@@ -1,5 +1,5 @@
 
-import { useState } from "react";
+import { useState, useEffect } from "react";
 import { useNavigate, Link } from "react-router-dom";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
@@ -10,8 +10,9 @@ import { Separator } from "@/components/ui/separator";
 import AppLayout from "@/components/layout/AppLayout";
 import { useToast } from "@/hooks/use-toast";
 import { useGoogleAuth } from "@/hooks/useGoogleAuth";
+import { useAuth } from "@/contexts/AuthContext";
 import { supabase } from "@/integrations/supabase/client";
-import { Chrome, Mail } from "lucide-react";
+import { Chrome, Mail, ShieldCheck } from "lucide-react";
 import Captcha from "@/components/ui/captcha";
 import { resolvePostLoginRoute } from "@/utils/onboardingStatus";
 
@@ -20,10 +21,33 @@ const Login = () => {
   const [password, setPassword] = useState("");
   const [isLoading, setIsLoading] = useState(false);
   const [captchaVerified, setCaptchaVerified] = useState(false);
+  const [mfaStep, setMfaStep] = useState(false);
+  const [mfaFactorId, setMfaFactorId] = useState<string | null>(null);
+  const [mfaCode, setMfaCode] = useState("");
+  const [mfaVerifying, setMfaVerifying] = useState(false);
   const navigate = useNavigate();
   const { toast } = useToast();
   const { signInWithGoogle, isLoading: googleLoading } = useGoogleAuth();
+  const { user, mfaRequired, refreshMfaStatus, signOut } = useAuth();
 
+  // Enter MFA step if an active session still needs aal2 verification (e.g. OAuth or page reload)
+  useEffect(() => {
+    if (!mfaRequired) return;
+    setMfaStep(true);
+    let active = true;
+    supabase.auth.mfa.listFactors().then(({ data }) => {
+      if (!active) return;
+      const totpFactor = data?.totp.find((factor) => factor.status === "verified");
+      if (totpFactor) {
+        setMfaFactorId(totpFactor.id);
+      }
+    }).catch((err) => {
+      console.error("Failed to load MFA factors:", err);
+    });
+    return () => {
+      active = false;
+    };
+  }, [mfaRequired]);
 
   const handleLogin = async (e: React.FormEvent) => {
     e.preventDefault();
@@ -52,6 +76,18 @@ const Login = () => {
           variant: "destructive",
         });
       } else {
+        const needsMfa = await refreshMfaStatus();
+        if (needsMfa) {
+          const { data: factorsData } = await supabase.auth.mfa.listFactors();
+          const totpFactor = factorsData?.totp.find((factor) => factor.status === "verified");
+          if (totpFactor) {
+            setMfaFactorId(totpFactor.id);
+          }
+          setMfaCode("");
+          setMfaStep(true);
+          return;
+        }
+
         const route = await resolvePostLoginRoute(data.user);
         if (route === "/home") {
           toast({
@@ -72,7 +108,131 @@ const Login = () => {
     }
   };
 
+  const handleVerifyMfa = async (e: React.FormEvent) => {
+    e.preventDefault();
+    const cleaned = mfaCode.replace(/\D/g, "").slice(0, 6);
+    if (cleaned.length !== 6) {
+      toast({
+        title: "Invalid code",
+        description: "Please enter the 6-digit code from your authenticator app.",
+        variant: "destructive",
+      });
+      return;
+    }
 
+    setMfaVerifying(true);
+    try {
+      let factorId = mfaFactorId;
+      if (!factorId) {
+        const { data: factorsData, error: factorsError } = await supabase.auth.mfa.listFactors();
+        if (factorsError) throw factorsError;
+        const totpFactor = factorsData?.totp.find((factor) => factor.status === "verified");
+        if (!totpFactor) {
+          throw new Error("No verified authenticator app found for this account.");
+        }
+        factorId = totpFactor.id;
+        setMfaFactorId(factorId);
+      }
+
+      const { data: challengeData, error: challengeError } = await supabase.auth.mfa.challenge({
+        factorId,
+      });
+      if (challengeError) throw challengeError;
+
+      const { data: verifyData, error: verifyError } = await supabase.auth.mfa.verify({
+        factorId,
+        challengeId: challengeData.id,
+        code: cleaned,
+      });
+      if (verifyError) throw verifyError;
+
+      await refreshMfaStatus();
+      const verifiedUser = verifyData?.user ?? user;
+      const route = verifiedUser ? await resolvePostLoginRoute(verifiedUser) : "/home";
+      if (route === "/home") {
+        toast({
+          title: "Login successful",
+          description: "Welcome back to HidroAlly!",
+        });
+      }
+      navigate(route, { replace: true });
+    } catch (error: unknown) {
+      const message = error instanceof Error ? error.message : "Invalid code. Please try again.";
+      toast({
+        title: "Verification failed",
+        description: message,
+        variant: "destructive",
+      });
+      setMfaCode("");
+    } finally {
+      setMfaVerifying(false);
+    }
+  };
+
+  const handleCancelMfa = async () => {
+    setMfaStep(false);
+    setMfaCode("");
+    setMfaFactorId(null);
+    await signOut();
+  };
+
+  if (mfaStep || mfaRequired) {
+    return (
+      <AppLayout isAuthenticated={false}>
+        <div className="flex justify-center items-center min-h-[100dvh] w-full auth-lilac-page px-4 py-10">
+          <Card className="w-full max-w-md auth-lilac-card border shadow-2xl rounded-3xl relative pb-6">
+            <CardHeader className="space-y-2 text-center pt-8">
+              <div className="mx-auto flex h-14 w-14 items-center justify-center rounded-2xl bg-[var(--auth-card)] border border-[var(--auth-edge)] shadow-sm">
+                <ShieldCheck className="h-7 w-7 text-[var(--auth-ink)]" />
+              </div>
+              <CardTitle className="text-2xl font-bold text-[var(--auth-ink)]">
+                Two-Factor Verification
+              </CardTitle>
+              <CardDescription>
+                Enter the 6-digit code from your authenticator app to finish signing in.
+              </CardDescription>
+            </CardHeader>
+            <CardContent className="space-y-4">
+              <form onSubmit={handleVerifyMfa} className="space-y-4">
+                <div className="space-y-2">
+                  <Label htmlFor="mfa-code">6-digit verification code</Label>
+                  <Input
+                    id="mfa-code"
+                    type="text"
+                    inputMode="numeric"
+                    autoComplete="one-time-code"
+                    placeholder="000000"
+                    value={mfaCode}
+                    onChange={(e) => setMfaCode(e.target.value.replace(/\D/g, "").slice(0, 6))}
+                    maxLength={6}
+                    autoFocus
+                    required
+                    className="text-center text-2xl tracking-[0.4em] h-14 font-mono"
+                  />
+                </div>
+                <Button
+                  type="submit"
+                  className="w-full bg-[var(--auth-action)] text-[var(--auth-action-ink)] hover:bg-[var(--auth-action-hover)] font-bold h-14 rounded-lg text-base"
+                  disabled={mfaVerifying || mfaCode.length !== 6}
+                >
+                  {mfaVerifying ? "Verifying..." : "Verify & Continue"}
+                </Button>
+                <Button
+                  type="button"
+                  variant="outline"
+                  onClick={handleCancelMfa}
+                  disabled={mfaVerifying}
+                  className="w-full h-12 rounded-lg"
+                >
+                  Back to login
+                </Button>
+              </form>
+            </CardContent>
+          </Card>
+        </div>
+      </AppLayout>
+    );
+  }
 
   return (
     <AppLayout isAuthenticated={false}>

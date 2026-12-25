@@ -70,6 +70,7 @@ import { useProfile } from "@/hooks/useProfile";
 import NativeDeepLinks from "@/native/NativeDeepLinks";
 import PermissionSetupFlow from "@/components/permissions/PermissionSetupFlow";
 import PrivacyScreenManager from "@/native/PrivacyScreenManager";
+import BiometricLockManager from "@/native/BiometricLockManager";
 import { isOnboardedCached } from "@/utils/onboardingStatus";
 
 // Protected Route component
@@ -119,9 +120,16 @@ const ProtectedRoute = ({ children }: { children: React.ReactNode }) => {
 
 // Public Route component
 const PublicRoute = ({ children }: { children: React.ReactNode }) => {
-  const { user, loading } = useAuth();
+  const { user, loading, mfaRequired, mfaChecking } = useAuth();
+  const location = useLocation();
 
-  if (!loading && user) {
+  if (!loading && !mfaChecking && user) {
+    if (mfaRequired) {
+      if (location.pathname === "/login") {
+        return <ErrorBoundary>{children}</ErrorBoundary>;
+      }
+      return <Navigate to="/login" replace />;
+    }
     return <Navigate to="/home" replace />;
   }
 
@@ -276,6 +284,7 @@ const App = () => {
                 <NotificationListener />
                 <NativeDeepLinks />
                 <PrivacyScreenManager />
+                <BiometricLockManager />
                 <PermissionSetupFlow />
                 <ServiceWorkerUpdate />
                 <AppUpdatePrompt />

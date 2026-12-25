@@ -1,8 +1,9 @@
 import { useState, useEffect } from 'react';
+import { useNavigate } from 'react-router-dom';
 import { Card } from '@/components/ui/card';
 import { Button } from '@/components/ui/button';
 import { Switch } from '@/components/ui/switch';
-import { Lock, Bell, Save, Info, CloudSun, Database, TestTube, RefreshCw, ExternalLink, ShieldAlert, Send, Clock } from 'lucide-react';
+import { ArrowLeft, Lock, Bell, Save, Info, CloudSun, Database, TestTube, RefreshCw, ExternalLink, ShieldAlert, Send, Clock } from 'lucide-react';
 import { toast } from 'sonner';
 import { notificationManager, isBackgroundNotificationsEnabled, setBackgroundNotificationsEnabled } from '@/services/NotificationManager';
 import { audioAlertPlayer } from '@/utils/audioAlertPlayer';
@@ -17,6 +18,7 @@ const ANDROID_SETTINGS_INTENT = 'intent:#Intent;action=android.settings.APPLICAT
 import type { Thresholds } from '@/types';
 
 const Settings = () => {
+  const navigate = useNavigate();
   const { user } = useAuth();
   const [autoRefresh, setAutoRefresh] = useState(true);
   const [soundAlerts, setSoundAlerts] = useState(true);
@@ -66,10 +68,20 @@ const Settings = () => {
   return (
     <div className="min-h-screen bg-black pb-24 text-zinc-100">
       {/* Header */}
-      <header className="bg-zinc-900 border-b border-zinc-800 sticky top-0 z-10 shadow-sm">
-        <div className="max-w-2xl mx-auto px-4 py-4">
-          <h1 className="text-2xl font-black tracking-tight text-white">Settings</h1>
-          <p className="text-sm text-zinc-400">Manage your clinical preferences</p>
+      <header className="bg-zinc-900 border-b border-zinc-800 sticky top-0 z-10 shadow-sm safe-area-top">
+        <div className="max-w-2xl mx-auto px-4 py-4 flex items-center gap-3">
+          <button
+            type="button"
+            onClick={() => (window.history.length > 1 ? navigate(-1) : navigate('/home'))}
+            aria-label="Go back"
+            className="flex h-10 w-10 shrink-0 items-center justify-center rounded-xl border border-zinc-700 bg-zinc-800 text-zinc-100 transition-colors hover:bg-zinc-700"
+          >
+            <ArrowLeft className="h-5 w-5" />
+          </button>
+          <div>
+            <h1 className="text-2xl font-black tracking-tight text-white">Settings</h1>
+            <p className="text-sm text-zinc-400">Manage your clinical preferences</p>
+          </div>
         </div>
       </header>
 

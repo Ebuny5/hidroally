@@ -8,6 +8,9 @@ interface AuthContextType {
   user: User | null;
   session: Session | null;
   loading: boolean;
+  mfaRequired: boolean;
+  mfaChecking: boolean;
+  refreshMfaStatus: () => Promise<boolean>;
   signOut: () => Promise<void>;
 }
 
@@ -15,6 +18,9 @@ const AuthContext = createContext<AuthContextType>({
   user: null,
   session: null,
   loading: true,
+  mfaRequired: false,
+  mfaChecking: false,
+  refreshMfaStatus: async () => false,
   signOut: async () => {},
 });
 
@@ -30,6 +36,25 @@ export const AuthProvider: React.FC<{ children: React.ReactNode }> = ({ children
   const [user, setUser] = useState<User | null>(null);
   const [session, setSession] = useState<Session | null>(null);
   const [loading, setLoading] = useState(true);
+  const [mfaRequired, setMfaRequired] = useState(false);
+  const [mfaChecking, setMfaChecking] = useState(false);
+
+  const refreshMfaStatus = React.useCallback(async (): Promise<boolean> => {
+    try {
+      const { data, error } = await supabase.auth.mfa.getAuthenticatorAssuranceLevel();
+      if (error || !data) {
+        setMfaRequired(false);
+        return false;
+      }
+      const needed = data.nextLevel === 'aal2' && data.currentLevel !== 'aal2';
+      setMfaRequired(needed);
+      return needed;
+    } catch (err) {
+      console.error('Error checking MFA assurance level:', err);
+      setMfaRequired(false);
+      return false;
+    }
+  }, []);
 
   useEffect(() => {
     let mounted = true;
@@ -77,6 +102,7 @@ export const AuthProvider: React.FC<{ children: React.ReactNode }> = ({ children
         // For OAuth callbacks (SIGNED_IN with session), ensure we update state
         if (event === 'SIGNED_IN' && session) {
           console.log('OAuth/Login detected, setting session');
+          setMfaChecking(true);
           setSession(session);
           setUser(session.user);
           finishLoading();
@@ -87,6 +113,8 @@ export const AuthProvider: React.FC<{ children: React.ReactNode }> = ({ children
           console.log('User signed out');
           setSession(null);
           setUser(null);
+          setMfaRequired(false);
+          setMfaChecking(false);
           finishLoading();
           return;
         }
@@ -172,6 +200,22 @@ export const AuthProvider: React.FC<{ children: React.ReactNode }> = ({ children
     };
   }, []);
 
+  useEffect(() => {
+    if (!session?.user) {
+      setMfaRequired(false);
+      setMfaChecking(false);
+      return;
+    }
+    let active = true;
+    setMfaChecking(true);
+    refreshMfaStatus().finally(() => {
+      if (active) setMfaChecking(false);
+    });
+    return () => {
+      active = false;
+    };
+  }, [session?.access_token, session?.user, refreshMfaStatus]);
+
   const signOut = async () => {
     try {
       // Remove the device's native push token binding while the session is still
@@ -179,6 +223,8 @@ export const AuthProvider: React.FC<{ children: React.ReactNode }> = ({ children
       const { clearNativePushBinding } = await import('@/services/NativePushService');
       await clearNativePushBinding();
       await supabase.auth.signOut();
+      setMfaRequired(false);
+      setMfaChecking(false);
       // Clear all auth-related storage
       localStorage.removeItem('sb-ujbcolxawpzfjkjviwqw-auth-token');
     } catch (error) {
@@ -187,7 +233,7 @@ export const AuthProvider: React.FC<{ children: React.ReactNode }> = ({ children
   };
 
   return (
-    <AuthContext.Provider value={{ user, session, loading, signOut }}>
+    <AuthContext.Provider value={{ user, session, loading, mfaRequired, mfaChecking, refreshMfaStatus, signOut }}>
       {children}
     </AuthContext.Provider>
   );

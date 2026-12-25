@@ -39,7 +39,8 @@ interface Conversation {
 
 // ── Constants ─────────────────────────────────────────────────────────────────
 const MAX_MESSAGES_PER_CONV = 40;
-const DAILY_VOICE_LIMIT     = 4;
+const DAILY_VOICE_LIMIT     = 3;
+const DAILY_IMAGE_LIMIT     = 1;
 
 // ── Neural Glow animation (CSS injected once) ─────────────────────────────────
 const NEURAL_GLOW_STYLE = `
@@ -650,6 +651,18 @@ const HidroAlly = () => {
     localStorage.setItem(key, String(getVoiceUsageToday() + 1));
   }, [user, getVoiceUsageToday]);
 
+  const getImageUsageToday = useCallback(() => {
+    if (!user) return 0;
+    const key = `hidro_image_${user.id}_${format(new Date(), 'yyyy-MM-dd')}`;
+    return parseInt(localStorage.getItem(key) || '0', 10) || 0;
+  }, [user]);
+
+  const incrementImageUsage = useCallback(() => {
+    if (!user) return;
+    const key = `hidro_image_${user.id}_${format(new Date(), 'yyyy-MM-dd')}`;
+    localStorage.setItem(key, String(getImageUsageToday() + 1));
+  }, [user, getImageUsageToday]);
+
   // ── Save messages to DB ────────────────────────────────────────────────────
   const saveMessages = useCallback(async (convId: string, msgs: Message[]) => {
     if (!user) return;
@@ -809,7 +822,7 @@ const HidroAlly = () => {
   // ── Full voice chat: record → Gemini STT → chat → auto-speak ──────────────
   const startVoiceChat = async () => {
     if (getVoiceUsageToday() >= DAILY_VOICE_LIMIT) {
-      toast.error('Daily voice limit reached 💙 Upgrade to Warrior Plan for unlimited voice chat');
+      toast.error(`Daily voice limit reached (${DAILY_VOICE_LIMIT} per day during closed testing).`);
       return;
     }
     try {
@@ -973,6 +986,11 @@ const HidroAlly = () => {
   const handleImageAttach = (e: React.ChangeEvent<HTMLInputElement>) => {
     const file = e.target.files?.[0];
     if (!file) return;
+    if (getImageUsageToday() >= DAILY_IMAGE_LIMIT) {
+      toast.error(`Daily picture upload limit reached (${DAILY_IMAGE_LIMIT} per day during closed testing).`);
+      e.target.value = '';
+      return;
+    }
     if (!file.type.startsWith('image/') && file.type !== 'application/pdf') {
       toast.error('Please attach an image or PDF document');
       return;
@@ -994,9 +1012,13 @@ const HidroAlly = () => {
 
     trackAction("hidroally_chat_uses");
 
+    const capturedImage = pendingImage;
+    if (capturedImage && getImageUsageToday() >= DAILY_IMAGE_LIMIT) {
+      toast.error(`Daily picture upload limit reached (${DAILY_IMAGE_LIMIT} per day during closed testing).`);
+      return;
+    }
     setInput('');
     setShowSuggestions(false);
-    const capturedImage = pendingImage;
     setPendingImage(null);
 
     // Message limit check
@@ -1073,6 +1095,10 @@ const HidroAlly = () => {
         toast.error(failure?.error || 'HidroAlly could not complete this reply. Please try again.');
         setIsLoading(false);
         return;
+      }
+
+      if (capturedImage) {
+        incrementImageUsage();
       }
 
       if (res.headers.get('content-type')?.includes('application/json')) {

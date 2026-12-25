@@ -74,6 +74,26 @@ export function dailyLogLimitReached(episodes: any[], logDate: Date, now: Date =
   });
 }
 
+/**
+ * One dry-day log a day, for everyone. True when a dry day is already recorded for the day being
+ * logged, or one was already saved today (so back-dating cannot be used to log several in a day).
+ */
+export function dailyDryDayLimitReached(episodes: any[], logDate: Date, now: Date = new Date()): boolean {
+  if (!Array.isArray(episodes)) return false;
+  const target = dayKey(logDate);
+  const today = dayKey(now);
+  return episodes.some(ep => {
+    if (!ep?.is_dry_day) return false;
+    const d = episodeDate(ep);
+    if (d && dayKey(d) === target) return true;
+    const saved = ep?.created_at ? new Date(ep.created_at) : null;
+    return Boolean(saved && !isNaN(saved.getTime()) && dayKey(saved) === today);
+  });
+}
+
 export const DAILY_LIMIT_TITLE = "You've already logged a flare-up for this day ✨";
 export const DAILY_LIMIT_MESSAGE =
   "HidroAlly keeps one flare-up entry a day so your pattern stays clear. For questions or tips right now, chat with HidroAlly.";
+export const DAILY_DRY_LIMIT_TITLE = "You've already logged a dry day for this day ✨";
+export const DAILY_DRY_LIMIT_MESSAGE =
+  "HidroAlly keeps one dry-day entry a day so your recovery streak stays accurate.";

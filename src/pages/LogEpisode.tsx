@@ -32,7 +32,7 @@ import { ConversationProvider } from "@elevenlabs/react";
 import { PRIMARY_ZONES, TRUNCAL_ZONES, TRIGGER_GROUPS } from "@/features/voice/episodeChoices";
 import { useVoiceLogging } from "@/hooks/useVoiceLogging";
 import VoiceVisualizer from "@/components/episode/VoiceVisualizer";
-import { dailyLogLimitReached, DAILY_LIMIT_TITLE, DAILY_LIMIT_MESSAGE } from "@/utils/warriorEligibility";
+import { dailyLogLimitReached, dailyDryDayLimitReached, DAILY_LIMIT_TITLE, DAILY_LIMIT_MESSAGE, DAILY_DRY_LIMIT_TITLE, DAILY_DRY_LIMIT_MESSAGE } from "@/utils/warriorEligibility";
 import { ToastAction } from "@/components/ui/toast";
 
 // ── COMPREHENSIVE CLINICAL KNOWLEDGE MATRIX ──────────────────────────────────
@@ -598,6 +598,10 @@ const LogEpisodeContent = () => {
     () => Boolean(date) && dailyLogLimitReached(episodes || [], date as Date),
     [episodes, date]
   );
+  const dryDayAlreadyLogged = useMemo(
+    () => Boolean(date) && dailyDryDayLimitReached(episodes || [], date as Date),
+    [episodes, date]
+  );
   const [bodyAreas, setBodyAreas] = useState<string[]>([]);
   const [triggers, setTriggers] = useState<Trigger[]>([]);
   const [notes, setNotes] = useState<string>("");
@@ -786,12 +790,19 @@ const LogEpisodeContent = () => {
       }
     }
 
-    // One flare-up log a day for everyone; dry days are not limited.
+    // One flare-up log a day and one dry-day log a day, for everyone.
     if (!isDryDay && dailyLogLimitReached(episodes || [], date)) {
       toast({
         title: DAILY_LIMIT_TITLE,
         description: DAILY_LIMIT_MESSAGE,
         action: <ToastAction altText="Chat with HidroAlly" onClick={() => navigate("/hidro-ally")}>Open chat</ToastAction>,
+      });
+      return false;
+    }
+    if (isDryDay && dailyDryDayLimitReached(episodes || [], date)) {
+      toast({
+        title: DAILY_DRY_LIMIT_TITLE,
+        description: DAILY_DRY_LIMIT_MESSAGE,
       });
       return false;
     }
@@ -1206,6 +1217,15 @@ const LogEpisodeContent = () => {
                   </div>
                 )}
 
+                {dryDayAlreadyLogged && isDryDay && (
+                  <div role="status" data-testid="daily-dry-limit-notice" className="order-2 lg:order-none w-full bg-teal-50 rounded-3xl p-5 lg:p-6 border border-teal-200">
+                    <h4 className="text-sm lg:text-base font-bold text-teal-900">{DAILY_DRY_LIMIT_TITLE}</h4>
+                    <p className="text-xs lg:text-sm text-teal-800 mt-1 leading-relaxed">
+                      {DAILY_DRY_LIMIT_MESSAGE}
+                    </p>
+                  </div>
+                )}
+
                 {/* ── CARD: DRY MODE TOGGLE ────────────────────────────────────── */}
                 <div className="order-2 lg:order-none w-full bg-white rounded-3xl p-5 lg:p-6 shadow-xs border border-slate-100 flex items-center justify-between gap-3">
                   <div className="flex items-center gap-3.5 min-w-0">
@@ -1288,9 +1308,9 @@ const LogEpisodeContent = () => {
                     <button
                       type="button"
                       onClick={() => handleSubmit()}
-                      disabled={isSubmitting}
+                      disabled={isSubmitting || dryDayAlreadyLogged}
                       className={cn(
-                        "relative overflow-hidden w-full py-3.5 rounded-2xl bg-gradient-to-r from-teal-400 via-cyan-400 to-indigo-400 hover:from-teal-300 hover:to-indigo-300 text-white font-extrabold transition-all shadow-lg shadow-teal-500/25 text-sm flex items-center justify-center gap-2 active:scale-[0.99]",
+                        "relative overflow-hidden w-full py-3.5 rounded-2xl bg-gradient-to-r from-teal-400 via-cyan-400 to-indigo-400 hover:from-teal-300 hover:to-indigo-300 text-white font-extrabold transition-all shadow-lg shadow-teal-500/25 text-sm flex items-center justify-center gap-2 active:scale-[0.99] disabled:opacity-60 disabled:cursor-not-allowed",
                         isSubmitting && "cursor-wait animate-beam-glow"
                       )}
                     >
@@ -1299,6 +1319,11 @@ const LogEpisodeContent = () => {
                           <span aria-hidden className="pointer-events-none absolute inset-y-0 -left-1/3 w-1/3 bg-gradient-to-r from-transparent via-white/40 to-transparent animate-beam-sweep" />
                           <Loader2 className="h-4 w-4 animate-spin text-white" />
                           <span className="relative">Saving Dry Day...</span>
+                        </>
+                      ) : dryDayAlreadyLogged ? (
+                        <>
+                          <BookmarkCheck className="h-4 w-4 stroke-[2.5] text-white" />
+                          Dry Day Already Logged
                         </>
                       ) : (
                         <>
@@ -2000,11 +2025,27 @@ const LogEpisodeContent = () => {
             type="button"
             aria-label={isListening ? "Stop voice logging" : "Start voice logging"}
             disabled={isSubmitting || isDryDay}
-            onClick={isListening ? stopListening : () => { void startListening(); }}
+            onClick={() => {
+              if (isListening) {
+                stopListening();
+                return;
+              }
+              if (dayAlreadyLogged && !isDryDay) {
+                toast({
+                  title: DAILY_LIMIT_TITLE,
+                  description: DAILY_LIMIT_MESSAGE,
+                  action: <ToastAction altText="Chat with HidroAlly" onClick={() => navigate("/hidro-ally")}>Open chat</ToastAction>,
+                });
+                return;
+              }
+              void startListening();
+            }}
             className={cn(
               "w-14 h-14 lg:w-14 lg:h-14 rounded-full flex items-center justify-center shadow-2xl transition-all active:scale-95 border-2 border-white/25",
               isListening
                 ? "bg-red-500 text-white animate-pulse"
+                : dayAlreadyLogged && !isDryDay
+                ? "bg-slate-400 text-white opacity-70 cursor-not-allowed"
                 : "bg-gradient-to-tr from-indigo-600 to-teal-500 text-white shadow-indigo-500/30 hover:scale-105"
             )}
           >

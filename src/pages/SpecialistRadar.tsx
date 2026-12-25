@@ -7,6 +7,7 @@ import { useEpisodes } from '@/hooks/useEpisodes';
 import { useEngagement } from '@/hooks/useEngagement';
 import { formatHdss } from '@/utils/hdssGauger';
 import { supabase } from '@/integrations/supabase/client';
+import { format } from 'date-fns';
 import { toast } from 'sonner';
 import {
   MapPin, Navigation, Star, Phone, Globe, ExternalLink,
@@ -585,9 +586,37 @@ const SpecialistRadar = () => {
     return () => { if (watchId !== null) navigator.geolocation.clearWatch(watchId); };
   }, []);
 
+  // ── Daily closed-testing search limit (1 search / day, results cached) ───
+  const getRadarCacheKey = useCallback(() => {
+    if (!user) return null;
+    return `hidro_radar_${user.id}_${format(new Date(), 'yyyy-MM-dd')}`;
+  }, [user]);
+
+  const readTodayRadarCache = useCallback((): { doctors: Doctor[]; meta: any; scope?: ScopeFilter } | null => {
+    const key = getRadarCacheKey();
+    if (!key) return null;
+    try {
+      const raw = localStorage.getItem(key);
+      if (!raw) return null;
+      return JSON.parse(raw);
+    } catch {
+      return null;
+    }
+  }, [getRadarCacheKey]);
+
   // ── Fetch specialists ───────────────────────────────────────────────────
-  const fetchDoctors = useCallback(async () => {
+  const fetchDoctors = useCallback(async (isManualRefresh = false) => {
     if (!location) { toast.error('Waiting for your location...'); return; }
+    const cachedToday = readTodayRadarCache();
+    if (cachedToday) {
+      setDoctors(cachedToday.doctors || []);
+      setMeta(cachedToday.meta || null);
+      if (isManualRefresh) {
+        toast.error('Daily Specialist Radar limit reached (1 search per day during closed testing). Showing today’s saved results.');
+      }
+      return;
+    }
+
     setIsLoading(true);
     try {
       const { data: sessionData } = await supabase.auth.getSession();
@@ -611,20 +640,40 @@ const SpecialistRadar = () => {
         throw new Error(errData.error || 'Search failed');
       }
       const { doctors: results, meta: resMeta } = await res.json();
-      setDoctors(results || []);
-      setMeta(resMeta || null);
+      const nextDoctors = results || [];
+      const nextMeta = resMeta || null;
+      setDoctors(nextDoctors);
+      setMeta(nextMeta);
+      const key = getRadarCacheKey();
+      if (key) {
+        try {
+          localStorage.setItem(key, JSON.stringify({ doctors: nextDoctors, meta: nextMeta, scope }));
+        } catch {
+          // ignore storage quota errors
+        }
+      }
     } catch (e) {
       console.error('Specialist search error:', e);
       toast.error('Could not find specialists — check your connection');
     } finally {
       setIsLoading(false);
     }
-  }, [location, scope, city, state, country, countryCode, continent]);
+  }, [location, scope, city, state, country, countryCode, continent, readTodayRadarCache, getRadarCacheKey]);
 
-  // Auto-fetch: fires once geoReady + user auth available, and on scope changes
+  // Restore today's saved results immediately when opening Specialist Radar
+  useEffect(() => {
+    const cachedToday = readTodayRadarCache();
+    if (cachedToday) {
+      setDoctors(cachedToday.doctors || []);
+      setMeta(cachedToday.meta || null);
+      if (cachedToday.scope) setScope(cachedToday.scope);
+    }
+  }, [readTodayRadarCache]);
+
+  // Auto-fetch: fires once geoReady + user auth available if not already searched today
   useEffect(() => {
     if (geoReady && location && user && !isGeocoding) {
-      fetchDoctors();
+      void fetchDoctors(false);
     }
   }, [geoReady, user, scope, location?.lat, location?.lng, isGeocoding]); // scope change or location change (after geocoding completes) = re-fetch
 
@@ -700,7 +749,7 @@ const SpecialistRadar = () => {
                 style={{ background: showFilters ? 'rgba(0,188,212,0.18)' : 'rgba(255,255,255,0.06)', border: `1px solid ${showFilters ? 'rgba(0,188,212,0.38)' : 'rgba(255,255,255,0.1)'}` }}>
                 <Filter className="h-4 w-4 text-teal-400" />
               </button>
-              <button onClick={fetchDoctors} disabled={isLoading}
+              <button onClick={() => void fetchDoctors(true)} disabled={isLoading}
                 className="w-10 h-10 rounded-xl flex items-center justify-center transition-all"
                 style={{ background: 'rgba(255,255,255,0.06)', border: '1px solid rgba(255,255,255,0.1)' }}>
                 {isLoading ? <Loader2 className="h-4 w-4 text-teal-400 animate-spin" /> : <RefreshCw className="h-4 w-4 text-white/40" />}
@@ -712,7 +761,13 @@ const SpecialistRadar = () => {
           <div className="flex rounded-xl p-0.5 gap-0.5"
             style={{ background: 'rgba(255,255,255,0.05)', border: '1px solid rgba(255,255,255,0.08)' }}>
             {(['state', 'country', 'continent'] as ScopeFilter[]).map(s => (
-              <button key={s} onClick={() => setScope(s)}
+              <button key={s} onClick={() => {
+                if (s !== scope && readTodayRadarCache()) {
+                  toast.error('Daily Specialist Radar limit reached (1 search per day during closed testing). Showing today’s saved results.');
+                  return;
+                }
+                setScope(s);
+              }}
                 className="flex-1 py-2 rounded-[10px] text-[11px] font-bold capitalize transition-all"
                 style={{
                   background: scope === s ? 'rgba(0,188,212,0.22)' : 'transparent',
