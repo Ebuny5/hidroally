@@ -360,6 +360,33 @@ body {
   }
 }
 
+@keyframes didYouKnowLeftToRight {
+  0% {
+    transform: translate3d(-50%, 0, 0);
+  }
+  100% {
+    transform: translate3d(0%, 0, 0);
+  }
+}
+
+.did-you-know-track {
+  display: flex;
+  width: max-content;
+  animation: didYouKnowLeftToRight 60s linear infinite; /* 12s per slide × 5 slides */
+  will-change: transform;
+}
+
+.did-you-know-track[data-paused="true"] {
+  animation-play-state: paused;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .did-you-know-track {
+    animation: none;
+    transform: translate3d(-50%, 0, 0);
+  }
+}
+
 @media (max-width: 640px) {
   .marquee-content {
     animation-duration: 29s;

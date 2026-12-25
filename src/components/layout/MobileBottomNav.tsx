@@ -89,14 +89,14 @@ const MobileBottomNav: React.FC = () => {
               {({ isActive }) => (
                 <div className="flex flex-col items-center justify-center">
                   <div className={cn(
-                    "w-10 h-9 rounded-xl flex items-center justify-center transition-colors",
+                    "w-11 h-9 rounded-xl flex items-center justify-center transition-colors",
                     isActive
                       ? `${item.activeBg} shadow-sm`
                       : "hover:bg-[var(--nav-active-bg)]"
                   )}>
                     <item.icon className={cn(
-                      "transition-colors",
-                      item.path === "/log-episode" ? "h-[23px] w-[23px]" : "h-5 w-5",
+                      "transition-colors translate-y-[1px]",
+                      item.path === "/log-episode" ? "h-[25px] w-[25px]" : "h-6 w-6",
                       isActive ? `${item.activeColor} stroke-[2.5]` : "text-[color:var(--nav-icon)] stroke-[2]"
                     )} />
                   </div>

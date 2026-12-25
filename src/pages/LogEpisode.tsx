@@ -1155,8 +1155,12 @@ const LogEpisodeContent = () => {
               <div className="contents lg:flex lg:flex-col lg:gap-4 lg:col-span-5 lg:order-2 lg:min-w-0 lg:w-full">
 
                 {/* ── CARD: LIVE ANALOG WALL CLOCK, DATE & TIME ────────────────── */}
-                <div className="order-1 lg:order-none w-full bg-white rounded-3xl px-4 pt-4 pb-5 sm:px-5 lg:px-6 lg:pt-4 lg:pb-5 shadow-xs border border-slate-100 lg:flex-1 lg:flex lg:flex-col">
-                  <div className="flex items-center justify-between mb-3">
+                <div
+                  className="order-1 lg:order-none relative overflow-hidden w-full rounded-3xl px-4 pt-4 pb-5 sm:px-5 lg:px-6 lg:pt-4 lg:pb-5 shadow-xs border border-emerald-200/70 bg-cover bg-center lg:flex-1 lg:flex lg:flex-col"
+                  style={{ backgroundImage: "url('/assets/aistudio/images__11__129ceb6f.jpeg')" }}
+                >
+                  <div aria-hidden="true" className="pointer-events-none absolute inset-0 bg-white/45" />
+                  <div className="relative z-10 flex items-center justify-between mb-3">
                     <div className="flex items-center gap-2">
                       <Clock className="h-4 w-4 text-indigo-600" />
                       <h3 className="text-sm lg:text-base font-bold text-slate-800">Timestamp</h3>
@@ -1164,24 +1168,24 @@ const LogEpisodeContent = () => {
                     <button
                       type="button"
                       onClick={syncLiveTime}
-                      className="text-[10px] lg:text-[11px] font-bold text-teal-700 bg-teal-50 hover:bg-teal-100 px-2.5 py-1 rounded-full transition-colors whitespace-nowrap"
+                      className="text-[10px] lg:text-[11px] font-bold text-teal-800 bg-teal-50/90 hover:bg-teal-100 border border-teal-200/70 px-2.5 py-1 rounded-full transition-colors whitespace-nowrap"
                     >
                       Sync Current Time
                     </button>
                   </div>
-                  <div className="flex flex-row items-start gap-3 sm:gap-5 lg:gap-6 mt-1">
+                  <div className="relative z-10 flex flex-row items-start gap-3 sm:gap-5 lg:gap-6 mt-1">
                     <AnalogWallClock />
                     <div className="flex-1 min-w-0 flex flex-col justify-center space-y-2.5 sm:space-y-4 min-h-[126px] sm:min-h-[176px] lg:min-h-[192px]">
                       <div>
-                        <Label className="text-[11px] font-semibold text-slate-500 mb-1 sm:mb-1.5 block">Date</Label>
+                        <Label className="text-[11px] font-semibold text-slate-600 mb-1 sm:mb-1.5 block">Date</Label>
                         <Popover>
                           <PopoverTrigger asChild>
                             <button
                               type="button"
-                              className="w-full h-10 sm:h-12 lg:h-[52px] px-2.5 sm:px-3.5 rounded-xl sm:rounded-2xl border border-slate-200 bg-slate-50/70 hover:bg-slate-100 flex items-center justify-between text-xs sm:text-sm font-semibold text-slate-700 transition-colors"
+                              className="w-full h-10 sm:h-12 lg:h-[52px] px-2.5 sm:px-3.5 rounded-xl sm:rounded-2xl border border-slate-200/90 bg-white/85 hover:bg-white flex items-center justify-between text-xs sm:text-sm font-semibold text-slate-800 transition-colors"
                             >
                               <span className="truncate">{date ? format(date, "MMM d, yyyy") : "Date"}</span>
-                              <CalendarIcon className="h-3.5 w-3.5 sm:h-4 sm:w-4 text-slate-400 shrink-0 ml-1" />
+                              <CalendarIcon className="h-3.5 w-3.5 sm:h-4 sm:w-4 text-slate-500 shrink-0 ml-1" />
                             </button>
                           </PopoverTrigger>
                           <PopoverContent className="w-auto p-0 rounded-2xl shadow-2xl border-slate-200">
@@ -1191,13 +1195,13 @@ const LogEpisodeContent = () => {
                       </div>
 
                       <div>
-                        <Label className="text-[11px] font-semibold text-slate-500 mb-1 sm:mb-1.5 block">Episode Time</Label>
-                        <div className="h-10 sm:h-12 lg:h-[52px] px-2.5 sm:px-3.5 rounded-xl sm:rounded-2xl border border-slate-200 bg-slate-50/70 flex items-center">
+                        <Label className="text-[11px] font-semibold text-slate-600 mb-1 sm:mb-1.5 block">Episode Time</Label>
+                        <div className="h-10 sm:h-12 lg:h-[52px] px-2.5 sm:px-3.5 rounded-xl sm:rounded-2xl border border-slate-200/90 bg-white/85 flex items-center">
                           <Input
                             type="time"
                             value={time}
                             onChange={(e) => setTime(e.target.value)}
-                            className="w-full border-0 bg-transparent p-0 text-xs sm:text-sm font-semibold text-slate-700 h-auto focus-visible:ring-0 focus-visible:ring-offset-0"
+                            className="w-full border-0 bg-transparent p-0 text-xs sm:text-sm font-semibold text-slate-800 h-auto focus-visible:ring-0 focus-visible:ring-offset-0"
                           />
                         </div>
                       </div>
@@ -1227,33 +1231,41 @@ const LogEpisodeContent = () => {
                 )}
 
                 {/* ── CARD: DRY MODE TOGGLE ────────────────────────────────────── */}
-                <div className="order-2 lg:order-none w-full bg-white rounded-3xl p-5 lg:p-6 shadow-xs border border-slate-100 flex items-center justify-between gap-3">
-                  <div className="flex items-center gap-3.5 min-w-0">
-                    <div className="w-10 h-10 lg:w-12 lg:h-12 rounded-2xl bg-teal-50 flex items-center justify-center text-teal-600 text-lg font-bold shrink-0">
+                <div
+                  className="order-2 lg:order-none relative overflow-hidden w-full rounded-3xl p-5 lg:p-6 shadow-xs border border-amber-200/80 bg-cover bg-center flex items-center justify-between gap-3"
+                  style={{ backgroundImage: "url('/assets/aistudio/images__10__2797a0e6.jpeg')" }}
+                >
+                  <div aria-hidden="true" className="pointer-events-none absolute inset-0 bg-white/55" />
+                  <div className="relative z-10 flex items-center gap-3.5 min-w-0">
+                    <div className="w-10 h-10 lg:w-12 lg:h-12 rounded-2xl bg-teal-50/95 border border-teal-200/70 flex items-center justify-center text-teal-600 text-lg font-bold shrink-0">
                       ✨
                     </div>
                     <div className="min-w-0">
-                      <h4 className="text-sm lg:text-base font-bold text-slate-800">Dry Mode / Treatment Active</h4>
-                      <p className="text-xs text-slate-400 mt-0.5">Zero active sweating or therapy maintenance day</p>
+                      <h4 className="text-sm lg:text-base font-bold text-slate-900">Dry Mode / Treatment Active</h4>
+                      <p className="text-xs font-medium text-slate-700 mt-0.5">Zero active sweating or therapy maintenance day</p>
                     </div>
                   </div>
                   <Switch
                     checked={isDryDay}
                     onCheckedChange={setIsDryDay}
-                    className="data-[state=checked]:bg-teal-500 shrink-0"
+                    className="relative z-10 data-[state=checked]:bg-teal-500 shrink-0"
                   />
                 </div>
 
                 {!isDryDay ? (
                   /* ── CARD 1: EPISODE SEVERITY (HDSS 1-4, NO DEFAULT) ────────── */
-                  <div className="order-3 lg:order-none w-full bg-white rounded-3xl p-5 lg:p-6 shadow-xs border border-slate-100 lg:flex-[1.6] lg:flex lg:flex-col lg:justify-between">
-                    <div className="mb-3 lg:mb-4">
-                      <span className="text-indigo-600 font-bold text-xs uppercase tracking-wider block">Validated Scale</span>
-                      <h3 className="text-sm lg:text-base font-bold text-slate-800">Hyperhidrosis Disease Severity (HDSS)</h3>
-                      <p className="text-[11px] text-slate-400 mt-0.5">Tap the grade that matches your episode right now</p>
+                  <div
+                    className="order-3 lg:order-none relative overflow-hidden w-full rounded-3xl p-5 lg:p-6 shadow-xs border border-stone-200/90 bg-cover bg-center lg:flex-[1.6] lg:flex lg:flex-col lg:justify-between"
+                    style={{ backgroundImage: "url('/assets/aistudio/images__9__b16b40ff.jpeg')" }}
+                  >
+                    <div aria-hidden="true" className="pointer-events-none absolute inset-0 bg-white/45" />
+                    <div className="relative z-10 mb-3 lg:mb-4">
+                      <span className="text-indigo-700 font-bold text-xs uppercase tracking-wider block">Validated Scale</span>
+                      <h3 className="text-sm lg:text-base font-bold text-slate-900">Hyperhidrosis Disease Severity (HDSS)</h3>
+                      <p className="text-[11px] font-medium text-slate-600 mt-0.5">Tap the grade that matches your episode right now</p>
                     </div>
 
-                    <div className="grid grid-cols-2 gap-2.5 lg:gap-3 lg:flex-1">
+                    <div className="relative z-10 grid grid-cols-2 gap-2.5 lg:gap-3 lg:flex-1">
                       {HDSS_GRADES.map(item => {
                         const isSelected = severity === item.grade;
                         return (
@@ -1281,8 +1293,8 @@ const LogEpisodeContent = () => {
                       })}
                     </div>
 
-                    <div className="mt-3 lg:mt-4 p-3 lg:p-3.5 bg-slate-50 rounded-2xl border border-slate-100 text-[11px] lg:text-xs text-slate-600 flex items-start gap-2">
-                      <Info className="h-3.5 w-3.5 lg:h-4 lg:w-4 text-slate-400 mt-0.5 shrink-0" />
+                    <div className="relative z-10 mt-3 lg:mt-4 p-3 lg:p-3.5 bg-white/80 rounded-2xl border border-stone-200/80 text-[11px] lg:text-xs text-slate-700 flex items-start gap-2">
+                      <Info className="h-3.5 w-3.5 lg:h-4 lg:w-4 text-slate-500 mt-0.5 shrink-0" />
                       <span>
                         {severity
                           ? HDSS_GRADES.find(g => g.grade === severity)?.desc

@@ -1,5 +1,5 @@
 import React, { useMemo, useState } from "react";
-import { Link } from "react-router-dom";
+import { Link, useNavigate } from "react-router-dom";
 import {
   Lightbulb,
   Bug,
@@ -19,8 +19,10 @@ import {
   Laugh,
   Sparkles,
   ArrowRight,
+  ArrowLeft,
 } from "lucide-react";
 import AppLayout from "@/components/layout/AppLayout";
+import { useAuth } from "@/contexts/AuthContext";
 
 const SUPPORT_EMAIL = "support@hidroally.com";
 const FEEDBACK_FORM_URL =
@@ -87,6 +89,18 @@ const RATINGS = [
 ];
 
 const Feedback = () => {
+  const navigate = useNavigate();
+  const { user } = useAuth();
+  const cameFromLanding = useMemo(() => {
+    if (typeof document === "undefined" || !document.referrer) return false;
+    try {
+      return new URL(document.referrer).pathname === "/";
+    } catch {
+      return false;
+    }
+  }, []);
+  const showInAppBack = Boolean(user) && !cameFromLanding;
+
   const [topic, setTopic] = useState<FeedbackTopicId>("idea");
   const [rating, setRating] = useState<number>(4);
   const [headline, setHeadline] = useState("");
@@ -170,7 +184,17 @@ const Feedback = () => {
               "radial-gradient(60% 95% at 88% 12%, rgba(253, 224, 71, 0.28) 0%, transparent 58%), radial-gradient(50% 90% at 10% 95%, rgba(244, 114, 182, 0.36) 0%, transparent 60%), linear-gradient(128deg, #E11D48 0%, #DB2777 48%, #7C3AED 100%)",
           }}
         >
-          <div className="max-w-6xl mx-auto px-5 sm:px-8 lg:px-10 pt-8 pb-10 lg:py-12">
+          <div className={`max-w-6xl mx-auto px-5 sm:px-8 lg:px-10 ${showInAppBack ? "pt-4" : "pt-8"} pb-10 lg:py-12`}>
+            {showInAppBack && (
+              <button
+                type="button"
+                onClick={() => (window.history.length > 1 ? navigate(-1) : navigate("/home"))}
+                className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-xl bg-white/15 hover:bg-white/25 border border-white/20 text-white text-xs font-semibold backdrop-blur-xs transition-colors mb-4"
+              >
+                <ArrowLeft className="w-3.5 h-3.5" />
+                Back
+              </button>
+            )}
             <div className="grid grid-cols-1 lg:grid-cols-12 gap-7 items-end">
               <div className="lg:col-span-12 space-y-3.5">
                 <p className="text-xs font-semibold tracking-wide text-rose-100">

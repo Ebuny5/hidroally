@@ -1,5 +1,5 @@
 import React, { useMemo, useState } from "react";
-import { Link } from "react-router-dom";
+import { Link, useNavigate } from "react-router-dom";
 import {
   Search,
   ChevronDown,
@@ -13,9 +13,11 @@ import {
   MessageSquareHeart,
   X,
   ArrowRight,
+  ArrowLeft,
   AlertTriangle,
 } from "lucide-react";
 import PageTransition from "@/components/layout/PageTransition";
+import { useAuth } from "@/contexts/AuthContext";
 
 type FaqCategory =
   | "all"
@@ -202,6 +204,18 @@ const FAQ_ITEMS: FaqItem[] = [
 ];
 
 const FAQ = () => {
+  const navigate = useNavigate();
+  const { user } = useAuth();
+  const cameFromLanding = useMemo(() => {
+    if (typeof document === "undefined" || !document.referrer) return false;
+    try {
+      return new URL(document.referrer).pathname === "/";
+    } catch {
+      return false;
+    }
+  }, []);
+  const showInAppBack = Boolean(user) && !cameFromLanding;
+
   const [searchQuery, setSearchQuery] = useState("");
   const [activeCategory, setActiveCategory] = useState<FaqCategory>("all");
   const [openId, setOpenId] = useState<string>(FAQ_ITEMS[0].id);
@@ -247,7 +261,17 @@ const FAQ = () => {
               "radial-gradient(60% 95% at 88% 12%, rgba(165, 243, 252, 0.34) 0%, transparent 60%), radial-gradient(50% 90% at 10% 95%, rgba(244, 114, 182, 0.25) 0%, transparent 60%), linear-gradient(128deg, #2563EB 0%, #4F46E5 50%, #7C3AED 100%)",
           }}
         >
-          <div className="max-w-6xl mx-auto px-5 sm:px-8 lg:px-10 pt-8 pb-10 lg:py-12">
+          <div className={`max-w-6xl mx-auto px-5 sm:px-8 lg:px-10 ${showInAppBack ? "pt-4 safe-area-top" : "pt-8"} pb-10 lg:py-12`}>
+            {showInAppBack && (
+              <button
+                type="button"
+                onClick={() => (window.history.length > 1 ? navigate(-1) : navigate("/home"))}
+                className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-xl bg-white/15 hover:bg-white/25 border border-white/20 text-white text-xs font-semibold backdrop-blur-xs transition-colors mb-4"
+              >
+                <ArrowLeft className="w-3.5 h-3.5" />
+                Back
+              </button>
+            )}
             <div className="grid grid-cols-1 lg:grid-cols-12 gap-7 items-end">
               <div className="lg:col-span-7 space-y-3.5">
                 <p className="text-xs font-semibold tracking-wide text-sky-100">
