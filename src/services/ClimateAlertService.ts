@@ -9,6 +9,11 @@ class ClimateAlertService {
   private isInitialized = false;
   private refreshInterval: NodeJS.Timeout | null = null;
   private lastAlertType: string | null = null;
+  private readonly handleVisibilityChange = () => {
+    if (document.visibilityState === 'visible') {
+      this.refreshWeather();
+    }
+  };
 
   private constructor() {
     this.lastAlertType = localStorage.getItem('climateLastAlertType');
@@ -38,11 +43,8 @@ class ClimateAlertService {
       this.refreshWeather();
     }, WEATHER_REFRESH_INTERVAL);
 
-    document.addEventListener('visibilitychange', () => {
-      if (document.visibilityState === 'visible') {
-        this.refreshWeather();
-      }
-    });
+    document.removeEventListener('visibilitychange', this.handleVisibilityChange);
+    document.addEventListener('visibilitychange', this.handleVisibilityChange);
   }
 
   private async refreshWeather(): Promise<void> {
@@ -136,7 +138,10 @@ class ClimateAlertService {
   cleanup(): void {
     if (this.refreshInterval) {
       clearInterval(this.refreshInterval);
+      this.refreshInterval = null;
     }
+    document.removeEventListener('visibilitychange', this.handleVisibilityChange);
+    this.isInitialized = false;
   }
 }
 

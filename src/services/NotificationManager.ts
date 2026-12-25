@@ -234,8 +234,15 @@ class NotificationManager {
 
     audioAlertPlayer.playAlert(req.kind).catch(() => {});
     void this.showSystemNotification(req);
-    // Native (Android/iOS) local notification for background delivery
-    void showNativeNotification({ title: req.title, body: req.body, url: req.url });
+    // Native (Android/iOS) local notification for background delivery.
+    // Use the spoken climate_voice_<level> channel when the app isn't visible so
+    // backgrounded alerts speak without echoing the foreground MP3 player.
+    const isRiskLevel = ['low', 'moderate', 'high', 'extreme'].includes(String(req.kind));
+    const isHidden = typeof document !== 'undefined' && document.visibilityState !== 'visible';
+    const nativeChannelId = req.channel === 'climate'
+      ? (isRiskLevel && isHidden ? `climate_voice_${req.kind}` : 'climate')
+      : 'reminder';
+    void showNativeNotification({ title: req.title, body: req.body, url: req.url, channelId: nativeChannelId });
 
     try {
       window.dispatchEvent(

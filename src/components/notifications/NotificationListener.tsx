@@ -97,7 +97,33 @@ const NotificationListener = () => {
     document.addEventListener('visibilitychange', onVisible);
     window.addEventListener('climate:location-ready', syncPush);
 
-    // Listen for Service Worker messages (Background PUSH wake-ups)
+    return () => {
+      setNativePushNavigationHandler(null);
+      loggingReminderService.cleanup();
+      climateAlertService.cleanup();
+      clearInterval(syncInterval);
+      document.removeEventListener('visibilitychange', onVisible);
+      window.removeEventListener('climate:location-ready', syncPush);
+    };
+  }, [user]);
+
+  // Unlock alert audio on the first user interaction so later timer- or push-
+  // triggered climate alerts are not silently blocked by browser autoplay rules.
+  useEffect(() => {
+    const unlock = () => audioAlertPlayer.unlock();
+    window.addEventListener('pointerdown', unlock, { passive: true });
+    window.addEventListener('keydown', unlock, { passive: true });
+    window.addEventListener('touchstart', unlock, { passive: true });
+    return () => {
+      window.removeEventListener('pointerdown', unlock);
+      window.removeEventListener('keydown', unlock);
+      window.removeEventListener('touchstart', unlock);
+    };
+  }, []);
+
+  // Listen for Service Worker messages (open-tab Web Push wake-ups) for everyone.
+  useEffect(() => {
+    if (!('serviceWorker' in navigator)) return;
     const handleSWMessage = (event: MessageEvent) => {
       if (event.data && event.data.type === 'PLAY_NOTIFICATION_SOUND') {
         const supportedKinds: AlertKind[] = ['reminder', 'checkin', 'missed-checkin', 'low', 'moderate', 'high', 'extreme'];
@@ -110,23 +136,11 @@ const NotificationListener = () => {
         });
       }
     };
-
-    if ('serviceWorker' in navigator) {
-      navigator.serviceWorker.addEventListener('message', handleSWMessage);
-    }
-
+    navigator.serviceWorker.addEventListener('message', handleSWMessage);
     return () => {
-      setNativePushNavigationHandler(null);
-      loggingReminderService.cleanup();
-      climateAlertService.cleanup();
-      clearInterval(syncInterval);
-      document.removeEventListener('visibilitychange', onVisible);
-      window.removeEventListener('climate:location-ready', syncPush);
-      if ('serviceWorker' in navigator) {
-        navigator.serviceWorker.removeEventListener('message', handleSWMessage);
-      }
+      navigator.serviceWorker.removeEventListener('message', handleSWMessage);
     };
-  }, [user]);
+  }, []);
 
   useEffect(() => {
     const handleInAppNotification = (event: Event) => {

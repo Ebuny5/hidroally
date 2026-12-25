@@ -96,13 +96,58 @@ function vibrateForKind(kind: AlertKind) {
 
 class AudioAlertPlayer {
   private static instance: AudioAlertPlayer;
-  private currentAudios: HTMLAudioElement[] = [];
+  private sharedAudio: HTMLAudioElement | null = null;
+  private unlocked = false;
+  private isPlaying = false;
+  private activeKind: AlertKind | null = null;
+  private playbackToken = 0;
 
   static getInstance(): AudioAlertPlayer {
     if (!AudioAlertPlayer.instance) {
       AudioAlertPlayer.instance = new AudioAlertPlayer();
     }
     return AudioAlertPlayer.instance;
+  }
+
+  private getAudio(): HTMLAudioElement {
+    if (!this.sharedAudio) {
+      this.sharedAudio = new Audio();
+      this.sharedAudio.preload = 'auto';
+      this.sharedAudio.volume = 1;
+    }
+    return this.sharedAudio;
+  }
+
+  /**
+   * Call from a user gesture (pointerdown/touchstart/keydown) so mobile and
+   * desktop browsers permit later timer- or push-triggered alert audio.
+   */
+  unlock(): void {
+    if (this.unlocked || typeof window === 'undefined') return;
+    try {
+      const audio = this.getAudio();
+      const prevMuted = audio.muted;
+      audio.muted = true;
+      audio.src = WATER_SOUND_PATH;
+      const playPromise = audio.play();
+      if (playPromise && typeof playPromise.then === 'function') {
+        playPromise
+          .then(() => {
+            audio.pause();
+            audio.currentTime = 0;
+            audio.muted = prevMuted;
+            this.unlocked = true;
+          })
+          .catch(() => {
+            audio.muted = prevMuted;
+          });
+      } else {
+        audio.muted = prevMuted;
+        this.unlocked = true;
+      }
+    } catch {
+      /* ignore unlock failures */
+    }
   }
 
   setGender(gender: VoiceGender): void {
@@ -131,49 +176,61 @@ class AudioAlertPlayer {
   }
 
   stop(): void {
-    this.currentAudios.forEach(audio => {
+    this.playbackToken += 1;
+    this.isPlaying = false;
+    this.activeKind = null;
+    if (this.sharedAudio) {
       try {
-        audio.pause();
-        audio.src = '';
+        this.sharedAudio.pause();
+        this.sharedAudio.currentTime = 0;
       } catch {
         /* ignore */
       }
-    });
-    this.currentAudios = [];
+    }
   }
 
   /**
-   * Play a single audio file and resolve when it ends (or on error).
-   * Capped to ~6s so the water cue stays short.
+   * Play a single same-origin audio file on the shared unlocked element and
+   * resolve when it ends, errors, stalls, or is canceled.
    */
-  private playClip(src: string, maxMs = 8000): Promise<void> {
+  private playClip(src: string, token: number, maxMs = 8000): Promise<void> {
     return new Promise((resolve) => {
+      if (token !== this.playbackToken) {
+        resolve();
+        return;
+      }
       try {
-        const audio = new Audio(src);
-        audio.crossOrigin = 'anonymous';
-        audio.preload = 'auto';
+        const audio = this.getAudio();
+        audio.muted = false;
         audio.volume = 1;
-        this.currentAudios.push(audio);
+        audio.src = src;
+        audio.currentTime = 0;
 
         let settled = false;
+        let timer = 0;
+        const cleanup = () => {
+          audio.removeEventListener('ended', finish);
+          audio.removeEventListener('error', finish);
+          if (timer) window.clearTimeout(timer);
+        };
         const finish = () => {
           if (settled) return;
           settled = true;
-          this.currentAudios = this.currentAudios.filter(a => a !== audio);
+          cleanup();
           resolve();
         };
 
         audio.addEventListener('ended', finish, { once: true });
         audio.addEventListener('error', finish, { once: true });
-        // Hard timeout in case the file stalls
-        const timer = window.setTimeout(finish, maxMs);
-        audio.addEventListener('ended', () => window.clearTimeout(timer), { once: true });
-        audio.addEventListener('error', () => window.clearTimeout(timer), { once: true });
+        timer = window.setTimeout(finish, maxMs);
 
-        audio.play().catch((err) => {
-          console.warn('🔊 audio play blocked/failed for', src, err);
-          finish();
-        });
+        const playPromise = audio.play();
+        if (playPromise && typeof playPromise.catch === 'function') {
+          playPromise.catch((err) => {
+            console.warn('🔊 audio play blocked/failed for', src, err);
+            finish();
+          });
+        }
       } catch (err) {
         console.warn('🔊 audio init failed for', src, err);
         resolve();
@@ -187,21 +244,38 @@ class AudioAlertPlayer {
    */
   async playAlert(kind: AlertKind): Promise<void> {
     if (isCheckInNotification({ kind })) return;
-    this.stop();
 
     if (!isSoundEnabled()) {
       console.log('🔊 Audio suppressed: sound is disabled in settings');
       return;
     }
 
-    console.log(`🔊 Playing alert sequence for kind: ${kind}`);
-    vibrateForKind(kind);
+    // Avoid cutting off an identical voice clip that is already mid-sentence.
+    if (this.isPlaying && this.activeKind === kind) {
+      return;
+    }
 
-    const voicePath = resolveVoicePath(kind, getGender());
-    console.log(`🔊 Playing water cue then voice clip: ${WATER_SOUND_PATH} & ${voicePath} (Gender: ${getGender()})`);
+    this.stop();
+    const token = this.playbackToken;
+    this.isPlaying = true;
+    this.activeKind = kind;
 
-    await this.playClip(WATER_SOUND_PATH, 1200);
-    await this.playClip(voicePath, 12000);
+    try {
+      console.log(`🔊 Playing alert sequence for kind: ${kind}`);
+      vibrateForKind(kind);
+
+      const voicePath = resolveVoicePath(kind, getGender());
+      console.log(`🔊 Playing water cue then voice clip: ${WATER_SOUND_PATH} & ${voicePath} (Gender: ${getGender()})`);
+
+      await this.playClip(WATER_SOUND_PATH, token, 1500);
+      if (token !== this.playbackToken) return;
+      await this.playClip(voicePath, token, 12000);
+    } finally {
+      if (token === this.playbackToken) {
+        this.isPlaying = false;
+        this.activeKind = null;
+      }
+    }
   }
 }
 

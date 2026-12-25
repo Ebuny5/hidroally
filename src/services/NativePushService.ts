@@ -198,12 +198,29 @@ function attachListeners(m: NativeModules) {
       /* ignore */
     }
 
+    const isClimate = data.channel === 'climate' || ['low', 'moderate', 'high', 'extreme'].includes(String(data.kind || data.type || ''));
+    const riskCandidate = String(data.kind || data.type || '');
+    const riskKind = ['low', 'moderate', 'high', 'extreme'].includes(riskCandidate)
+      ? (riskCandidate as 'low' | 'moderate' | 'high' | 'extreme')
+      : null;
+    const isVisible = typeof document !== 'undefined' && document.visibilityState === 'visible';
+
+    if (isClimate && riskKind && isVisible) {
+      void import('@/utils/audioAlertPlayer').then(({ audioAlertPlayer }) =>
+        audioAlertPlayer.playAlert(riskKind),
+      );
+    }
+
+    const channelId = isClimate
+      ? (riskKind && !isVisible ? `climate_voice_${riskKind}` : 'climate')
+      : 'reminder';
+
     void import('./NativeNotificationBridge').then(({ showNativeNotification }) =>
       showNativeNotification({
         title,
         body,
         url: data.url,
-        channelId: data.channel === 'climate' ? 'climate' : 'reminder',
+        channelId,
       }),
     );
   });
