@@ -1,4 +1,4 @@
-import { useState, useMemo, useEffect } from "react";
+import { useState, useMemo, useEffect, useRef, useCallback } from "react";
 import { useNavigate } from "react-router-dom";
 import { useAuth } from "@/contexts/AuthContext";
 import { useProfile } from "@/hooks/useProfile";
@@ -76,6 +76,176 @@ const FIRST_TIMER_ONBOARDING_MESSAGES = [
     text: "From ambient humidity to autonomic stress, our engine correlates your surroundings with sweat gland response. Your first log activates that intelligence engine."
   }
 ];
+
+const DID_YOU_KNOW_SLIDES = [
+  {
+    lead: "365 million people",
+    body: " worldwide live with hyperhidrosis. You are not alone — every episode you track helps build a better understanding for millions.",
+    textClass: "text-[#5B21B6]",
+    dotClass: "bg-[#5B21B6]",
+  },
+  {
+    lead: "",
+    body: "Tracking your triggers — like heat, humidity, and stress — helps identify personal flare-up patterns and makes your clinical consultations far more effective.",
+    textClass: "text-[#0F766E]",
+    dotClass: "bg-[#0F766E]",
+  },
+  {
+    lead: "",
+    body: "Primary hyperhidrosis is driven by overactive sweat gland signals from the nervous system, not poor hygiene. Consistency with your care plan makes a real difference.",
+    textClass: "text-[#1E293B]",
+    dotClass: "bg-[#1E293B]",
+  },
+  {
+    lead: "",
+    body: "Secondary hyperhidrosis is linked to an underlying medical condition or medication and often affects larger areas or occurs during sleep — share sudden changes with a doctor.",
+    textClass: "text-[#BE185D]",
+    dotClass: "bg-[#BE185D]",
+  },
+  {
+    lead: "",
+    body: "Logging both flare-ups and dry/treatment days gives you an accurate picture of how well your therapy is working over time.",
+    textClass: "text-[#4338CA]",
+    dotClass: "bg-[#4338CA]",
+  },
+] as const;
+
+const DidYouKnowCarousel = () => {
+  const [activeIndex, setActiveIndex] = useState(0);
+  const [exitingIndex, setExitingIndex] = useState<number | null>(null);
+  const [isPaused, setIsPaused] = useState(false);
+  const touchStartX = useRef<number | null>(null);
+  const resumeTimerRef = useRef<number | null>(null);
+  const exitTimerRef = useRef<number | null>(null);
+
+  const goToSlide = useCallback((nextIndex: number) => {
+    setActiveIndex((prev) => {
+      const normalized = ((nextIndex % DID_YOU_KNOW_SLIDES.length) + DID_YOU_KNOW_SLIDES.length) % DID_YOU_KNOW_SLIDES.length;
+      if (normalized === prev) return prev;
+      setExitingIndex(prev);
+      if (exitTimerRef.current !== null) window.clearTimeout(exitTimerRef.current);
+      exitTimerRef.current = window.setTimeout(() => {
+        setExitingIndex(null);
+      }, 520);
+      return normalized;
+    });
+  }, []);
+
+  useEffect(() => {
+    if (isPaused) return;
+    const interval = window.setInterval(() => {
+      if (document.visibilityState === "visible") {
+        goToSlide(activeIndex + 1);
+      }
+    }, 5000);
+    return () => window.clearInterval(interval);
+  }, [activeIndex, isPaused, goToSlide]);
+
+  useEffect(() => {
+    return () => {
+      if (resumeTimerRef.current !== null) window.clearTimeout(resumeTimerRef.current);
+      if (exitTimerRef.current !== null) window.clearTimeout(exitTimerRef.current);
+    };
+  }, []);
+
+  const handleTouchStart = (e: React.TouchEvent<HTMLDivElement>) => {
+    if (resumeTimerRef.current !== null) {
+      window.clearTimeout(resumeTimerRef.current);
+      resumeTimerRef.current = null;
+    }
+    setIsPaused(true);
+    touchStartX.current = e.touches[0]?.clientX ?? null;
+  };
+
+  const handleTouchEnd = (e: React.TouchEvent<HTMLDivElement>) => {
+    const startX = touchStartX.current;
+    const endX = e.changedTouches[0]?.clientX ?? null;
+    touchStartX.current = null;
+    if (startX !== null && endX !== null) {
+      const delta = endX - startX;
+      if (Math.abs(delta) > 36) {
+        goToSlide(delta < 0 ? activeIndex + 1 : activeIndex - 1);
+      }
+    }
+    if (resumeTimerRef.current !== null) window.clearTimeout(resumeTimerRef.current);
+    resumeTimerRef.current = window.setTimeout(() => {
+      setIsPaused(false);
+    }, 2000);
+  };
+
+  const activeSlide = DID_YOU_KNOW_SLIDES[activeIndex];
+
+  return (
+    <div
+      className="mt-3 rounded-2xl p-4 border overflow-hidden select-none"
+      style={{ backgroundColor: "#f5f4f7", borderColor: "#e8e6f0" }}
+      onMouseEnter={() => setIsPaused(true)}
+      onMouseLeave={() => setIsPaused(false)}
+      onTouchStart={handleTouchStart}
+      onTouchEnd={handleTouchEnd}
+      onTouchCancel={() => {
+        if (resumeTimerRef.current !== null) window.clearTimeout(resumeTimerRef.current);
+        resumeTimerRef.current = window.setTimeout(() => setIsPaused(false), 2000);
+      }}
+      aria-roledescription="carousel"
+      aria-label="Hyperhidrosis facts"
+    >
+      <p className={`text-xs font-black mb-1.5 transition-colors duration-500 ${activeSlide.textClass}`}>
+        💡 Did you know?
+      </p>
+
+      <div className="grid overflow-hidden">
+        {DID_YOU_KNOW_SLIDES.map((slide, idx) => {
+          const isCurrent = idx === activeIndex;
+          const isExiting = idx === exitingIndex;
+          return (
+            <p
+              key={idx}
+              aria-hidden={!isCurrent}
+              className={`col-start-1 row-start-1 text-xs font-medium leading-relaxed ${slide.textClass} ${
+                isCurrent
+                  ? "opacity-100 translate-x-0 transition-all duration-500 ease-out"
+                  : isExiting
+                    ? "opacity-0 -translate-x-6 transition-all duration-500 ease-out pointer-events-none"
+                    : "opacity-0 translate-x-6 transition-none pointer-events-none"
+              }`}
+            >
+              {slide.lead ? (
+                <>
+                  <strong className="font-extrabold">{slide.lead}</strong>
+                  {slide.body}
+                </>
+              ) : (
+                slide.body
+              )}
+            </p>
+          );
+        })}
+      </div>
+
+      <div className="flex items-center justify-center gap-1.5 mt-3" role="tablist" aria-label="Fact slides">
+        {DID_YOU_KNOW_SLIDES.map((slide, idx) => {
+          const isCurrent = idx === activeIndex;
+          return (
+            <button
+              key={idx}
+              type="button"
+              role="tab"
+              aria-selected={isCurrent}
+              aria-label={`Fact ${idx + 1} of ${DID_YOU_KNOW_SLIDES.length}`}
+              onClick={() => goToSlide(idx)}
+              className={`h-1.5 rounded-full transition-all duration-300 ${
+                isCurrent
+                  ? `w-4 ${slide.dotClass}`
+                  : "w-1.5 bg-slate-300 hover:bg-slate-400"
+              }`}
+            />
+          );
+        })}
+      </div>
+    </div>
+  );
+};
 
 
 // ─────────────────────────────────────────────────────────────────────────────
@@ -385,16 +555,16 @@ const WarriorLaunchpad = () => {
     <div className="min-h-screen pb-24" style={{ backgroundColor: "#f5f4f7" }}>
 
       {/* ── HERO GREETING ───────────────────────────────────────────── */}
-      <div className="px-3 sm:px-6 pt-3 pb-16 rounded-b-[2.5rem] shadow-lg shadow-purple-200" style={{ backgroundColor: "#7c3aed" }}>
-        <div className="flex justify-between items-baseline gap-2">
+      <div className="px-2 sm:px-5 pt-2 pb-16 rounded-b-[2.5rem] shadow-lg shadow-purple-200" style={{ backgroundColor: "#7c3aed" }}>
+        <div className="flex justify-between items-center gap-2">
           <h1 className="text-white text-lg sm:text-2xl font-bold tracking-tight leading-tight">
             {greeting.text}, {firstName}!
           </h1>
-          <p className="text-purple-100/85 text-xs sm:text-sm font-normal shrink-0 whitespace-nowrap">{today}</p>
+          <p className="text-white text-sm sm:text-base font-bold tracking-tight leading-tight shrink-0 whitespace-nowrap">{today}</p>
         </div>
 
         {/* ── STATS CARDS ──────────────────────────────────────────────── */}
-        <div className="grid grid-cols-2 gap-2 mt-4 px-2 sm:px-0">
+        <div className="grid grid-cols-2 gap-2 mt-4 px-2 sm:px-1">
           {/* Card 1: Episodes Logged */}
           <div className="bg-purple-50 rounded-2xl p-3 flex flex-col items-center justify-center gap-1 shadow-sm border border-purple-100">
             <span className="text-lg">📋</span>
@@ -489,13 +659,7 @@ const WarriorLaunchpad = () => {
         </div>
 
         <div>
-        <div className="mt-3 rounded-2xl p-4 border" style={{ backgroundColor: "#f5f4f7", borderColor: "#e8e6f0" }}>
-            <p className="text-xs font-black text-violet-700 mb-1">💡 Did you know?</p>
-            <p className="text-xs text-gray-600 leading-relaxed">
-              <strong>365 million people</strong> worldwide live with hyperhidrosis. You are not alone —
-              every episode you track helps build a better understanding for millions.
-            </p>
-          </div>
+          <DidYouKnowCarousel />
         </div>
 
 

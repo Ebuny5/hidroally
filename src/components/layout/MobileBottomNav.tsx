@@ -8,7 +8,6 @@ import {
   History,
   CloudRainWind,
   Sparkles,
-  Menu,
   Users,
   MessageSquare,
   Settings,
@@ -96,7 +95,8 @@ const MobileBottomNav: React.FC = () => {
                       : "hover:bg-[var(--nav-active-bg)]"
                   )}>
                     <item.icon className={cn(
-                      "h-5 w-5 transition-colors",
+                      "transition-colors",
+                      item.path === "/log-episode" ? "h-[23px] w-[23px]" : "h-5 w-5",
                       isActive ? `${item.activeColor} stroke-[2.5]` : "text-[color:var(--nav-icon)] stroke-[2]"
                     )} />
                   </div>
@@ -126,7 +126,21 @@ const MobileBottomNav: React.FC = () => {
               >
                 <div className="flex flex-col items-center justify-center">
                   <div className="w-10 h-9 rounded-xl flex items-center justify-center hover:bg-[var(--nav-active-bg)] transition-colors">
-                    <Menu className="h-5 w-5 text-[color:var(--nav-icon)] stroke-[2]" />
+                    <svg
+                      viewBox="0 0 24 24"
+                      fill="none"
+                      stroke="currentColor"
+                      strokeWidth="2"
+                      strokeLinecap="round"
+                      strokeLinejoin="round"
+                      aria-hidden="true"
+                      className="h-[22px] w-[22px] text-[color:var(--nav-icon)]"
+                    >
+                      <line x1="3" y1="4.5" x2="21" y2="4.5" />
+                      <line x1="3" y1="9.5" x2="21" y2="9.5" />
+                      <line x1="3" y1="14.5" x2="21" y2="14.5" />
+                      <line x1="3" y1="19.5" x2="21" y2="19.5" />
+                    </svg>
                   </div>
                   <span className="mt-1 text-[10px] leading-none font-semibold whitespace-nowrap text-[color:var(--nav-label)]">
                     More
