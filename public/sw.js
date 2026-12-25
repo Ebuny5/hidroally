@@ -1,7 +1,7 @@
 // Professional Service Worker for SweatSmart App - FIXED FOR ANDROID
 // NOW INCLUDES: High-priority push notifications + Android support
 // Version control for cache busting
-const CACHE_VERSION = 'v2.10.0-alert-expiry';
+const CACHE_VERSION = 'v2.10.1-expandable-notifs';
 const CACHE_NAME = `sweatsmart-${CACHE_VERSION}`;
 
 const OFFLINE_FALLBACK_URL = '/offline.html';
@@ -82,8 +82,9 @@ self.addEventListener('message', async (event) => {
     const payload = { title: event.data.title, ...(event.data.options || {}) };
     if (isRetiredCheckIn(payload)) return;
     await self.registration.showNotification(payload.title, {
-      icon: '/favicon.ico',
+      icon: '/sweatsmart-logo.png',
       badge: '/favicon.ico',
+      actions: [{ action: 'open', title: 'Open App' }],
       ...payload,
       // ANDROID FIX: Always mark as user visible
       silent: payload.kind === 'missed-checkin',
@@ -159,21 +160,27 @@ self.addEventListener('push', (event) => {
           ? 'climate-alerts'
           : 'system';
 
+        const defaultClimateActions = isClimate
+          ? [
+              { action: 'climate', title: 'See weather', url: url || '/climate' },
+              { action: 'log', title: 'Log episode', url: '/log-episode' },
+            ]
+          : [{ action: 'open', title: 'Open App', url: url || '/' }];
+        const effectiveActions = buttons.length ? buttons : defaultClimateActions;
+
         const notificationOptions = {
           body: data.body || '',
-          icon: '/favicon.ico',
+          icon: '/sweatsmart-logo.png',
           badge: '/favicon.ico',
           tag: tag,
-          data: { url, actions: buttons, timestamp: Date.now() },
+          data: { url, actions: effectiveActions, timestamp: Date.now() },
           // CRITICAL FOR ANDROID:
           silent: data.kind === 'missed-checkin',
           requireInteraction: true,
           vibrate: [200, 100, 200],
           // ANDROID CHANNEL SUPPORT
           channelId: channelId,
-          actions: buttons.length
-            ? buttons.map((a) => ({ action: a.action, title: a.title }))
-            : [{ action: 'open', title: 'Open App', icon: '/favicon.ico' }]
+          actions: effectiveActions.map((a) => ({ action: a.action, title: a.title }))
         };
 
         if (channelId === 'climate-alerts') {
@@ -207,13 +214,14 @@ self.addEventListener('push', (event) => {
         try {
           await self.registration.showNotification(title, {
             body: data.body || '',
-            icon: '/favicon.ico',
+            icon: '/sweatsmart-logo.png',
             badge: '/favicon.ico',
             tag: tag,
             data: { url },
             silent: false,
             requireInteraction: true,
             vibrate: [200, 100, 200],
+            actions: [{ action: 'open', title: 'Open App' }],
           });
         } catch (e) {
           console.error('📱 [SW] Fallback notification also failed:', e);

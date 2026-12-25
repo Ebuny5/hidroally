@@ -286,16 +286,43 @@ class NotificationManager {
       if (
         typeof Notification !== 'undefined' &&
         Notification.permission === 'granted'
-        // NOTE: visibility check removed — notifications must show even when app is open
-        // so beta users and investors see them during demos and real use
       ) {
+        const isClimate = req.channel === 'climate';
+        const actionList = isClimate
+          ? [
+              { action: 'climate', title: 'See weather', url: req.url || '/climate' },
+              { action: 'log', title: 'Log episode', url: '/log-episode' },
+            ]
+          : [{ action: 'open', title: 'Open App', url: req.url || '/' }];
+
+        if ('serviceWorker' in navigator) {
+          const reg =
+            this.swRegistration ??
+            (await navigator.serviceWorker.ready.catch(() => null));
+          if (reg && typeof reg.showNotification === 'function') {
+            await reg.showNotification(req.title, {
+              body: req.body,
+              tag: req.dedupKey,
+              icon: '/sweatsmart-logo.png',
+              badge: '/favicon.ico',
+              requireInteraction: isClimate,
+              data: { url: req.url || '/', actions: actionList, timestamp: Date.now() },
+              ...({
+                actions: actionList.map(({ action, title }) => ({ action, title })),
+                vibrate: [200, 100, 200],
+              } as Record<string, unknown>),
+            });
+            return;
+          }
+        }
+
         const notification = new Notification(req.title, {
           body: req.body,
           tag: req.dedupKey,
-          icon: '/favicon.ico',
+          icon: '/sweatsmart-logo.png',
           badge: '/favicon.ico',
-          requireInteraction: req.channel === 'climate',
-          ...({ vibrate: [200, 100, 200] } as any),
+          requireInteraction: isClimate,
+          ...({ vibrate: [200, 100, 200] } as Record<string, unknown>),
         });
 
         notification.onclick = () => {

@@ -142,6 +142,8 @@ export async function showNativeNotification(opts: {
           id: opts.id ?? Math.floor(Date.now() % 2147483647),
           title: opts.title,
           body: opts.body,
+          largeBody: opts.body,
+          summaryText: (opts.channelId || '').startsWith('climate') ? 'Climate Alert' : undefined,
           schedule: { at: new Date(Date.now() + 500), allowWhileIdle: true },
           smallIcon: 'ic_stat_icon_config_sample',
           channelId: opts.channelId || 'climate',

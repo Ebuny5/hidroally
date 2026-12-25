@@ -263,13 +263,13 @@ const FAQ = () => {
       <div className="min-h-[100dvh] w-full bg-[#F5F7FD] lg:bg-transparent text-slate-900">
         {/* Bright Blended Indigo-Cerulean Hero (no black) */}
         <section
-          className="w-full relative overflow-hidden text-white lg:rounded-3xl"
+          className="w-full relative overflow-hidden text-white lg:rounded-3xl safe-area-top"
           style={{
             background:
               "radial-gradient(60% 95% at 88% 12%, rgba(165, 243, 252, 0.34) 0%, transparent 60%), radial-gradient(50% 90% at 10% 95%, rgba(244, 114, 182, 0.25) 0%, transparent 60%), linear-gradient(128deg, #2563EB 0%, #4F46E5 50%, #7C3AED 100%)",
           }}
         >
-          <div className={`max-w-6xl mx-auto px-5 sm:px-8 lg:px-10 ${showInAppBack ? "pt-4 safe-area-top lg:pt-6" : "pt-8 lg:pt-12"} pb-10 lg:pb-12`}>
+          <div className={`max-w-6xl mx-auto px-5 sm:px-8 lg:px-10 ${showInAppBack ? "pt-7 lg:pt-8" : "pt-8 lg:pt-12"} pb-10 lg:pb-12`}>
             {showInAppBack && (
               <button
                 type="button"

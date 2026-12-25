@@ -1129,13 +1129,13 @@ const LogEpisodeContent = () => {
           {/* ── TOP HERO HEADER (CORNER BADGE + DATE/TIME; CENTERED TITLE) ───── */}
           <div className="w-full bg-gradient-to-r from-slate-900 via-indigo-950 to-slate-900 text-white pt-2 pb-6 px-2 sm:px-3 rounded-b-[2rem] lg:rounded-3xl shadow-xl mb-5 border border-white/10">
             <div className="flex items-center justify-between gap-2">
-              <span className="inline-flex items-center gap-1.5 text-[10px] sm:text-[11px] font-black uppercase tracking-[0.16em] sm:tracking-[0.2em] text-teal-300 bg-teal-500/15 px-2.5 sm:px-3 py-1 rounded-full border border-teal-400/30 shrink-0">
+              <span className="inline-flex items-center justify-center gap-1.5 h-7 sm:h-8 text-[10px] sm:text-[11px] font-black uppercase tracking-[0.14em] sm:tracking-[0.18em] text-teal-300 bg-teal-500/15 px-3 sm:px-3.5 rounded-full border border-teal-400/30 shrink-0 leading-none">
                 ✦ Clinical Suite
               </span>
-              <div className="flex items-center gap-1.5 sm:gap-2 bg-white/[0.08] border border-white/15 rounded-full px-2.5 sm:px-3.5 py-1 text-right shrink-0">
-                <p className="text-[10px] sm:text-xs font-bold text-white whitespace-nowrap leading-none">{format(selectedTimestampDate, "EEEE, MMM d")}</p>
-                <span className="text-white/35 text-[10px] sm:text-xs leading-none">•</span>
-                <p className="text-[10px] sm:text-xs text-teal-300 font-mono font-semibold whitespace-nowrap leading-none">{format(selectedTimestampDate, "h:mm a")}</p>
+              <div className="inline-flex items-center justify-center gap-1.5 sm:gap-2 h-7 sm:h-8 bg-white/[0.08] border border-white/15 rounded-full px-3 sm:px-4 text-right min-w-0">
+                <p className="text-[11px] sm:text-xs font-bold text-white whitespace-nowrap leading-none truncate">{format(selectedTimestampDate, "EEEE, MMM d")}</p>
+                <span className="text-white/35 text-[11px] sm:text-xs leading-none shrink-0">•</span>
+                <p className="text-[11px] sm:text-xs text-teal-300 font-mono font-semibold whitespace-nowrap leading-none shrink-0">{format(selectedTimestampDate, "h:mm a")}</p>
               </div>
             </div>
             <div className="text-center mt-3 sm:mt-2.5 px-3 sm:px-4">

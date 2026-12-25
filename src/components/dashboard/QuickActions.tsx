@@ -567,8 +567,8 @@ const WarriorLaunchpad = () => {
 
       {/* ── HERO GREETING ───────────────────────────────────────────── */}
       <div className="px-2 sm:px-5 pt-2 pb-16 rounded-b-[2.5rem] shadow-lg shadow-purple-200" style={{ backgroundColor: "#7c3aed" }}>
-        <div className="flex justify-between items-center gap-2">
-          <h1 className="text-lg sm:text-2xl font-bold tracking-tight leading-tight bg-gradient-to-r from-sky-200 via-cyan-200 to-teal-200 bg-clip-text text-transparent">
+        <div className="flex justify-between items-baseline gap-2">
+          <h1 className="min-w-0 truncate text-sm sm:text-base font-bold tracking-tight leading-tight bg-gradient-to-r from-amber-200 via-yellow-100 to-amber-300 bg-clip-text text-transparent">
             {greeting.text}, {firstName}.
           </h1>
           <p className="text-white text-sm sm:text-base font-bold tracking-tight leading-tight shrink-0 whitespace-nowrap">{today}</p>

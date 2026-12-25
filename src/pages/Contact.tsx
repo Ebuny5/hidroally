@@ -145,13 +145,13 @@ const Contact = () => {
       <div className="min-h-[100dvh] w-full bg-[#F3F9FB] lg:bg-transparent text-slate-900">
         {/* Bright Blended Coastal Cyan → Teal → Blue Hero (no black) */}
         <section
-          className="w-full relative overflow-hidden text-white lg:rounded-3xl"
+          className="w-full relative overflow-hidden text-white lg:rounded-3xl safe-area-top"
           style={{
             background:
               "radial-gradient(60% 95% at 88% 10%, rgba(167, 243, 208, 0.34) 0%, transparent 60%), radial-gradient(50% 90% at 10% 95%, rgba(125, 211, 252, 0.32) 0%, transparent 60%), linear-gradient(128deg, #0284C7 0%, #0D9488 55%, #2563EB 100%)",
           }}
         >
-          <div className={`max-w-6xl mx-auto px-5 sm:px-8 lg:px-10 ${showInAppBack ? "pt-4 safe-area-top lg:pt-6" : "pt-8 lg:pt-12"} pb-10 lg:pb-12`}>
+          <div className={`max-w-6xl mx-auto px-5 sm:px-8 lg:px-10 ${showInAppBack ? "pt-7 lg:pt-8" : "pt-8 lg:pt-12"} pb-10 lg:pb-12`}>
             {showInAppBack && (
               <button
                 type="button"
