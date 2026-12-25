@@ -21,7 +21,7 @@ import {
   ArrowRight,
   ArrowLeft,
 } from "lucide-react";
-import AppLayout from "@/components/layout/AppLayout";
+import PageTransition from "@/components/layout/PageTransition";
 import { useAuth } from "@/contexts/AuthContext";
 
 const SUPPORT_EMAIL = "support@hidroally.com";
@@ -91,15 +91,14 @@ const RATINGS = [
 const Feedback = () => {
   const navigate = useNavigate();
   const { user } = useAuth();
-  const cameFromLanding = useMemo(() => {
-    if (typeof document === "undefined" || !document.referrer) return false;
+  const showInAppBack = useMemo(() => {
+    if (!user) return false;
     try {
-      return new URL(document.referrer).pathname === "/";
+      return sessionStorage.getItem("hidro_nav_origin") !== "landing";
     } catch {
-      return false;
+      return true;
     }
-  }, []);
-  const showInAppBack = Boolean(user) && !cameFromLanding;
+  }, [user]);
 
   const [topic, setTopic] = useState<FeedbackTopicId>("idea");
   const [rating, setRating] = useState<number>(4);
@@ -173,8 +172,17 @@ const Feedback = () => {
     setCopied(false);
   };
 
+  const handleBack = () => {
+    const idx = (window.history.state as { idx?: number } | null)?.idx ?? 0;
+    if (idx > 0) {
+      navigate(-1);
+    } else {
+      navigate("/home");
+    }
+  };
+
   return (
-    <AppLayout>
+    <PageTransition>
       <div className="min-h-[100dvh] w-full bg-[#FDF7F9] lg:bg-transparent text-slate-900">
         {/* Vibrant Rose → Berry → Violet Hero (no black) */}
         <section
@@ -184,11 +192,11 @@ const Feedback = () => {
               "radial-gradient(60% 95% at 88% 12%, rgba(253, 224, 71, 0.28) 0%, transparent 58%), radial-gradient(50% 90% at 10% 95%, rgba(244, 114, 182, 0.36) 0%, transparent 60%), linear-gradient(128deg, #E11D48 0%, #DB2777 48%, #7C3AED 100%)",
           }}
         >
-          <div className={`max-w-6xl mx-auto px-5 sm:px-8 lg:px-10 ${showInAppBack ? "pt-4" : "pt-8"} pb-10 lg:py-12`}>
+          <div className={`max-w-6xl mx-auto px-5 sm:px-8 lg:px-10 ${showInAppBack ? "pt-4 safe-area-top lg:pt-6" : "pt-8 lg:pt-12"} pb-10 lg:pb-12`}>
             {showInAppBack && (
               <button
                 type="button"
-                onClick={() => (window.history.length > 1 ? navigate(-1) : navigate("/home"))}
+                onClick={handleBack}
                 className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-xl bg-white/15 hover:bg-white/25 border border-white/20 text-white text-xs font-semibold backdrop-blur-xs transition-colors mb-4"
               >
                 <ArrowLeft className="w-3.5 h-3.5" />
@@ -511,7 +519,7 @@ const Feedback = () => {
           </div>
         </div>
       </div>
-    </AppLayout>
+    </PageTransition>
   );
 };
 

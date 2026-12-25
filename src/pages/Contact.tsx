@@ -1,5 +1,5 @@
-import React, { useState } from "react";
-import { Link } from "react-router-dom";
+import React, { useMemo, useState } from "react";
+import { Link, useNavigate } from "react-router-dom";
 import {
   Mail,
   Clock,
@@ -7,6 +7,7 @@ import {
   Check,
   ArrowUpRight,
   ArrowRight,
+  ArrowLeft,
   LifeBuoy,
   Bug,
   Stethoscope,
@@ -16,6 +17,7 @@ import {
   Globe2,
 } from "lucide-react";
 import PageTransition from "@/components/layout/PageTransition";
+import { useAuth } from "@/contexts/AuthContext";
 
 const SUPPORT_EMAIL = "support@hidroally.com";
 
@@ -106,7 +108,27 @@ const SOCIALS = [
 ];
 
 const Contact = () => {
+  const navigate = useNavigate();
+  const { user } = useAuth();
   const [copied, setCopied] = useState(false);
+
+  const showInAppBack = useMemo(() => {
+    if (!user) return false;
+    try {
+      return sessionStorage.getItem("hidro_nav_origin") !== "landing";
+    } catch {
+      return true;
+    }
+  }, [user]);
+
+  const handleBack = () => {
+    const idx = (window.history.state as { idx?: number } | null)?.idx ?? 0;
+    if (idx > 0) {
+      navigate(-1);
+    } else {
+      navigate("/home");
+    }
+  };
 
   const handleCopyEmail = async () => {
     try {
@@ -129,7 +151,17 @@ const Contact = () => {
               "radial-gradient(60% 95% at 88% 10%, rgba(167, 243, 208, 0.34) 0%, transparent 60%), radial-gradient(50% 90% at 10% 95%, rgba(125, 211, 252, 0.32) 0%, transparent 60%), linear-gradient(128deg, #0284C7 0%, #0D9488 55%, #2563EB 100%)",
           }}
         >
-          <div className="max-w-6xl mx-auto px-5 sm:px-8 lg:px-10 pt-8 pb-10 lg:py-12">
+          <div className={`max-w-6xl mx-auto px-5 sm:px-8 lg:px-10 ${showInAppBack ? "pt-4 safe-area-top lg:pt-6" : "pt-8 lg:pt-12"} pb-10 lg:pb-12`}>
+            {showInAppBack && (
+              <button
+                type="button"
+                onClick={handleBack}
+                className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-xl bg-white/15 hover:bg-white/25 border border-white/20 text-white text-xs font-semibold backdrop-blur-xs transition-colors mb-4"
+              >
+                <ArrowLeft className="w-3.5 h-3.5" />
+                Back
+              </button>
+            )}
             <div className="grid grid-cols-1 lg:grid-cols-12 gap-8 items-end">
               <div className="lg:col-span-7 space-y-3.5">
                 <p className="text-xs font-semibold tracking-wide text-emerald-100">

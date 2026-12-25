@@ -33,9 +33,9 @@ import { nameFromAuth } from "@/utils/onboardingStatus";
 // ─────────────────────────────────────────────────────────────────────────────
 const getGreeting = () => {
   const h = new Date().getHours();
-  if (h < 12) return { text: "Good morning",   emoji: "☀️" };
-  if (h < 17) return { text: "Good afternoon", emoji: "🌤️" };
-  return             { text: "Good evening",   emoji: "🌙" };
+  if (h < 12) return { text: "Good Morning",   emoji: "☀️" };
+  if (h < 17) return { text: "Good Afternoon", emoji: "🌤️" };
+  return             { text: "Good Evening",   emoji: "🌙" };
 };
 
 const RISK_CONFIG = {
@@ -568,8 +568,8 @@ const WarriorLaunchpad = () => {
       {/* ── HERO GREETING ───────────────────────────────────────────── */}
       <div className="px-2 sm:px-5 pt-2 pb-16 rounded-b-[2.5rem] shadow-lg shadow-purple-200" style={{ backgroundColor: "#7c3aed" }}>
         <div className="flex justify-between items-center gap-2">
-          <h1 className="text-white text-lg sm:text-2xl font-bold tracking-tight leading-tight">
-            {greeting.text}, {firstName}!
+          <h1 className="text-lg sm:text-2xl font-bold tracking-tight leading-tight bg-gradient-to-r from-sky-200 via-cyan-200 to-teal-200 bg-clip-text text-transparent">
+            {greeting.text}, {firstName}.
           </h1>
           <p className="text-white text-sm sm:text-base font-bold tracking-tight leading-tight shrink-0 whitespace-nowrap">{today}</p>
         </div>

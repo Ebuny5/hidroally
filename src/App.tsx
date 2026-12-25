@@ -1,4 +1,4 @@
-import React, { useState } from "react";
+import React, { useEffect, useState } from "react";
 import { Toaster } from "@/components/ui/toaster";
 import { Toaster as Sonner } from "@/components/ui/sonner";
 import { TooltipProvider } from "@/components/ui/tooltip";
@@ -142,8 +142,44 @@ const LegacyBandRedirect = () => {
   return <Navigate to={{ pathname: "/giftovate-band", search }} replace />;
 };
 
+const IN_APP_ORIGIN_PREFIXES = [
+  "/home",
+  "/dashboard",
+  "/analytics",
+  "/log-episode",
+  "/history",
+  "/episode",
+  "/care-guide",
+  "/insights",
+  "/profile",
+  "/settings",
+  "/achievements",
+  "/climate",
+  "/hidro-ally",
+  "/specialist-radar",
+  "/giftovate-band",
+];
+
 const AppRoutes = () => {
   const location = useLocation();
+
+  useEffect(() => {
+    try {
+      const path = location.pathname;
+      if (path === "/" || path === "/old-blue") {
+        sessionStorage.setItem("hidro_nav_origin", "landing");
+      } else if (
+        IN_APP_ORIGIN_PREFIXES.some(
+          (prefix) => path === prefix || path.startsWith(`${prefix}/`)
+        )
+      ) {
+        sessionStorage.setItem("hidro_nav_origin", "app");
+      }
+    } catch {
+      // ignore storage errors
+    }
+  }, [location.pathname]);
+
   return (
   <AnimatePresence mode="wait">
   <Routes location={location} key={location.pathname}>
