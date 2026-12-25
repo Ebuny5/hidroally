@@ -385,7 +385,7 @@ const WarriorLaunchpad = () => {
     <div className="min-h-screen pb-24" style={{ backgroundColor: "#f5f4f7" }}>
 
       {/* ── HERO GREETING ───────────────────────────────────────────── */}
-      <div className="px-6 pt-8 pb-16 rounded-b-[2.5rem] shadow-lg shadow-purple-200" style={{ backgroundColor: "#7c3aed" }}>
+      <div className="px-3 sm:px-6 pt-3 pb-16 rounded-b-[2.5rem] shadow-lg shadow-purple-200" style={{ backgroundColor: "#7c3aed" }}>
         <div className="flex justify-between items-baseline gap-2">
           <h1 className="text-white text-lg sm:text-2xl font-bold tracking-tight leading-tight">
             {greeting.text}, {firstName}!
@@ -394,7 +394,7 @@ const WarriorLaunchpad = () => {
         </div>
 
         {/* ── STATS CARDS ──────────────────────────────────────────────── */}
-        <div className="grid grid-cols-2 gap-2 mt-5">
+        <div className="grid grid-cols-2 gap-2 mt-4 px-2 sm:px-0">
           {/* Card 1: Episodes Logged */}
           <div className="bg-purple-50 rounded-2xl p-3 flex flex-col items-center justify-center gap-1 shadow-sm border border-purple-100">
             <span className="text-lg">📋</span>

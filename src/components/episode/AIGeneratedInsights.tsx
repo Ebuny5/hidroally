@@ -234,19 +234,21 @@ Disclaimer: These insights are AI-generated for educational and tracking support
         </Card>
       )}
 
-      {/* HidroAlly greeting */}
-      <Card className="border-none bg-primary text-primary-foreground shadow-sm rounded-lg overflow-hidden">
-        <CardContent className="p-4">
-          <div className="flex items-center gap-3">
-            <div className="w-10 h-10 rounded-full flex items-center justify-center shrink-0">
-              <span className="text-lg">✨</span>
+      {/* Dry-day header banner (hidden for flare-up episodes since HidroAlly Hears You already leads the report) */}
+      {insights.isDryDay && insights.dryDayMetrics?.header && (
+        <Card className="border-none bg-primary text-primary-foreground shadow-sm rounded-lg overflow-hidden">
+          <CardContent className="p-4">
+            <div className="flex items-center gap-3">
+              <div className="w-10 h-10 rounded-full flex items-center justify-center shrink-0">
+                <span className="text-lg">✨</span>
+              </div>
+              <p className="text-[15px] font-semibold leading-relaxed tracking-normal">
+                {insights.dryDayMetrics.header}
+              </p>
             </div>
-            <p className="text-[15px] font-semibold leading-relaxed tracking-normal">
-              {insights.isDryDay && insights.dryDayMetrics ? insights.dryDayMetrics.header : "I've analyzed your episode. Here is your personalized Clinical Companion report 😊"}
-            </p>
-          </div>
-        </CardContent>
-      </Card>
+          </CardContent>
+        </Card>
+      )}
 
       {/* Action bar */}
       <div className="flex flex-col sm:flex-row gap-3 justify-between items-start sm:items-center">
