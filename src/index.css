@@ -360,30 +360,38 @@ body {
   }
 }
 
-@keyframes didYouKnowLeftToRight {
+@keyframes didYouKnowSoloGlide {
   0% {
-    transform: translate3d(-50%, 0, 0);
+    transform: translate3d(-92%, 0, 0);
+    opacity: 0;
+  }
+  5% {
+    opacity: 1;
+  }
+  92% {
+    opacity: 1;
   }
   100% {
-    transform: translate3d(0%, 0, 0);
+    transform: translate3d(105%, 0, 0);
+    opacity: 0;
   }
 }
 
-.did-you-know-track {
-  display: flex;
-  width: max-content;
-  animation: didYouKnowLeftToRight 60s linear infinite; /* 12s per slide × 5 slides */
-  will-change: transform;
+.did-you-know-solo {
+  width: 100%;
+  animation: didYouKnowSoloGlide 30s linear 1 forwards;
+  will-change: transform, opacity;
 }
 
-.did-you-know-track[data-paused="true"] {
+.did-you-know-solo[data-paused="true"] {
   animation-play-state: paused;
 }
 
 @media (prefers-reduced-motion: reduce) {
-  .did-you-know-track {
+  .did-you-know-solo {
     animation: none;
-    transform: translate3d(-50%, 0, 0);
+    transform: none;
+    opacity: 1;
   }
 }
 

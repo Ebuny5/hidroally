@@ -110,24 +110,22 @@ const DID_YOU_KNOW_SLIDES = [
   },
 ] as const;
 
-const ORDERED_SLIDE_INDICES = [0, 4, 3, 2, 1] as const;
-
 const DidYouKnowCarousel = () => {
   const [activeIndex, setActiveIndex] = useState(0);
-  const [offsetSeconds, setOffsetSeconds] = useState(0);
-  const [trackCycle, setTrackCycle] = useState(0);
+  const [slideKey, setSlideKey] = useState(0);
   const [isPaused, setIsPaused] = useState(false);
   const resumeTimerRef = useRef<number | null>(null);
 
   useEffect(() => {
-    if (isPaused) return;
+    const reduced = typeof window !== "undefined" && window.matchMedia?.("(prefers-reduced-motion: reduce)")?.matches;
+    if (!reduced || isPaused) return;
     const interval = window.setInterval(() => {
       if (document.visibilityState === "visible") {
         setActiveIndex((prev) => (prev + 1) % DID_YOU_KNOW_SLIDES.length);
       }
-    }, 12000);
+    }, 30000);
     return () => window.clearInterval(interval);
-  }, [isPaused, trackCycle]);
+  }, [isPaused]);
 
   useEffect(() => {
     return () => {
@@ -150,18 +148,20 @@ const DidYouKnowCarousel = () => {
     }, 2000);
   };
 
+  const handleAnimationEnd = () => {
+    setActiveIndex((prev) => (prev + 1) % DID_YOU_KNOW_SLIDES.length);
+  };
+
   const handleDotClick = (idx: number) => {
     setActiveIndex(idx);
-    setOffsetSeconds(idx * 12);
-    setTrackCycle((c) => c + 1);
+    setSlideKey((k) => k + 1);
   };
 
   const activeSlide = DID_YOU_KNOW_SLIDES[activeIndex];
 
   return (
     <div
-      className="mt-3 rounded-2xl p-4 border overflow-hidden select-none"
-      style={{ backgroundColor: "#f5f4f7", borderColor: "#e8e6f0" }}
+      className="mt-3 min-h-[215px] sm:min-h-[235px] flex flex-col justify-between rounded-2xl p-5 sm:p-6 border border-violet-200/75 bg-gradient-to-br from-[#F5F3FF] via-[#FFF1F2] to-[#ECFDF5] shadow-sm overflow-hidden select-none"
       onMouseEnter={() => setIsPaused(true)}
       onMouseLeave={() => setIsPaused(false)}
       onTouchStart={handleTouchStart}
@@ -170,45 +170,31 @@ const DidYouKnowCarousel = () => {
       aria-roledescription="carousel"
       aria-label="Hyperhidrosis facts"
     >
-      <p className={`text-xs font-black mb-2 transition-colors duration-500 ${activeSlide.textClass}`}>
+      <p className={`text-xs sm:text-sm font-black transition-colors duration-500 ${activeSlide.textClass}`}>
         💡 Did you know?
       </p>
 
-      <div className="overflow-hidden w-full">
+      <div className="flex-1 flex items-center overflow-hidden w-full py-3">
         <div
-          key={trackCycle}
-          className="did-you-know-track items-start"
+          key={`${activeIndex}-${slideKey}`}
+          className="did-you-know-solo"
           data-paused={isPaused ? "true" : "false"}
-          style={{ animationDelay: `-${offsetSeconds}s` }}
+          onAnimationEnd={handleAnimationEnd}
         >
-          {[0, 1].map((setIdx) => (
-            <div key={setIdx} className="flex items-start shrink-0" aria-hidden={setIdx === 1}>
-              {ORDERED_SLIDE_INDICES.map((slideIdx) => {
-                const slide = DID_YOU_KNOW_SLIDES[slideIdx];
-                return (
-                  <div
-                    key={`${setIdx}-${slideIdx}`}
-                    className="w-[265px] sm:w-[320px] shrink-0 pr-6"
-                  >
-                    <p className={`text-xs font-medium leading-relaxed ${slide.textClass}`}>
-                      {slide.lead ? (
-                        <>
-                          <strong className="font-extrabold">{slide.lead}</strong>
-                          {slide.body}
-                        </>
-                      ) : (
-                        slide.body
-                      )}
-                    </p>
-                  </div>
-                );
-              })}
-            </div>
-          ))}
+          <p className={`text-[13px] sm:text-sm font-medium leading-relaxed ${activeSlide.textClass}`}>
+            {activeSlide.lead ? (
+              <>
+                <strong className="font-extrabold">{activeSlide.lead}</strong>
+                {activeSlide.body}
+              </>
+            ) : (
+              activeSlide.body
+            )}
+          </p>
         </div>
       </div>
 
-      <div className="flex items-center justify-center gap-1.5 mt-3" role="tablist" aria-label="Fact slides">
+      <div className="flex items-center justify-center gap-1.5 pt-2" role="tablist" aria-label="Fact slides">
         {DID_YOU_KNOW_SLIDES.map((slide, idx) => {
           const isCurrent = idx === activeIndex;
           return (
@@ -222,7 +208,7 @@ const DidYouKnowCarousel = () => {
               className={`h-1.5 rounded-full transition-all duration-300 ${
                 isCurrent
                   ? `w-4 ${slide.dotClass}`
-                  : "w-1.5 bg-slate-300 hover:bg-slate-400"
+                  : "w-1.5 bg-slate-300/80 hover:bg-slate-400"
               }`}
             />
           );
