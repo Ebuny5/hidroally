@@ -69,6 +69,7 @@ const BiometricLockManager = () => {
   const [password, setPassword] = useState("");
   const [passwordError, setPasswordError] = useState<string | null>(null);
   const [checkingPassword, setCheckingPassword] = useState(false);
+  const [signingOut, setSigningOut] = useState(false);
   const sessionHandled = useRef(false);
   const verifyingRef = useRef(false);
   const wasBackgroundedRef = useRef(false);
@@ -210,11 +211,19 @@ const BiometricLockManager = () => {
     }
   };
 
+  // The lock stays up until the person is really signed out: the session effect
+  // above takes it down, and records the sign-out, once nobody is signed in.
   const handleSignOut = async () => {
-    unlock();
-    await signOut();
-    // Signing back in with email and password must open the app, not this screen again.
-    noteSignedOut();
+    if (signingOut) return;
+    setSigningOut(true);
+    setErrorMsg(null);
+    try {
+      await signOut();
+      // Only still on screen if the sign-out did not go through (no signal, for example).
+      setErrorMsg("Could not sign out. Check your connection and try again.");
+    } finally {
+      setSigningOut(false);
+    }
   };
 
   const showing = isNative && Boolean(user) && locked;
@@ -321,10 +330,11 @@ const BiometricLockManager = () => {
           type="button"
           variant="ghost"
           onClick={() => void handleSignOut()}
+          disabled={signingOut}
           className="mt-3 h-14 w-full rounded-xl text-gray-600 hover:text-gray-900"
         >
           <LogOut className="mr-2 h-4 w-4" />
-          Sign out
+          {signingOut ? "Signing out..." : "Sign out"}
         </Button>
       </div>
     </div>
