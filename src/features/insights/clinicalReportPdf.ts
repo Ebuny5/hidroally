@@ -21,6 +21,7 @@ import { timeOf } from "./analyticsSeries";
 import { acceptNarrative, narrativeRequest, type ReportNarrative } from "./reportNarrative";
 import type { ReportFonts } from "./reportFont";
 import { checkWarriorEligibility } from "@/utils/warriorEligibility";
+import { supabase } from "@/integrations/supabase/client";
 
 // ───────────────────────────── Types & Content ─────────────────────────────
 /** Clinical Profile answers the person saved in the app, exactly as they chose them. */
@@ -1207,7 +1208,6 @@ export function renderClinicalReport(c: ReportContent, fonts?: ReportFonts): jsP
 async function requestNarrative(c: ReportContent): Promise<ReportNarrative | null> {
   try {
     if (typeof navigator !== "undefined" && navigator.onLine === false) return null;
-    const { supabase } = await import("@/integrations/supabase/client");
     const { data } = await supabase.auth.getSession();
     if (!data.session) return null;
     const request = narrativeRequest(c);

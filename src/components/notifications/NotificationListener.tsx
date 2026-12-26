@@ -17,6 +17,7 @@ import {
 } from '@/services/NativePushService';
 import { useAuth } from '@/contexts/AuthContext';
 import { webPushService } from '@/services/WebPushService';
+import { recordClimateAlertHistory } from '@/utils/climateHistoryStore';
 
 type InAppNotificationDetail = {
   title: string;
@@ -133,17 +134,15 @@ const NotificationListener = () => {
           ['low', 'moderate', 'high', 'extreme'].includes(String(payload.kind || payload.type || ''));
         if (isClimate && payload.title) {
           const isVisible = typeof document !== 'undefined' && document.visibilityState === 'visible';
-          void import('@/utils/climateHistoryStore').then(({ recordClimateAlertHistory }) =>
-            recordClimateAlertHistory({
-              title: String(payload.title),
-              body: String(payload.body || ''),
-              riskLevel: String(payload.kind || payload.type || ''),
-              source: 'push',
-              platform: 'web',
-              seen: isVisible,
-              url: String(payload.url || '/climate'),
-            }),
-          );
+          recordClimateAlertHistory({
+            title: String(payload.title),
+            body: String(payload.body || ''),
+            riskLevel: String(payload.kind || payload.type || ''),
+            source: 'push',
+            platform: 'web',
+            seen: isVisible,
+            url: String(payload.url || '/climate'),
+          });
         }
       }
       if (event.data && event.data.type === 'PLAY_NOTIFICATION_SOUND') {

@@ -13,6 +13,9 @@ import { isRetiredCheckIn } from './checkInPolicy';
  */
 
 import { supabase } from '@/integrations/supabase/client';
+import { markClimateAlertSeen, recordClimateAlertHistory } from '@/utils/climateHistoryStore';
+import { audioAlertPlayer } from '@/utils/audioAlertPlayer';
+import { ensureNativeChannels, showNativeNotification } from './NativeNotificationBridge';
 
 type CapPlugin = {
   checkPermissions: () => Promise<{ receive: string }>;
@@ -193,18 +196,16 @@ function attachListeners(m: NativeModules) {
     const historyId = `push:native:${notification?.id || Date.now()}`;
 
     if (isClimate) {
-      void import('@/utils/climateHistoryStore').then(({ recordClimateAlertHistory }) =>
-        recordClimateAlertHistory({
-          id: historyId,
-          title,
-          body,
-          riskLevel: riskKind || undefined,
-          source: 'push',
-          platform: 'native',
-          seen: isVisible,
-          url: data.url || '/climate',
-        }),
-      );
+      recordClimateAlertHistory({
+        id: historyId,
+        title,
+        body,
+        riskLevel: riskKind || undefined,
+        source: 'push',
+        platform: 'native',
+        seen: isVisible,
+        url: data.url || '/climate',
+      });
     }
 
     if (isVisible) {
@@ -224,9 +225,7 @@ function attachListeners(m: NativeModules) {
       }
 
       if (isClimate && riskKind) {
-        void import('@/utils/audioAlertPlayer').then(({ audioAlertPlayer }) =>
-          audioAlertPlayer.playAlert(riskKind),
-        );
+        void audioAlertPlayer.playAlert(riskKind);
       }
       return;
     }
@@ -235,16 +234,14 @@ function attachListeners(m: NativeModules) {
       ? (riskKind ? `climate_voice_${riskKind}` : 'climate')
       : 'reminder';
 
-    void import('./NativeNotificationBridge').then(({ showNativeNotification }) =>
-      showNativeNotification({
-        title,
-        body,
-        url: data.url || '/climate',
-        channelId,
-        historyId,
-        sound: riskKind ? `climate_${riskKind}` : undefined,
-      }),
-    );
+    void showNativeNotification({
+      title,
+      body,
+      url: data.url || '/climate',
+      channelId,
+      historyId,
+      sound: riskKind ? `climate_${riskKind}` : undefined,
+    });
   });
 
   m.PushNotifications.addListener('pushNotificationActionPerformed', (action: any) => {
@@ -253,20 +250,18 @@ function attachListeners(m: NativeModules) {
     const body = action?.notification?.body || '';
     const isClimate = data.channel === 'climate' || ['low', 'moderate', 'high', 'extreme'].includes(String(data.kind || data.type || ''));
     if (isClimate && title) {
-      void import('@/utils/climateHistoryStore').then(({ recordClimateAlertHistory, markClimateAlertSeen }) => {
-        const id = data.historyId || `push:native:${action?.notification?.id || Date.now()}`;
-        recordClimateAlertHistory({
-          id,
-          title,
-          body,
-          riskLevel: String(data.kind || data.type || ''),
-          source: 'push',
-          platform: 'native',
-          seen: true,
-          url: data.url || '/climate',
-        });
-        markClimateAlertSeen(id);
+      const id = data.historyId || `push:native:${action?.notification?.id || Date.now()}`;
+      recordClimateAlertHistory({
+        id,
+        title,
+        body,
+        riskLevel: String(data.kind || data.type || ''),
+        source: 'push',
+        platform: 'native',
+        seen: true,
+        url: data.url || '/climate',
       });
+      markClimateAlertSeen(id);
     }
     const actionId = action?.actionId;
     const url = actionId === 'climate' ? '/climate' : actionId === 'log' ? '/log-episode' : data?.url;
@@ -281,7 +276,6 @@ async function registerDevice(m: NativeModules): Promise<boolean> {
   registering = true;
   try {
     try {
-      const { ensureNativeChannels } = await import('./NativeNotificationBridge');
       await ensureNativeChannels();
     } catch {
       /* channels are best-effort */

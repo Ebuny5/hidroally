@@ -1276,3 +1276,8 @@ body {
 @media (prefers-reduced-motion: reduce) {
   .breath-logo-wrap::before, .breath-logo-wrap::after { animation: none; }
 }
+
+.home-greeting-font {
+  font-family: 'Playfair Display', Georgia, serif;
+}
+

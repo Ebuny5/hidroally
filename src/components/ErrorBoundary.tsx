@@ -1,6 +1,7 @@
 import React, { Component, ErrorInfo, ReactNode } from 'react';
 import { RefreshCw, RotateCcw, Home, Copy, Check, Bug, Eye } from 'lucide-react';
 import { errorReport, isDeveloperEmail } from '@/lib/developerAccess';
+import { supabase } from '@/integrations/supabase/client';
 
 interface Props {
   children: ReactNode;
@@ -38,7 +39,6 @@ class ErrorBoundary extends Component<Props, State> {
   /** Reads the saved sign-in on this device; any failure simply keeps the patient screen. */
   private checkDeveloper = async () => {
     try {
-      const { supabase } = await import('@/integrations/supabase/client');
       const { data } = await supabase.auth.getSession();
       if (await isDeveloperEmail(data.session?.user?.email)) this.setState({ developer: true });
     } catch {

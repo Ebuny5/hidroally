@@ -1,4 +1,5 @@
 import { isCheckInNotification, isRetiredCheckIn } from './checkInPolicy';
+import { markClimateAlertSeen } from '@/utils/climateHistoryStore';
 /**
  * Native notification bridge — uses Capacitor LocalNotifications when running
  * inside the native Android/iOS shell, so reminders + climate alerts fire
@@ -191,9 +192,7 @@ export async function attachNativeTapHandler(navigate: (url: string) => void) {
       (event) => {
         const extra = (event.notification.extra as Record<string, string | undefined>) || {};
         if (extra.historyId) {
-          void import('@/utils/climateHistoryStore').then(({ markClimateAlertSeen }) =>
-            markClimateAlertSeen(extra.historyId!),
-          );
+          markClimateAlertSeen(extra.historyId);
         }
         if (event.actionId === 'climate') {
           navigate('/climate');
