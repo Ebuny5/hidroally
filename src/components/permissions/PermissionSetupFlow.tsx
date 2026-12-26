@@ -1,9 +1,10 @@
-import { useCallback, useEffect, useState } from 'react';
+import { useCallback, useEffect, useState, useSyncExternalStore } from 'react';
 import { Check, ChevronRight } from 'lucide-react';
 import { Capacitor } from '@capacitor/core';
 import { Button } from '@/components/ui/button';
 import { Dialog, DialogContent, DialogTitle, DialogDescription } from '@/components/ui/dialog';
 import { useLocation } from 'react-router-dom';
+import { isAppLockShowing, subscribeAppLockShowing } from '@/native/appLock';
 import {
   OPEN_SETUP_EVENT,
   checkLocationPermission,
@@ -50,6 +51,8 @@ export const PermissionSetupFlow = () => {
   const [loc, setLoc] = useState<PermState>('prompt');
   const [blocked, setBlocked] = useState<Record<string, boolean>>({});
   const [busy, setBusy] = useState(false);
+  // Wait behind the app lock: a pop-up under it would block the lock's buttons.
+  const appLocked = useSyncExternalStore(subscribeAppLockShowing, isAppLockShowing);
 
   const refresh = useCallback(async () => {
     const [n, l] = await Promise.all([checkNotificationPermission(), checkLocationPermission()]);
@@ -148,7 +151,7 @@ export const PermissionSetupFlow = () => {
   const platformName = Capacitor.getPlatform() === 'ios' ? 'iPhone Settings' : 'phone settings';
 
   return (
-    <Dialog open={open} onOpenChange={(value) => { if (!value) finish(); }}>
+    <Dialog open={open && !appLocked} onOpenChange={(value) => { if (!value) finish(); }}>
       <DialogContent className="max-h-[90dvh] w-[calc(100%-2rem)] max-w-sm overflow-y-auto rounded-3xl border-border bg-background p-6 text-foreground shadow-2xl [&>button]:min-h-14 [&>button]:min-w-14">
         <DialogTitle className="sr-only">Set up your alerts</DialogTitle>
         <DialogDescription className="sr-only">Choose notification and location access for local climate alerts.</DialogDescription>

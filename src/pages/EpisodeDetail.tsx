@@ -147,7 +147,7 @@ function triggerDisplay(trigger: unknown): { type: string; label: string } {
   if (typeof trigger === "string") {
     const idx = TRIGGER_INDEX[trigger];
     return {
-      type: idx?.group || "environmental",
+      type: "environmental",
       label:
         idx?.label ||
         trigger.replace(/_/g, " ").replace(/\b\w/g, (c) => c.toUpperCase()),
@@ -160,7 +160,7 @@ function triggerDisplay(trigger: unknown): { type: string; label: string } {
     obj?.label ||
     idx?.label ||
     (rawKey ? rawKey.replace(/_/g, " ").replace(/\b\w/g, (c) => c.toUpperCase()) : "Unknown");
-  const type = (obj?.type || idx?.group || "environmental").toLowerCase();
+  const type = (obj?.type || "environmental").toLowerCase();
   return { type, label };
 }
 
