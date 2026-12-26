@@ -11,7 +11,7 @@ interface AuthContextType {
   mfaRequired: boolean;
   mfaChecking: boolean;
   refreshMfaStatus: () => Promise<boolean>;
-  signOut: () => Promise<void>;
+  signOut: () => Promise<boolean>;
 }
 
 const AuthContext = createContext<AuthContextType>({
@@ -21,7 +21,7 @@ const AuthContext = createContext<AuthContextType>({
   mfaRequired: false,
   mfaChecking: false,
   refreshMfaStatus: async () => false,
-  signOut: async () => {},
+  signOut: async () => false,
 });
 
 export const useAuth = () => {
@@ -216,19 +216,25 @@ export const AuthProvider: React.FC<{ children: React.ReactNode }> = ({ children
     };
   }, [session?.access_token, session?.user, refreshMfaStatus]);
 
-  const signOut = async () => {
+  const signOut = async (): Promise<boolean> => {
     try {
       // Remove the device's native push token binding while the session is still
       // valid, so the next account on this phone cannot inherit these reminders.
       const { clearNativePushBinding } = await import('@/services/NativePushService');
       await clearNativePushBinding();
-      await supabase.auth.signOut();
+      const { error } = await supabase.auth.signOut();
+      if (error) {
+        console.error('Error signing out:', error);
+        return false;
+      }
       setMfaRequired(false);
       setMfaChecking(false);
       // Clear all auth-related storage
       localStorage.removeItem('sb-ujbcolxawpzfjkjviwqw-auth-token');
+      return true;
     } catch (error) {
       console.error('Error signing out:', error);
+      return false;
     }
   };
 

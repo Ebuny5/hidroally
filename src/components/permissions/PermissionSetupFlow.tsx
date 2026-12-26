@@ -1,10 +1,11 @@
-import { useCallback, useEffect, useState, useSyncExternalStore } from 'react';
+import { useCallback, useEffect, useState } from 'react';
 import { Check, ChevronRight } from 'lucide-react';
 import { Capacitor } from '@capacitor/core';
 import { Button } from '@/components/ui/button';
 import { Dialog, DialogContent, DialogTitle, DialogDescription } from '@/components/ui/dialog';
 import { useLocation } from 'react-router-dom';
-import { isAppLockShowing, subscribeAppLockShowing } from '@/native/appLock';
+import { useAuth } from '@/contexts/AuthContext';
+import { isAppLockActive, subscribeAppLock } from '@/native/biometricPromptState';
 import {
   OPEN_SETUP_EVENT,
   checkLocationPermission,
@@ -45,14 +46,21 @@ const COPY = {
  */
 export const PermissionSetupFlow = () => {
   const { pathname } = useLocation();
+  const { mfaRequired, mfaChecking } = useAuth();
+  const [appLocked, setAppLocked] = useState(() => isAppLockActive());
   const [open, setOpen] = useState(false);
   const [step, setStep] = useState<Step>('notifications');
   const [notif, setNotif] = useState<PermState>('prompt');
   const [loc, setLoc] = useState<PermState>('prompt');
   const [blocked, setBlocked] = useState<Record<string, boolean>>({});
   const [busy, setBusy] = useState(false);
-  // Wait behind the app lock: a pop-up under it would block the lock's buttons.
-  const appLocked = useSyncExternalStore(subscribeAppLockShowing, isAppLockShowing);
+
+  useEffect(() => {
+    setAppLocked(isAppLockActive());
+    return subscribeAppLock(() => {
+      setAppLocked(isAppLockActive());
+    });
+  }, []);
 
   const refresh = useCallback(async () => {
     const [n, l] = await Promise.all([checkNotificationPermission(), checkLocationPermission()]);
@@ -64,12 +72,16 @@ export const PermissionSetupFlow = () => {
   const firstOpenStep = (n: PermState, l: PermState): Step =>
     n !== 'granted' ? 'notifications' : l !== 'granted' ? 'location' : 'ready';
 
-  // Decide whether to show the flow when the app opens.
+  // Wait until the app is unlocked (and any 2FA verification is finished) before opening.
   useEffect(() => {
+    if (appLocked || mfaChecking || mfaRequired) {
+      setOpen(false);
+      return;
+    }
     if (!isNativeApp() || isSetupDone() || pathname !== '/home') return;
     let cancelled = false;
     void refresh().then(({ n, l }) => {
-      if (cancelled) return;
+      if (cancelled || isAppLockActive()) return;
       if (n === 'granted' && l === 'granted') {
         setSetupDone(true);
         return;
@@ -78,7 +90,7 @@ export const PermissionSetupFlow = () => {
       setOpen(true);
     });
     return () => { cancelled = true; };
-  }, [refresh, pathname]);
+  }, [appLocked, mfaChecking, mfaRequired, refresh, pathname]);
 
   // Let Settings reopen the flow.
   useEffect(() => {
@@ -124,7 +136,8 @@ export const PermissionSetupFlow = () => {
     setBusy(true);
     try {
       const result = step === 'notifications' ? await requestNotificationPermission() : await requestLocationPermission();
-      step === 'notifications' ? setNotif(result) : setLoc(result);
+      if (step === 'notifications') setNotif(result);
+      else setLoc(result);
       if (result === 'granted') {
         setBlocked((b) => ({ ...b, [step]: false }));
         next();
@@ -143,7 +156,7 @@ export const PermissionSetupFlow = () => {
     setOpen(false);
   };
 
-  if (!open) return null;
+  if (!open || appLocked || mfaRequired) return null;
 
   const isReady = step === 'ready';
   const isBlocked = !isReady && blocked[step];
@@ -151,7 +164,7 @@ export const PermissionSetupFlow = () => {
   const platformName = Capacitor.getPlatform() === 'ios' ? 'iPhone Settings' : 'phone settings';
 
   return (
-    <Dialog open={open && !appLocked} onOpenChange={(value) => { if (!value) finish(); }}>
+    <Dialog open={open} onOpenChange={(value) => { if (!value) finish(); }}>
       <DialogContent className="max-h-[90dvh] w-[calc(100%-2rem)] max-w-sm overflow-y-auto rounded-3xl border-border bg-background p-6 text-foreground shadow-2xl [&>button]:min-h-14 [&>button]:min-w-14">
         <DialogTitle className="sr-only">Set up your alerts</DialogTitle>
         <DialogDescription className="sr-only">Choose notification and location access for local climate alerts.</DialogDescription>

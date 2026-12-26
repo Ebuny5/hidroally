@@ -160,8 +160,16 @@ const IN_APP_ORIGIN_PREFIXES = [
   "/giftovate-band",
 ];
 
+const MFA_ALLOWED_PATHS = new Set([
+  "/login",
+  "/auth/callback",
+  "/auth/confirm",
+  "/reset-password",
+]);
+
 const AppRoutes = () => {
   const location = useLocation();
+  const { user, loading, mfaRequired, mfaChecking } = useAuth();
 
   useEffect(() => {
     try {
@@ -179,6 +187,10 @@ const AppRoutes = () => {
       // ignore storage errors
     }
   }, [location.pathname]);
+
+  if (!loading && !mfaChecking && user && mfaRequired && !MFA_ALLOWED_PATHS.has(location.pathname)) {
+    return <Navigate to="/login" replace />;
+  }
 
   return (
   <AnimatePresence mode="wait">

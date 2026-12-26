@@ -20,4 +20,8 @@ describe('entryDecision', () => {
     expect(entryDecision({ native: false, loading: false, signedIn: false })).toBe('landing');
     expect(entryDecision({ native: false, loading: true, signedIn: false })).toBe('landing');
   });
+  it('routes a signed-in user still needing 2FA verification to /login instead of /home', () => {
+    expect(entryDecision({ native: true, loading: false, signedIn: true, mfaRequired: true })).toBe('/login');
+    expect(entryDecision({ native: false, loading: false, signedIn: true, mfaRequired: true })).toBe('/login');
+  });
 });

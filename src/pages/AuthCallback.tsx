@@ -7,7 +7,7 @@ import { resolvePostLoginRoute } from "@/utils/onboardingStatus";
 
 const AuthCallback = () => {
   const navigate = useNavigate();
-  const { user, loading } = useAuth();
+  const { user, loading, mfaChecking, refreshMfaStatus } = useAuth();
   const [processingOAuth, setProcessingOAuth] = useState(true);
 
   // Parse hash params coming back from Supabase (OAuth/email confirmation flows)
@@ -64,30 +64,42 @@ const AuthCallback = () => {
     }
 
     // Once auth context finishes loading, decide where to go
-    if (!loading) {
+    if (!loading && !mfaChecking) {
       // For recoveries, we should send users to the reset password page
       if (type === "recovery") {
         navigate("/reset-password", { replace: true });
         return;
       }
 
-      // Default: if we have a user, check if they need profile setup. If not, back to login.
+      // Default: if we have a user, enforce MFA first, then check onboarding.
+      let active = true;
       const t = setTimeout(async () => {
+        if (!active) return;
         if (user) {
+          const needsMfa = await refreshMfaStatus();
+          if (!active) return;
+          if (needsMfa) {
+            navigate("/login", { replace: true });
+            return;
+          }
+
           // The server allows only a verified signup queued in the protected delivery ledger.
           // A failed profile read must never turn a returning login into a new welcome.
           void supabase.functions.invoke('send-welcome-email', { body: {} }).catch(() => {});
 
           const route = await resolvePostLoginRoute(user);
-          navigate(route, { replace: true });
+          if (active) navigate(route, { replace: true });
         } else {
           console.log('No user found, redirecting to login');
           navigate("/login", { replace: true });
         }
       }, 300);
-      return () => clearTimeout(t);
+      return () => {
+        active = false;
+        clearTimeout(t);
+      };
     }
-  }, [loading, user, type, error, error_description, navigate, processingOAuth]);
+  }, [loading, mfaChecking, user, type, error, error_description, navigate, processingOAuth, refreshMfaStatus]);
 
   return (
     <AppLayout isAuthenticated={false}>

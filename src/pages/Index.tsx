@@ -8,7 +8,7 @@ import { entryDecision, isReturningDevice } from "@/utils/entryRoute";
 
 const HidroAllyLanding = () => {
   const navigate = useNavigate();
-  const { user, loading } = useAuth();
+  const { user, loading, mfaRequired, mfaChecking } = useAuth();
   const [scrolled, setScrolled] = useState(false);
   const [animatedBars, setAnimatedBars] = useState(false);
   const [typewriterText, setTypewriterText] = useState("");
@@ -24,7 +24,13 @@ const HidroAllyLanding = () => {
   const isNative = Capacitor.isNativePlatform();
   // Someone who has signed in on this device before skips it too.
   const returning = isReturningDevice();
-  const entry = entryDecision({ native: isNative, loading, signedIn: !!user, returning });
+  const entry = entryDecision({
+    native: isNative,
+    loading: loading || mfaChecking,
+    signedIn: !!user,
+    returning,
+    mfaRequired,
+  });
 
   useEffect(() => {
     if (entry === '/home' || entry === '/login') {
