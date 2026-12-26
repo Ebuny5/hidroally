@@ -1,5 +1,5 @@
 import { useEffect, useMemo, useState } from 'react';
-import { useNavigate } from 'react-router-dom';
+import { useLocation, useNavigate } from 'react-router-dom';
 import {
   ChevronLeft,
   Bell,
@@ -111,11 +111,21 @@ function formatTime(timestamp: number): string {
 
 export default function ClimateHistory() {
   const navigate = useNavigate();
+  const location = useLocation();
+  const cameFromClimate = (location.state as { from?: string } | null)?.from === '/climate';
 
   const isPreview = useMemo(
     () => typeof window !== 'undefined' && new URLSearchParams(window.location.search).get('preview') === '1',
     [],
   );
+
+  const backToClimate = () => {
+    if (cameFromClimate) {
+      navigate(-1);
+    } else {
+      navigate(isPreview ? '/climate?preview=1' : '/climate', { replace: true });
+    }
+  };
 
   const [unit, setUnit] = useState<TempUnit>(() => {
     try {
@@ -248,7 +258,7 @@ export default function ClimateHistory() {
             <div className="flex items-center gap-3 min-w-0">
               <button
                 type="button"
-                onClick={() => navigate(isPreview ? '/climate?preview=1' : '/climate')}
+                onClick={backToClimate}
                 aria-label="Back to Climate Monitor"
                 className="w-10 h-10 rounded-xl bg-white/[0.04] hover:bg-white/[0.08] border border-white/[0.08] flex items-center justify-center transition-colors shrink-0"
               >
@@ -424,7 +434,7 @@ export default function ClimateHistory() {
               </div>
               <button
                 type="button"
-                onClick={() => navigate('/climate')}
+                onClick={backToClimate}
                 className="inline-flex items-center justify-center gap-2 px-5 py-2.5 rounded-xl bg-teal-500 hover:bg-teal-400 text-[#051114] text-sm font-semibold transition-colors"
               >
                 Open Climate Monitor
@@ -593,7 +603,7 @@ export default function ClimateHistory() {
                                         onClick={(e) => {
                                           e.stopPropagation();
                                           handleMarkSeen(alert);
-                                          navigate('/climate');
+                                          backToClimate();
                                         }}
                                         className="inline-flex items-center gap-1 px-2.5 py-1 rounded-lg bg-white/[0.06] hover:bg-white/[0.11] text-[11px] font-semibold text-teal-300 transition-colors"
                                       >

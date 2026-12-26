@@ -478,7 +478,7 @@ const ClimateMonitor = () => {
           <header className="space-y-3 lg:flex lg:items-center lg:justify-between lg:space-y-0 lg:gap-4">
             <div className="flex items-center gap-3 flex-1 min-w-0">
               <button
-                onClick={() => (window.history.length > 2 ? navigate(-1) : navigate("/home"))}
+                onClick={() => navigate("/home", { replace: true })}
                 aria-label="Go back"
                 className="w-10 h-10 rounded-xl bg-white/[0.04] hover:bg-white/[0.08] border border-white/[0.08] flex items-center justify-center transition-colors shrink-0"
               >
@@ -826,7 +826,11 @@ const ClimateMonitor = () => {
               <div className="lg:col-span-5 flex flex-col gap-4 lg:gap-5">
                 {/* Primary Teal CTA -> Climate History */}
                 <button
-                  onClick={() => navigate(isPreview ? "/climate/history?preview=1" : "/climate/history")}
+                  onClick={() =>
+                    navigate(isPreview ? "/climate/history?preview=1" : "/climate/history", {
+                      state: { from: "/climate" },
+                    })
+                  }
                   className="w-full py-3.5 lg:py-4 px-5 rounded-xl bg-teal-400 hover:bg-teal-300 active:scale-[0.99] text-[#051114] font-bold text-[14px] lg:text-[15px] flex items-center justify-center gap-2 transition-all shadow-[0_8px_24px_rgba(45,212,191,0.18)]"
                 >
                   <History className="w-4 h-4" />
