@@ -18,6 +18,7 @@ import { FileText } from "lucide-react";
 import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
 import { Switch } from "@/components/ui/switch";
 import { NativeBiometric } from "@capgo/capacitor-native-biometric";
+import { markBiometricPromptState } from "@/native/biometricPromptState";
 import { Capacitor } from "@capacitor/core";
 import { MFASetupDialog } from "@/components/profile/MFASetupDialog";
 import { supabase } from "@/integrations/supabase/client";
@@ -160,12 +161,15 @@ const Profile = () => {
   }, []);
 
   const enableNativeBiometric = async () => {
+    markBiometricPromptState(true);
     try {
       await NativeBiometric.verifyIdentity({
         reason: "For app unlock",
         title: "Enable App Unlock",
         subtitle: "Authenticate to enable biometric unlock",
         description: "Verify your identity to enable biometric unlock",
+        negativeButtonText: "Cancel",
+        maxAttempts: 5,
       });
       setBiometricEnabled(true);
       localStorage.setItem("app_biometric_unlock", "true");
@@ -178,6 +182,8 @@ const Profile = () => {
         variant: "destructive"
       });
       setBiometricEnabled(false);
+    } finally {
+      markBiometricPromptState(false);
     }
   };
 

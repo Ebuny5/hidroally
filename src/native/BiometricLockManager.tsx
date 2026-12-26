@@ -5,8 +5,13 @@ import { NativeBiometric } from "@capgo/capacitor-native-biometric";
 import { Fingerprint, LogOut } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { useAuth } from "@/contexts/AuthContext";
+import {
+  isBiometricPromptSuppressed,
+  markBiometricPromptState,
+} from "@/native/biometricPromptState";
 
 const BIOMETRIC_KEY = "app_biometric_unlock";
+const VERIFY_TIMEOUT_MS = 30000;
 
 function isBiometricEnabled(): boolean {
   try {
@@ -14,6 +19,22 @@ function isBiometricEnabled(): boolean {
   } catch {
     return false;
   }
+}
+
+function withTimeout<T>(promise: Promise<T>, ms: number, message: string): Promise<T> {
+  return new Promise<T>((resolve, reject) => {
+    const timer = window.setTimeout(() => reject(new Error(message)), ms);
+    promise.then(
+      (val) => {
+        window.clearTimeout(timer);
+        resolve(val);
+      },
+      (err) => {
+        window.clearTimeout(timer);
+        reject(err);
+      },
+    );
+  });
 }
 
 /**
@@ -26,12 +47,15 @@ const BiometricLockManager = () => {
   const [locked, setLocked] = useState(false);
   const [verifying, setVerifying] = useState(false);
   const [errorMsg, setErrorMsg] = useState<string | null>(null);
+  const [logoFailed, setLogoFailed] = useState(false);
   const initialChecked = useRef(false);
   const verifyingRef = useRef(false);
+  const wasBackgroundedRef = useRef(false);
 
   const promptBiometric = useCallback(async () => {
     if (!isNative || verifyingRef.current) return;
     verifyingRef.current = true;
+    wasBackgroundedRef.current = false;
     setVerifying(true);
     setErrorMsg(null);
     try {
@@ -41,15 +65,25 @@ const BiometricLockManager = () => {
         setLocked(false);
         return;
       }
-      await NativeBiometric.verifyIdentity({
-        reason: "Unlock HidroAlly",
-        title: "Unlock HidroAlly",
-        subtitle: "Verify your identity to continue",
-        description: "Use your fingerprint or face to open the app",
-      });
+      await withTimeout(
+        NativeBiometric.verifyIdentity({
+          reason: "Unlock HidroAlly",
+          title: "Unlock HidroAlly",
+          subtitle: "Verify your identity to continue",
+          description: "Use your fingerprint or face to open the app",
+          negativeButtonText: "Cancel",
+          maxAttempts: 5,
+        }),
+        VERIFY_TIMEOUT_MS,
+        "Biometric verification timed out",
+      );
+      markBiometricPromptState(false);
+      wasBackgroundedRef.current = false;
       setLocked(false);
     } catch {
-      setErrorMsg("Verification was canceled or did not match. Please try again.");
+      markBiometricPromptState(false);
+      wasBackgroundedRef.current = false;
+      setErrorMsg("Verification did not complete. Tap below to try your fingerprint again.");
     } finally {
       verifyingRef.current = false;
       setVerifying(false);
@@ -66,26 +100,49 @@ const BiometricLockManager = () => {
     }
   }, [isNative, loading, user, promptBiometric]);
 
-  // Re-lock whenever the app returns from the background.
+  // Re-lock only when the app genuinely leaves to the background and comes back,
+  // never when MainActivity resumes from our own AuthActivity biometric dialog.
   useEffect(() => {
     if (!isNative || !user) return;
     let cancelled = false;
     let listenerHandle: { remove: () => Promise<void> } | null = null;
 
     CapacitorApp.addListener("appStateChange", ({ isActive }) => {
-      if (isActive && isBiometricEnabled()) {
+      if (!isBiometricEnabled()) {
+        wasBackgroundedRef.current = false;
+        return;
+      }
+
+      if (!isActive) {
+        // Ignore the Activity pause caused by launching AuthActivity itself.
+        if (!verifyingRef.current && !isBiometricPromptSuppressed()) {
+          wasBackgroundedRef.current = true;
+        }
+        return;
+      }
+
+      // App returned to foreground.
+      if (verifyingRef.current || isBiometricPromptSuppressed()) {
+        wasBackgroundedRef.current = false;
+        return;
+      }
+
+      if (wasBackgroundedRef.current) {
+        wasBackgroundedRef.current = false;
         setLocked(true);
         void promptBiometric();
       }
-    }).then((handle) => {
-      if (cancelled) {
-        void handle.remove();
-      } else {
-        listenerHandle = handle;
-      }
-    }).catch(() => {
-      // ignore listener setup issues on unsupported platforms
-    });
+    })
+      .then((handle) => {
+        if (cancelled) {
+          void handle.remove();
+        } else {
+          listenerHandle = handle;
+        }
+      })
+      .catch(() => {
+        // ignore listener setup issues on unsupported platforms
+      });
 
     return () => {
       cancelled = true;
@@ -103,11 +160,18 @@ const BiometricLockManager = () => {
       className="fixed inset-0 z-[200] flex flex-col items-center justify-center bg-gradient-to-br from-violet-600 via-purple-600 to-pink-500 px-6 text-white"
     >
       <div className="w-full max-w-sm rounded-3xl bg-white/95 p-8 text-center text-gray-900 shadow-2xl">
-        <img
-          src="/sweatsmart-logo.png"
-          alt="HidroAlly"
-          className="mx-auto h-16 w-16 rounded-2xl object-cover shadow-md"
-        />
+        <div className="mx-auto flex h-16 w-16 items-center justify-center rounded-2xl bg-gradient-to-br from-violet-600 to-fuchsia-600 p-2 shadow-md">
+          {logoFailed ? (
+            <Fingerprint className="h-9 w-9 text-white" />
+          ) : (
+            <img
+              src="/sweatsmart-logo.png"
+              alt="HidroAlly"
+              onError={() => setLogoFailed(true)}
+              className="h-full w-full rounded-xl object-contain"
+            />
+          )}
+        </div>
         <h2 className="mt-4 text-xl font-bold">HidroAlly is locked</h2>
         <p className="mt-1 text-sm text-gray-500">
           Verify with your biometrics to continue.
