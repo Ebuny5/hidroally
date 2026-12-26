@@ -125,6 +125,27 @@ const NotificationListener = () => {
   useEffect(() => {
     if (!('serviceWorker' in navigator)) return;
     const handleSWMessage = (event: MessageEvent) => {
+      if (event.data && event.data.type === 'PUSH_RECEIVED') {
+        const payload = event.data.data || {};
+        const isClimate =
+          payload.channel === 'climate' ||
+          String(payload.tag || '').includes('climate') ||
+          ['low', 'moderate', 'high', 'extreme'].includes(String(payload.kind || payload.type || ''));
+        if (isClimate && payload.title) {
+          const isVisible = typeof document !== 'undefined' && document.visibilityState === 'visible';
+          void import('@/utils/climateHistoryStore').then(({ recordClimateAlertHistory }) =>
+            recordClimateAlertHistory({
+              title: String(payload.title),
+              body: String(payload.body || ''),
+              riskLevel: String(payload.kind || payload.type || ''),
+              source: 'push',
+              platform: 'web',
+              seen: isVisible,
+              url: String(payload.url || '/climate'),
+            }),
+          );
+        }
+      }
       if (event.data && event.data.type === 'PLAY_NOTIFICATION_SOUND') {
         const supportedKinds: AlertKind[] = ['reminder', 'checkin', 'missed-checkin', 'low', 'moderate', 'high', 'extreme'];
         const candidate = event.data.kind;

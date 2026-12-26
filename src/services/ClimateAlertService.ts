@@ -71,6 +71,10 @@ class ClimateAlertService {
   }
 
   private processWeatherUpdate(weatherData: any): void {
+    // Only run in-app climate checks while the user is actively viewing the app.
+    // Background climate notifications belong strictly to the scheduled server push.
+    if (typeof document !== 'undefined' && document.visibilityState !== 'visible') return;
+
     const defaultThresholds = { temperature: 30, humidity: 65, uvIndex: 6 };
     const savedThresholdsStr = localStorage.getItem('sweatSmartThresholds');
     const thresholds = savedThresholdsStr ? JSON.parse(savedThresholdsStr) : defaultThresholds;

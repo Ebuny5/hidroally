@@ -15,8 +15,9 @@ describe('climate reason matches real driver', () => {
   it('35.1°C at 34% humidity blames heat, not humidity', () => {
     const r = calculateSweatRiskV2({ temperature: 35.1, humidity: 34, uvIndex: 4 });
     expect(r.message).toBe('Intense dry heat');
-    expect(r.description.includes('Hot and dry (35°C, 34%)')).toBe(true);
-    expect(/humid|sticky|humidity only/i.test(r.description)).toBe(false);
+    expect(r.description).toBe('Feels like 36°C, Humidity 34%, UV 4.0. Rest somewhere cool or shaded.');
+    expect(/humid|sticky|humidity only/i.test(r.description.replace(/Humidity \d+%/i, ''))).toBe(false);
+    expect(r.description.includes('—')).toBe(false);
   });
 });
 
@@ -87,9 +88,13 @@ describe('in-app climate alert wording', () => {
   const risk = calculateSweatRiskV2(weather);
   it('alternates the established and the new wording', () => {
     const [first, second] = climateAlertOptions(risk, weather);
-    expect(first.title).toBe('HidroAlly Alert — Intense dry heat');
-    expect(first.body.endsWith('(RealFeel 36.2°C, Humidity 34%, UV 4.0)')).toBe(true);
-    deepStrictEqual(second, { title: 'Intense heat right now ☀️', body: 'Feels like 36°C and dry. Reschedule outdoor activities and drink cold water.' });
+    expect(first.title).toBe('HidroAlly Alert: Intense dry heat');
+    expect(first.body).toBe('Feels like 36°C, Humidity 34%, UV 4.0. Rest somewhere cool or shaded.');
+    expect(first.title.includes('—')).toBe(false);
+    deepStrictEqual(second, {
+      title: 'Intense heat right now ☀️',
+      body: 'Feels like 36°C, Humidity 34% (dry air). Rest somewhere cool or shaded.',
+    });
     deepStrictEqual(climateAlertCopy(risk, weather, 0), first);
     deepStrictEqual(climateAlertCopy(risk, weather, 1), second);
     deepStrictEqual(climateAlertCopy(risk, weather, 2), first);

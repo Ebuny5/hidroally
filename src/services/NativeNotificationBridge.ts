@@ -64,12 +64,12 @@ export async function ensureNativeChannels(): Promise<void> {
         vibration: true,
       });
       // Spoken climate alerts: a channel's sound is fixed when it is created, so each
-      // risk level gets its own channel. Sound files: android/app/src/main/res/raw.
+      // risk level gets its own channel. Android raw resource names omit ".mp3".
       const voiceChannels: Array<[string, string, string]> = [
-        ['climate_voice_low', 'Climate Alerts: Low', 'climate_low.mp3'],
-        ['climate_voice_moderate', 'Climate Alerts: Moderate', 'climate_moderate.mp3'],
-        ['climate_voice_high', 'Climate Alerts: High', 'climate_high.mp3'],
-        ['climate_voice_extreme', 'Climate Alerts: Extreme', 'climate_extreme.mp3'],
+        ['climate_voice_low', 'Climate Alerts: Low', 'climate_low'],
+        ['climate_voice_moderate', 'Climate Alerts: Moderate', 'climate_moderate'],
+        ['climate_voice_high', 'Climate Alerts: High', 'climate_high'],
+        ['climate_voice_extreme', 'Climate Alerts: Extreme', 'climate_extreme'],
       ];
       for (const [id, name, sound] of voiceChannels) {
         await c.LocalNotifications.createChannel({
@@ -82,7 +82,20 @@ export async function ensureNativeChannels(): Promise<void> {
           sound,
         });
       }
-      console.log('✅ Native notification channels ensured');
+      if (typeof c.LocalNotifications.registerActionTypes === 'function') {
+        await c.LocalNotifications.registerActionTypes({
+          types: [
+            {
+              id: 'CLIMATE_ALERT_ACTIONS',
+              actions: [
+                { id: 'climate', title: 'See weather' },
+                { id: 'log', title: 'Log episode' },
+              ],
+            },
+          ],
+        });
+      }
+      console.log('✅ Native notification channels and actions ensured');
     } catch (e) {
       console.warn('Failed to create native channels:', e);
     }
@@ -124,18 +137,26 @@ export async function scheduleNativeReminder(opts: {
   return false;
 }
 
-/** Fire an immediate native notification (used for climate alerts). */
+/** Fire an immediate native notification (used for real background push mirroring or explicit tests). */
 export async function showNativeNotification(opts: {
   id?: number;
   title: string;
   body: string;
   url?: string;
   channelId?: string;
+  historyId?: string;
+  sound?: string;
 }): Promise<boolean> {
   if (isRetiredCheckIn(opts)) return false;
   const c = await loadCapacitor();
   if (!c.isNative || !c.LocalNotifications) return false;
   try {
+    const isClimate = (opts.channelId || '').startsWith('climate');
+    const resolvedSound =
+      opts.sound ||
+      ((opts.channelId || '').startsWith('climate_voice_')
+        ? (opts.channelId || '').replace('climate_voice_', 'climate_')
+        : undefined);
     await c.LocalNotifications.schedule({
       notifications: [
         {
@@ -143,11 +164,13 @@ export async function showNativeNotification(opts: {
           title: opts.title,
           body: opts.body,
           largeBody: opts.body,
-          summaryText: (opts.channelId || '').startsWith('climate') ? 'Climate Alert' : undefined,
+          summaryText: isClimate ? 'Climate Alert' : undefined,
+          actionTypeId: isClimate ? 'CLIMATE_ALERT_ACTIONS' : undefined,
+          sound: resolvedSound,
           schedule: { at: new Date(Date.now() + 500), allowWhileIdle: true },
           smallIcon: 'ic_stat_icon_config_sample',
           channelId: opts.channelId || 'climate',
-          extra: { url: opts.url ?? '/' },
+          extra: { url: opts.url ?? '/', historyId: opts.historyId },
         },
       ],
     });
@@ -158,7 +181,7 @@ export async function showNativeNotification(opts: {
   }
 }
 
-/** Register a tap handler so tapping a notification navigates in the SPA. */
+/** Register a tap handler so tapping a notification or its action button navigates in the SPA. */
 export async function attachNativeTapHandler(navigate: (url: string) => void) {
   const c = await loadCapacitor();
   if (!c.isNative || !c.LocalNotifications) return;
@@ -166,8 +189,21 @@ export async function attachNativeTapHandler(navigate: (url: string) => void) {
     await c.LocalNotifications.addListener(
       'localNotificationActionPerformed',
       (event) => {
-        const url = (event.notification.extra as any)?.url as string | undefined;
-        if (url) navigate(url);
+        const extra = (event.notification.extra as Record<string, string | undefined>) || {};
+        if (extra.historyId) {
+          void import('@/utils/climateHistoryStore').then(({ markClimateAlertSeen }) =>
+            markClimateAlertSeen(extra.historyId!),
+          );
+        }
+        if (event.actionId === 'climate') {
+          navigate('/climate');
+          return;
+        }
+        if (event.actionId === 'log') {
+          navigate('/log-episode');
+          return;
+        }
+        if (extra.url) navigate(extra.url);
       },
     );
   } catch {

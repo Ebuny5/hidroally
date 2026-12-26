@@ -41,8 +41,9 @@ Deno.test('zero longitude or latitude is a valid location', () => {
 import { climatePushOptions, climatePushCopy } from './deliveryRules.ts';
 Deno.test('dry-heat High alert reads as plain English, without "humidity only"', () => {
   const [first, second] = climatePushOptions('high', 33.4, 32, 4);
-  assertEquals(first.body, 'High Sweat Alert: RealFeel 33.4°C, caused mainly by heat. Humidity is 32%. Prepare cool-down strategies.');
-  assertEquals(second, { title: 'Hot, dry air today 🌡️', body: 'Feels like 33°C and dry. Reschedule outdoor activities and drink cold water.' });
+  assertEquals(first.title, '⚠️ HidroAlly Alert: High Sweat Risk');
+  assertEquals(first.body, 'Feels like 33.4°C, Humidity 32% (dry heat). Prepare cool-down strategies.');
+  assertEquals(second, { title: 'Hot, dry air today 🌡️', body: 'Feels like 33°C, Humidity 32% (dry air). Drink cold water.' });
 });
 Deno.test('every level alternates established and new wording', () => {
   for (const [risk, uv] of [['moderate', 2], ['high', 3], ['high', 8], ['extreme', 5]] as const) {
@@ -52,7 +53,7 @@ Deno.test('every level alternates established and new wording', () => {
       assertEquals(climatePushCopy(risk, 34, humidity, uv, 0), options[0]);
       assertEquals(climatePushCopy(risk, 34, humidity, uv, 1), options[1]);
       assertEquals(climatePushCopy(risk, 34, humidity, uv, 2), options[0]);
-      for (const option of options) assertEquals(/humidity only/i.test(option.body), false);
+      for (const option of options) assertEquals(/humidity only|—/i.test(option.title + option.body), false);
     }
   }
 });

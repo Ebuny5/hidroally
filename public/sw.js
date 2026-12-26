@@ -1,8 +1,68 @@
 // Professional Service Worker for SweatSmart App - FIXED FOR ANDROID
 // NOW INCLUDES: High-priority push notifications + Android support
 // Version control for cache busting
-const CACHE_VERSION = 'v2.10.1-expandable-notifs';
+const CACHE_VERSION = 'v2.10.2-clean-climate-alerts';
 const CACHE_NAME = `sweatsmart-${CACHE_VERSION}`;
+
+const PUSH_IDB_NAME = 'hidroally-push-history';
+const PUSH_IDB_STORE = 'alerts';
+
+function openPushHistoryDB() {
+  return new Promise((resolve) => {
+    try {
+      const req = indexedDB.open(PUSH_IDB_NAME, 1);
+      req.onupgradeneeded = () => {
+        const db = req.result;
+        if (!db.objectStoreNames.contains(PUSH_IDB_STORE)) {
+          db.createObjectStore(PUSH_IDB_STORE, { keyPath: 'id' });
+        }
+      };
+      req.onsuccess = () => resolve(req.result);
+      req.onerror = () => resolve(null);
+    } catch (e) {
+      resolve(null);
+    }
+  });
+}
+
+async function savePushHistoryEntry(entry) {
+  const db = await openPushHistoryDB();
+  if (!db) return;
+  await new Promise((resolve) => {
+    try {
+      const tx = db.transaction(PUSH_IDB_STORE, 'readwrite');
+      tx.objectStore(PUSH_IDB_STORE).put(entry);
+      tx.oncomplete = () => { db.close(); resolve(); };
+      tx.onerror = () => { db.close(); resolve(); };
+    } catch (e) {
+      db.close();
+      resolve();
+    }
+  });
+}
+
+async function markPushHistorySeen(id) {
+  if (!id) return;
+  const db = await openPushHistoryDB();
+  if (!db) return;
+  await new Promise((resolve) => {
+    try {
+      const tx = db.transaction(PUSH_IDB_STORE, 'readwrite');
+      const store = tx.objectStore(PUSH_IDB_STORE);
+      const getReq = store.get(id);
+      getReq.onsuccess = () => {
+        if (getReq.result) {
+          store.put({ ...getReq.result, seen: true, seenAt: Date.now() });
+        }
+      };
+      tx.oncomplete = () => { db.close(); resolve(); };
+      tx.onerror = () => { db.close(); resolve(); };
+    } catch (e) {
+      db.close();
+      resolve();
+    }
+  });
+}
 
 const OFFLINE_FALLBACK_URL = '/offline.html';
 // Reject the retired eight-hour and missed check-ins even when an old sender still queues one.
@@ -104,7 +164,9 @@ self.addEventListener('notificationclick', (event) => {
   const urlToOpen = ON_OLD_ADDRESS && path.startsWith('/') ? OFFICIAL_SITE + path : path;
 
   event.waitUntil(
-    self.clients.matchAll({ type: 'window', includeUncontrolled: true }).then((clientList) => {
+    Promise.all([
+      markPushHistorySeen(notifData.historyId),
+      self.clients.matchAll({ type: 'window', includeUncontrolled: true }).then((clientList) => {
       for (const client of clientList) {
         if (client.url.includes(urlToOpen) && 'focus' in client) {
           client.focus();
@@ -113,7 +175,8 @@ self.addEventListener('notificationclick', (event) => {
         }
       }
       if (self.clients.openWindow) return self.clients.openWindow(urlToOpen);
-    })
+    }),
+    ])
   );
 });
 
@@ -168,12 +231,20 @@ self.addEventListener('push', (event) => {
           : [{ action: 'open', title: 'Open App', url: url || '/' }];
         const effectiveActions = buttons.length ? buttons : defaultClimateActions;
 
+        const nowTs = Date.now();
+        const historyId = `push:web:${nowTs}`;
+        const localDate = new Date(nowTs);
+        const dateKey = `${localDate.getFullYear()}-${String(localDate.getMonth() + 1).padStart(2, '0')}-${String(localDate.getDate()).padStart(2, '0')}`;
+        const riskLevel = ['low', 'moderate', 'high', 'extreme'].includes(String(data.kind || data.type || '').toLowerCase())
+          ? String(data.kind || data.type).toLowerCase()
+          : /extreme|intense/i.test(title) ? 'extreme' : /high|scorching|strong sun/i.test(title) ? 'high' : /moderate|warm/i.test(title) ? 'moderate' : 'low';
+
         const notificationOptions = {
           body: data.body || '',
           icon: '/sweatsmart-logo.png',
           badge: '/favicon.ico',
           tag: tag,
-          data: { url, actions: effectiveActions, timestamp: Date.now() },
+          data: { url, historyId, actions: effectiveActions, timestamp: nowTs },
           // CRITICAL FOR ANDROID:
           silent: data.kind === 'missed-checkin',
           requireInteraction: true,
@@ -190,6 +261,22 @@ self.addEventListener('push', (event) => {
 
         await self.registration.showNotification(title, notificationOptions);
         console.log('✅ Notification shown:', title);
+
+        if (isClimate) {
+          await savePushHistoryEntry({
+            id: historyId,
+            dateKey,
+            timestamp: nowTs,
+            title,
+            body: data.body || '',
+            riskLevel,
+            source: 'push',
+            platform: 'web',
+            seen: false,
+            seenAt: null,
+            url: url || '/climate',
+          });
+        }
 
         // Notify open clients for audio playback (only if app is open)
         const clients = await self.clients.matchAll({ type: 'window', includeUncontrolled: true });

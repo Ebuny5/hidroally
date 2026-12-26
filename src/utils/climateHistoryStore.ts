@@ -159,3 +159,346 @@ export function buildSampleClimateHistory(now = new Date()): DailyClimateRecord[
     };
   });
 }
+
+// ── Climate Notification History (Background Push & In-App Alerts) ──
+
+export type ClimateAlertHistorySource = 'push' | 'in_app';
+export type ClimateAlertHistoryRisk = 'low' | 'moderate' | 'high' | 'extreme';
+
+export interface ClimateAlertRecord {
+  id: string;
+  dateKey: string; // YYYY-MM-DD (local date)
+  timestamp: number;
+  title: string;
+  body: string;
+  riskLevel: ClimateAlertHistoryRisk;
+  source: ClimateAlertHistorySource;
+  platform: 'web' | 'native';
+  seen: boolean;
+  seenAt: number | null;
+  url: string;
+}
+
+const ALERT_HISTORY_KEY = 'hidroally_climate_alert_history_v1';
+const MAX_ALERT_RECORDS = 200;
+const PUSH_IDB_NAME = 'hidroally-push-history';
+const PUSH_IDB_STORE = 'alerts';
+
+function normalizeRiskLevel(value: unknown): ClimateAlertHistoryRisk {
+  const s = String(value || '').toLowerCase();
+  if (s === 'extreme' || s === 'high' || s === 'moderate' || s === 'low') return s;
+  if (/extreme/i.test(s)) return 'extreme';
+  if (/high|scorching|sun/i.test(s)) return 'high';
+  if (/moderate|warm/i.test(s)) return 'moderate';
+  return 'low';
+}
+
+export function inferRiskFromText(title: string, body: string, fallback?: string): ClimateAlertHistoryRisk {
+  if (fallback && ['low', 'moderate', 'high', 'extreme'].includes(fallback.toLowerCase())) {
+    return fallback.toLowerCase() as ClimateAlertHistoryRisk;
+  }
+  const text = `${title} ${body}`;
+  if (/extreme|intense (dry )?heat|very hot & sticky/i.test(text)) return 'extreme';
+  if (/high sweat|high heat|scorching sun|strong sun|warm & humid flare/i.test(text)) return 'high';
+  if (/moderate|warm & sticky|mildly warm|warm weather/i.test(text)) return 'moderate';
+  return 'low';
+}
+
+export function loadClimateAlertHistory(): ClimateAlertRecord[] {
+  try {
+    const raw = localStorage.getItem(ALERT_HISTORY_KEY);
+    if (!raw) return [];
+    const parsed = JSON.parse(raw);
+    if (!Array.isArray(parsed)) return [];
+    return parsed
+      .filter((r): r is ClimateAlertRecord => Boolean(r && typeof r.id === 'string' && typeof r.title === 'string'))
+      .sort((a, b) => b.timestamp - a.timestamp);
+  } catch {
+    return [];
+  }
+}
+
+function saveClimateAlertHistory(records: ClimateAlertRecord[]): void {
+  try {
+    const trimmed = records
+      .sort((a, b) => b.timestamp - a.timestamp)
+      .slice(0, MAX_ALERT_RECORDS);
+    localStorage.setItem(ALERT_HISTORY_KEY, JSON.stringify(trimmed));
+  } catch {
+    /* ignore quota errors */
+  }
+}
+
+export function recordClimateAlertHistory(input: {
+  id?: string;
+  timestamp?: number;
+  title: string;
+  body: string;
+  riskLevel?: string;
+  source: ClimateAlertHistorySource;
+  platform: 'web' | 'native';
+  seen: boolean;
+  url?: string;
+}): ClimateAlertRecord | null {
+  if (!input.title?.trim()) return null;
+  const timestamp = input.timestamp && Number.isFinite(input.timestamp) ? input.timestamp : Date.now();
+  const dateKey = toLocalDateKey(timestamp);
+  if (!dateKey) return null;
+
+  const riskLevel = input.riskLevel
+    ? normalizeRiskLevel(input.riskLevel)
+    : inferRiskFromText(input.title, input.body);
+
+  const id = input.id || `${input.source}:${dateKey}:${timestamp}`;
+  const current = loadClimateAlertHistory();
+
+  // Deduplicate exact id OR same title+source within 90 seconds
+  const existingIdx = current.findIndex(
+    (r) =>
+      r.id === id ||
+      (r.source === input.source &&
+        r.title === input.title &&
+        Math.abs(r.timestamp - timestamp) < 90_000),
+  );
+
+  if (existingIdx !== -1) {
+    const existing = current[existingIdx];
+    const next: ClimateAlertRecord = {
+      ...existing,
+      seen: existing.seen || input.seen,
+      seenAt: existing.seen ? existing.seenAt : input.seen ? Date.now() : null,
+    };
+    current[existingIdx] = next;
+    saveClimateAlertHistory(current);
+    return next;
+  }
+
+  const record: ClimateAlertRecord = {
+    id,
+    dateKey,
+    timestamp,
+    title: input.title,
+    body: input.body || '',
+    riskLevel,
+    source: input.source,
+    platform: input.platform,
+    seen: input.seen,
+    seenAt: input.seen ? Date.now() : null,
+    url: input.url || '/climate',
+  };
+
+  saveClimateAlertHistory([record, ...current]);
+  return record;
+}
+
+export function markClimateAlertSeen(id: string): void {
+  const current = loadClimateAlertHistory();
+  let changed = false;
+  const updated = current.map((r) => {
+    if (r.id === id && !r.seen) {
+      changed = true;
+      return { ...r, seen: true, seenAt: Date.now() };
+    }
+    return r;
+  });
+  if (changed) saveClimateAlertHistory(updated);
+  void updateIDBAlertSeen(id);
+}
+
+export function markAllClimateAlertsSeen(dateKey?: string): void {
+  const current = loadClimateAlertHistory();
+  const now = Date.now();
+  const ids: string[] = [];
+  const updated = current.map((r) => {
+    if (!r.seen && (!dateKey || r.dateKey === dateKey)) {
+      ids.push(r.id);
+      return { ...r, seen: true, seenAt: now };
+    }
+    return r;
+  });
+  if (ids.length) {
+    saveClimateAlertHistory(updated);
+    ids.forEach((id) => void updateIDBAlertSeen(id));
+  }
+}
+
+export function clearClimateAlertHistory(): void {
+  try {
+    localStorage.removeItem(ALERT_HISTORY_KEY);
+  } catch {
+    /* ignore */
+  }
+  void clearIDBAlertHistory();
+}
+
+function openPushHistoryIDB(): Promise<IDBDatabase | null> {
+  if (typeof indexedDB === 'undefined') return Promise.resolve(null);
+  return new Promise((resolve) => {
+    try {
+      const req = indexedDB.open(PUSH_IDB_NAME, 1);
+      req.onupgradeneeded = () => {
+        const db = req.result;
+        if (!db.objectStoreNames.contains(PUSH_IDB_STORE)) {
+          db.createObjectStore(PUSH_IDB_STORE, { keyPath: 'id' });
+        }
+      };
+      req.onsuccess = () => resolve(req.result);
+      req.onerror = () => resolve(null);
+    } catch {
+      resolve(null);
+    }
+  });
+}
+
+async function updateIDBAlertSeen(id: string): Promise<void> {
+  const db = await openPushHistoryIDB();
+  if (!db) return;
+  await new Promise<void>((resolve) => {
+    try {
+      const tx = db.transaction(PUSH_IDB_STORE, 'readwrite');
+      const store = tx.objectStore(PUSH_IDB_STORE);
+      const getReq = store.get(id);
+      getReq.onsuccess = () => {
+        const val = getReq.result as ClimateAlertRecord | undefined;
+        if (val) store.put({ ...val, seen: true, seenAt: Date.now() });
+      };
+      tx.oncomplete = () => {
+        db.close();
+        resolve();
+      };
+      tx.onerror = () => {
+        db.close();
+        resolve();
+      };
+    } catch {
+      db.close();
+      resolve();
+    }
+  });
+}
+
+async function clearIDBAlertHistory(): Promise<void> {
+  const db = await openPushHistoryIDB();
+  if (!db) return;
+  await new Promise<void>((resolve) => {
+    try {
+      const tx = db.transaction(PUSH_IDB_STORE, 'readwrite');
+      tx.objectStore(PUSH_IDB_STORE).clear();
+      tx.oncomplete = () => {
+        db.close();
+        resolve();
+      };
+      tx.onerror = () => {
+        db.close();
+        resolve();
+      };
+    } catch {
+      db.close();
+      resolve();
+    }
+  });
+}
+
+/**
+ * Pulls background Web Push alerts persisted by public/sw.js (even while the
+ * tab/browser was closed) and merges them into local Climate Alert History.
+ */
+export async function syncWebPushHistoryFromIDB(): Promise<ClimateAlertRecord[]> {
+  const db = await openPushHistoryIDB();
+  if (!db) return loadClimateAlertHistory();
+  const rows = await new Promise<ClimateAlertRecord[]>((resolve) => {
+    try {
+      const tx = db.transaction(PUSH_IDB_STORE, 'readonly');
+      const req = tx.objectStore(PUSH_IDB_STORE).getAll();
+      req.onsuccess = () => {
+        resolve(Array.isArray(req.result) ? (req.result as ClimateAlertRecord[]) : []);
+      };
+      req.onerror = () => resolve([]);
+      tx.oncomplete = () => db.close();
+    } catch {
+      db.close();
+      resolve([]);
+    }
+  });
+
+  if (rows.length > 0) {
+    for (const row of rows) {
+      if (!row?.title) continue;
+      recordClimateAlertHistory({
+        id: row.id,
+        timestamp: row.timestamp,
+        title: row.title,
+        body: row.body || '',
+        riskLevel: row.riskLevel,
+        source: 'push',
+        platform: 'web',
+        seen: Boolean(row.seen),
+        url: row.url || '/climate',
+      });
+    }
+  }
+  return loadClimateAlertHistory();
+}
+
+export function buildSampleClimateAlertHistory(now = new Date()): ClimateAlertRecord[] {
+  const hourMs = 3_600_000;
+  const dayMs = 86_400_000;
+  const items: Array<{ offsetMs: number; title: string; body: string; riskLevel: ClimateAlertHistoryRisk; source: ClimateAlertHistorySource; seen: boolean }> = [
+    {
+      offsetMs: hourMs * 1,
+      title: 'HidroAlly Alert: Intense dry heat',
+      body: 'Feels like 39°C, Humidity 23%, UV 3.8. Rest somewhere cool or shaded.',
+      riskLevel: 'extreme',
+      source: 'push',
+      seen: false,
+    },
+    {
+      offsetMs: hourMs * 4,
+      title: 'Hot, dry air today 🌡️',
+      body: 'Feels like 34°C, Humidity 28% (dry air). Drink cold water.',
+      riskLevel: 'high',
+      source: 'push',
+      seen: true,
+    },
+    {
+      offsetMs: dayMs + hourMs * 2,
+      title: 'Warm & humid flare risk 💧',
+      body: 'Feels like 32°C, Humidity 78%. Stay near a fan or AC.',
+      riskLevel: 'high',
+      source: 'push',
+      seen: false,
+    },
+    {
+      offsetMs: dayMs + hourMs * 6,
+      title: 'HidroAlly Alert: Moderate Sweat Risk',
+      body: 'Feels like 28°C, Humidity 74%. Stay hydrated and monitor symptoms.',
+      riskLevel: 'moderate',
+      source: 'in_app',
+      seen: true,
+    },
+    {
+      offsetMs: dayMs * 2 + hourMs * 3,
+      title: 'Warm weather heads-up 🌤️',
+      body: 'Feels like 27°C, Humidity 82%. Light layers and airflow help keep skin comfortable.',
+      riskLevel: 'moderate',
+      source: 'push',
+      seen: true,
+    },
+  ];
+  return items.map((item, idx) => {
+    const timestamp = now.getTime() - item.offsetMs;
+    return {
+      id: `sample-${idx}`,
+      dateKey: toLocalDateKey(timestamp),
+      timestamp,
+      title: item.title,
+      body: item.body,
+      riskLevel: item.riskLevel,
+      source: item.source,
+      platform: 'web',
+      seen: item.seen,
+      seenAt: item.seen ? timestamp + 120_000 : null,
+      url: '/climate',
+    };
+  });
+}

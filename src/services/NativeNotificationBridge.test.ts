@@ -37,10 +37,10 @@ describe('spoken climate alert channels', () => {
     expect(channels.map(c => [c.id, c.sound])).toEqual([
       ['climate', undefined],
       ['reminder', undefined],
-      ['climate_voice_low', 'climate_low.mp3'],
-      ['climate_voice_moderate', 'climate_moderate.mp3'],
-      ['climate_voice_high', 'climate_high.mp3'],
-      ['climate_voice_extreme', 'climate_extreme.mp3'],
+      ['climate_voice_low', 'climate_low'],
+      ['climate_voice_moderate', 'climate_moderate'],
+      ['climate_voice_high', 'climate_high'],
+      ['climate_voice_extreme', 'climate_extreme'],
     ]);
   });
 });

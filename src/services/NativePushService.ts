@@ -175,7 +175,8 @@ function attachListeners(m: NativeModules) {
   });
 
   // Android does not display FCM notifications itself while the app is in the
-  // foreground, so mirror the web behaviour (toast + sound + local notification).
+  // foreground: show the in-app toast + voice (no duplicate OS popup), and record
+  // every received push in Climate Alert History.
   m.PushNotifications.addListener('pushNotificationReceived', (notification: any) => {
     const data = notification?.data || {};
     if (isRetiredCheckIn({ ...data, title: notification?.title, body: notification?.body })) return;
@@ -183,50 +184,92 @@ function attachListeners(m: NativeModules) {
     const body = notification?.body || '';
     if (!title && !body) return;
 
-    try {
-      window.dispatchEvent(
-        new CustomEvent('sweatsmart-notification', {
-          detail: {
-            title,
-            body,
-            type: 'info',
-            channel: data.channel === 'climate' ? 'climate' : 'system',
-          },
-        }),
-      );
-    } catch {
-      /* ignore */
-    }
-
     const isClimate = data.channel === 'climate' || ['low', 'moderate', 'high', 'extreme'].includes(String(data.kind || data.type || ''));
     const riskCandidate = String(data.kind || data.type || '');
     const riskKind = ['low', 'moderate', 'high', 'extreme'].includes(riskCandidate)
       ? (riskCandidate as 'low' | 'moderate' | 'high' | 'extreme')
       : null;
     const isVisible = typeof document !== 'undefined' && document.visibilityState === 'visible';
+    const historyId = `push:native:${notification?.id || Date.now()}`;
 
-    if (isClimate && riskKind && isVisible) {
-      void import('@/utils/audioAlertPlayer').then(({ audioAlertPlayer }) =>
-        audioAlertPlayer.playAlert(riskKind),
+    if (isClimate) {
+      void import('@/utils/climateHistoryStore').then(({ recordClimateAlertHistory }) =>
+        recordClimateAlertHistory({
+          id: historyId,
+          title,
+          body,
+          riskLevel: riskKind || undefined,
+          source: 'push',
+          platform: 'native',
+          seen: isVisible,
+          url: data.url || '/climate',
+        }),
       );
     }
 
+    if (isVisible) {
+      try {
+        window.dispatchEvent(
+          new CustomEvent('sweatsmart-notification', {
+            detail: {
+              title,
+              body,
+              type: 'info',
+              channel: isClimate ? 'climate' : 'system',
+            },
+          }),
+        );
+      } catch {
+        /* ignore */
+      }
+
+      if (isClimate && riskKind) {
+        void import('@/utils/audioAlertPlayer').then(({ audioAlertPlayer }) =>
+          audioAlertPlayer.playAlert(riskKind),
+        );
+      }
+      return;
+    }
+
     const channelId = isClimate
-      ? (riskKind && !isVisible ? `climate_voice_${riskKind}` : 'climate')
+      ? (riskKind ? `climate_voice_${riskKind}` : 'climate')
       : 'reminder';
 
     void import('./NativeNotificationBridge').then(({ showNativeNotification }) =>
       showNativeNotification({
         title,
         body,
-        url: data.url,
+        url: data.url || '/climate',
         channelId,
+        historyId,
+        sound: riskKind ? `climate_${riskKind}` : undefined,
       }),
     );
   });
 
   m.PushNotifications.addListener('pushNotificationActionPerformed', (action: any) => {
-    const url = action?.notification?.data?.url;
+    const data = action?.notification?.data || {};
+    const title = action?.notification?.title || '';
+    const body = action?.notification?.body || '';
+    const isClimate = data.channel === 'climate' || ['low', 'moderate', 'high', 'extreme'].includes(String(data.kind || data.type || ''));
+    if (isClimate && title) {
+      void import('@/utils/climateHistoryStore').then(({ recordClimateAlertHistory, markClimateAlertSeen }) => {
+        const id = data.historyId || `push:native:${action?.notification?.id || Date.now()}`;
+        recordClimateAlertHistory({
+          id,
+          title,
+          body,
+          riskLevel: String(data.kind || data.type || ''),
+          source: 'push',
+          platform: 'native',
+          seen: true,
+          url: data.url || '/climate',
+        });
+        markClimateAlertSeen(id);
+      });
+    }
+    const actionId = action?.actionId;
+    const url = actionId === 'climate' ? '/climate' : actionId === 'log' ? '/log-episode' : data?.url;
     if (!url) return;
     if (navigationHandler) navigationHandler(url);
     else window.location.assign(url);

@@ -50,30 +50,64 @@ export function climatePushOptions(
   const exact = `${realFeel.toFixed(1)}°C`;
   const feel = `${Math.round(realFeel)}°C`;
   const hum = `${Math.round(humidity)}%`;
+  const uvLabel = uv > 11 ? '11+' : uv.toFixed(1);
   const humid = humidity >= 65;
   if (risk === 'extreme') return [
-    { title: '🚨 HidroAlly: Extreme Flare Hazard', body: `Extreme Flare Hazard: Severe heat load (RealFeel ${exact}). Move to a cool or shaded place.` },
-    { title: humid ? 'Very hot & sticky right now 🥵' : 'Intense heat right now ☀️', body: humid
-      ? `Feels like ${feel} with ${hum} humidity, so sweat dries slowly. Stick to a cool place and drink plenty of water.`
-      : `Feels like ${feel} and dry. Reschedule outdoor activities and drink cold water.` },
+    {
+      title: '🚨 HidroAlly Alert: Extreme Flare Hazard',
+      body: `Feels like ${exact}, Humidity ${hum}, UV ${uvLabel}. Move to a cool or shaded place.`,
+    },
+    humid
+      ? {
+          title: 'Very hot & sticky right now 🥵',
+          body: `Feels like ${feel}, Humidity ${hum}. Sweat dries slowly, so move to a cool indoor place.`,
+        }
+      : {
+          title: 'Intense heat right now ☀️',
+          body: `Feels like ${feel}, Humidity ${hum} (dry air). Rest somewhere cool or shaded.`,
+        },
   ];
   if (risk === 'high' && uv >= 7) return [
-    { title: `☀️ Scorching Sun Alert (UV ${uv.toFixed(1)})`, body: 'Scorching Sun Alert: Strong direct sunlight can bring on sudden face and palm sweating. Seek shade and use a cooling compress.' },
-    { title: `Strong sun right now (UV ${uv.toFixed(1)}) ☀️`, body: 'Direct sun can trigger face and palm flares quickly. Seek shade and keep a cool cloth handy.' },
+    {
+      title: `☀️ HidroAlly Alert: Scorching Sun (UV ${uvLabel})`,
+      body: `Feels like ${exact}, Humidity ${hum}. Seek shade from strong direct sun.`,
+    },
+    {
+      title: `Strong sun right now (UV ${uvLabel}) ☀️`,
+      body: `Feels like ${feel}, Humidity ${hum}. Keep a cool cloth handy in the shade.`,
+    },
   ];
   if (risk === 'high') return [
-    { title: '⚠️ HidroAlly: High Sweat Alert', body: humid
-      ? `High Sweat Alert: RealFeel ${exact} with high humidity (${hum}). Prepare cool-down strategies.`
-      : `High Sweat Alert: RealFeel ${exact}, caused mainly by heat. Humidity is ${hum}. Prepare cool-down strategies.` },
+    {
+      title: '⚠️ HidroAlly Alert: High Sweat Risk',
+      body: humid
+        ? `Feels like ${exact}, Humidity ${hum}. High humidity slows cooling. Stay near airflow.`
+        : `Feels like ${exact}, Humidity ${hum} (dry heat). Prepare cool-down strategies.`,
+    },
     humid
-      ? { title: 'Warm & humid flare risk 💧', body: `Feels like ${feel} with ${hum} humidity. Stay near a fan or AC and take cool sips.` }
-      : { title: 'Hot, dry air today 🌡️', body: `Feels like ${feel} and dry. Reschedule outdoor activities and drink cold water.` },
+      ? {
+          title: 'Warm & humid flare risk 💧',
+          body: `Feels like ${feel}, Humidity ${hum}. Stay near a fan or AC.`,
+        }
+      : {
+          title: 'Hot, dry air today 🌡️',
+          body: `Feels like ${feel}, Humidity ${hum} (dry air). Drink cold water.`,
+        },
   ];
   return [
-    { title: '⚠️ HidroAlly: Moderate Sweat Risk', body: `Moderate Sweat Risk: RealFeel reached ${exact}. Monitor symptoms and stay hydrated.` },
-    { title: 'Warm weather heads-up 🌤️', body: humid
-      ? `Feels like ${feel} with ${hum} humidity. Light layers and airflow help keep skin comfortable.`
-      : `Feels like ${feel} right now. Sipping cool water can help keep flares calm.` },
+    {
+      title: '⚠️ HidroAlly Alert: Moderate Sweat Risk',
+      body: `Feels like ${exact}, Humidity ${hum}. Stay hydrated and monitor symptoms.`,
+    },
+    humid
+      ? {
+          title: 'Warm weather heads-up 🌤️',
+          body: `Feels like ${feel}, Humidity ${hum}. Light layers and airflow help keep skin comfortable.`,
+        }
+      : {
+          title: 'Warm weather heads-up 🌤️',
+          body: `Feels like ${feel}, Humidity ${hum}. Sipping cool water helps keep flares calm.`,
+        },
   ];
 }
 export function climatePushCopy(risk: string, realFeel: number, humidity: number, uv: number, step = 0): { title: string; body: string } {

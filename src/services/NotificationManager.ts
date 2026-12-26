@@ -18,6 +18,7 @@ import {
   showNativeNotification,
   ensureNativeChannels,
 } from './NativeNotificationBridge';
+import { recordClimateAlertHistory } from '@/utils/climateHistoryStore';
 
 export type NotificationChannel = 'climate' | 'reminder' | 'system';
 
@@ -233,16 +234,35 @@ class NotificationManager {
     console.log(`🔔 [${req.channel}/${req.kind}] ${req.title} — ${req.body}`);
 
     audioAlertPlayer.playAlert(req.kind).catch(() => {});
-    void this.showSystemNotification(req);
-    // Native (Android/iOS) local notification for background delivery.
-    // Use the spoken climate_voice_<level> channel when the app isn't visible so
-    // backgrounded alerts speak without echoing the foreground MP3 player.
-    const isRiskLevel = ['low', 'moderate', 'high', 'extreme'].includes(String(req.kind));
-    const isHidden = typeof document !== 'undefined' && document.visibilityState !== 'visible';
-    const nativeChannelId = req.channel === 'climate'
-      ? (isRiskLevel && isHidden ? `climate_voice_${req.kind}` : 'climate')
-      : 'reminder';
-    void showNativeNotification({ title: req.title, body: req.body, url: req.url, channelId: nativeChannelId });
+
+    // Save climate alerts triggered inside the app so Climate History shows them cleanly.
+    if (req.channel === 'climate') {
+      recordClimateAlertHistory({
+        id: `inapp:${req.dedupKey}`,
+        title: req.title,
+        body: req.body,
+        riskLevel: req.kind,
+        source: 'in_app',
+        platform: typeof window !== 'undefined' && (window as { Capacitor?: { isNativePlatform?: () => boolean } }).Capacitor?.isNativePlatform?.()
+          ? 'native'
+          : 'web',
+        seen: true,
+        url: req.url || '/climate',
+      });
+    }
+
+    // In-app notifications and voice alerts NEVER trigger background/OS notifications —
+    // real background notifications are sent strictly by the scheduled server push.
+    // Only explicit system test notifications show an OS notification preview.
+    if (isTest) {
+      void this.showSystemNotification(req);
+      void showNativeNotification({
+        title: req.title,
+        body: req.body,
+        url: req.url,
+        channelId: 'climate',
+      });
+    }
 
     try {
       window.dispatchEvent(

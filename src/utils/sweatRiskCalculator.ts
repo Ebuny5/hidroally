@@ -134,24 +134,23 @@ const LEVEL_META: Record<
 export function describeDrivers(temperature: number, humidity: number, uv: number): string {
   const hot = temperature >= 30;
   const humid = humidity >= 65;
-  const t = Math.round(temperature);
   const h = Math.round(humidity);
-  const uvLabel = Math.round(uv);
-  const sun = uv >= 6 ? ` Strong sun (UV ${uvLabel}) adds extra heat.` : '';
+  const uvLabel = uv > 11 ? '11+' : uv.toFixed(1);
+  const sun = uv >= 6 ? ` Strong sun (UV ${uvLabel}).` : '';
 
   if (hot && humid) {
-    return `Hot and humid (${t}°C, ${h}%). Sweat dries slowly today. Stick to a cool place and drink plenty of water.${sun}`;
+    return `Hot and humid (Humidity ${h}%).${sun} Stick to a cool place.`;
   }
   if (hot) {
-    return `Hot and dry (${t}°C, ${h}%). Stay hydrated and reschedule outdoor activities.${sun}`;
+    return `Hot and dry (Humidity ${h}%).${sun} Drink cold water and avoid peak heat.`;
   }
   if (temperature < 27 && humidity >= 75) {
-    return `Mild but damp (${t}°C, ${h}%). Air feels sticky — light, loose clothes help.${sun}`;
+    return `Mild but damp (Humidity ${h}%).${sun} Wear light, loose clothes.`;
   }
   if (humid) {
-    return `Humid today (${h}%). Air feels sticky. A fan or a cool shower helps.${sun}`;
+    return `Humid today (Humidity ${h}%).${sun} Stay near a fan or cool air.`;
   }
-  return `Warm out today (${t}°C, ${h}%). Drink cold water and stay in a well-ventilated environment.${sun}`;
+  return `Warm today (Humidity ${h}%).${sun} Stay in a well-ventilated space.`;
 }
 
 /**
@@ -281,12 +280,32 @@ export function climateAlertOptions(
   const uv = weather.uvIndex;
   const uvLabel = uv == null ? 'N/A' : uv > 11 ? '11+' : uv.toFixed(1);
   const realFeel = weather.realFeel ?? weather.temperature;
+  const feelText = formatTemp(realFeel);
   const humidity = weather.humidity.toFixed(0);
   const isHumid = weather.humidity >= 65;
 
+  const singleAdvice =
+    risk.level === 'extreme'
+      ? isHumid
+        ? 'Move to a cool indoor space.'
+        : 'Rest somewhere cool or shaded.'
+      : risk.level === 'high' && (uv ?? 0) >= 7
+        ? 'Seek shade from direct sun.'
+        : risk.level === 'high'
+          ? isHumid
+            ? 'Stay near a fan or cool air.'
+            : 'Drink cold water and limit outdoor heat.'
+          : risk.level === 'moderate'
+            ? isHumid
+              ? 'Light layers and good airflow help.'
+              : 'Sip cool water to stay comfortable.'
+            : 'Conditions are calm right now.';
+
+  const metricsLine = `Feels like ${feelText}, Humidity ${humidity}%, UV ${uvLabel}.`;
+
   const established = {
-    title: `HidroAlly Alert — ${risk.message}`,
-    body: `${risk.description} (RealFeel ${realFeel.toFixed(1)}°C, Humidity ${humidity}%, UV ${uvLabel})`,
+    title: `HidroAlly Alert: ${risk.message}`,
+    body: `${metricsLine} ${singleAdvice}`,
   };
   const plain = {
     title: risk.level === 'extreme'
@@ -295,8 +314,8 @@ export function climateAlertOptions(
         ? `Strong sun right now (UV ${uvLabel}) ☀️`
         : isHumid ? 'Warm & humid flare risk 💧' : 'Hot, dry air today 🌡️',
     body: isHumid
-      ? `Feels like ${formatTemp(realFeel)} with ${humidity}% humidity. Stick to a cool place and drink plenty of water.`
-      : `Feels like ${formatTemp(realFeel)} and dry. Reschedule outdoor activities and drink cold water.`,
+      ? `Feels like ${feelText}, Humidity ${humidity}%. ${singleAdvice}`
+      : `Feels like ${feelText}, Humidity ${humidity}% (dry air). ${singleAdvice}`,
   };
   return [established, plain];
 }
@@ -385,45 +404,48 @@ export function calculateSweatRiskV2(input: SweatRiskInput): SweatRiskResult {
 
   const isActiveRain = weatherId != null && weatherId >= 200 && weatherId < 700;
 
+  const h = humidity.toFixed(0);
+  const uvLabel = uvIndex == null || isNaN(uvIndex) ? 'N/A' : uvIndex > 11 ? '11+' : uvIndex.toFixed(1);
+
   // GATEKEEPER 1: Active Rain & Cool / Mild Weather
   if ((isActiveRain && temperature <= 27.5 && uvVal < 2.0) || (!isActiveRain && realFeel < 27 && !(temperature >= 24 && humidity >= 70))) {
     level = 'low';
     if (isActiveRain) {
       message = 'Rain-cooled air';
-      description = `Feels like ${roundedRealFeel}°C. Rain and clouds keep heat stress low, though the air may still feel damp (${humidity.toFixed(0)}% humidity).`;
+      description = `Feels like ${roundedRealFeel}°C, Humidity ${h}%. Rain and clouds keep heat stress low.`;
     } else if (humidity >= 75) {
       message = 'Mild but damp air';
-      description = `Feels like ${roundedRealFeel}°C. Mild temperatures keep heat stress low, though high humidity (${humidity.toFixed(0)}%) can still feel sticky.`;
+      description = `Feels like ${roundedRealFeel}°C, Humidity ${h}%. Heat stress is low, though air may feel damp.`;
     } else {
       message = 'Comfortable right now';
-      description = `Feels like ${roundedRealFeel}°C with ${humidity.toFixed(0)}% humidity — conditions are calm and gentle on sweating.`;
+      description = `Feels like ${roundedRealFeel}°C, Humidity ${h}%. Conditions are calm and gentle on sweating.`;
     }
 
   // EXTREME RISK: RealFeel >= 35°C
   } else if (realFeel >= 35) {
     level = 'extreme';
     message = humidity >= 65 ? 'Very hot & sticky' : 'Intense dry heat';
-    description = `Feels like ${roundedRealFeel}°C. ${describeDrivers(temperature, humidity, uvVal)} Try to rest somewhere cool or shaded.`;
+    description = `Feels like ${roundedRealFeel}°C, Humidity ${h}%, UV ${uvLabel}. ${humidity >= 65 ? 'Sweat dries slowly. Move to a cool indoor place.' : 'Rest somewhere cool or shaded.'}`;
 
   // HIGH RISK: RealFeel >= 30°C
   } else if (realFeel >= 30) {
     level = 'high';
     message = uvVal >= 7 ? 'Strong sun & heat' : humidity >= 65 ? 'Warm & humid risk' : 'High heat risk';
-    description = `Feels like ${roundedRealFeel}°C. ${describeDrivers(temperature, humidity, uvVal)}`;
+    description = `Feels like ${roundedRealFeel}°C, Humidity ${h}%, UV ${uvLabel}. ${uvVal >= 7 ? 'Seek shade from direct sun.' : humidity >= 65 ? 'Stay near a fan or cool air.' : 'Drink cold water and limit outdoor heat.'}`;
 
   // MODERATE RISK: Warm muggy weather (Temp >= 24°C + Humidity >= 70%) OR RealFeel >= 27°C
   } else if (realFeel >= 27 || (temperature >= 24 && humidity >= 70)) {
     level = 'moderate';
     message = humidity >= 65 ? 'Warm & sticky air' : 'Mildly warm conditions';
-    description = realFeel < 27
-      ? `Feels like ${roundedRealFeel}°C. Humid air (${humidity.toFixed(0)}%) slows sweat drying, so skin may feel damp. A fan and cool water help.`
-      : `Feels like ${roundedRealFeel}°C. ${describeDrivers(temperature, humidity, uvVal)} Good airflow will help.`;
+    description = humidity >= 65
+      ? `Feels like ${roundedRealFeel}°C, Humidity ${h}%. Light layers and good airflow help.`
+      : `Feels like ${roundedRealFeel}°C, Humidity ${h}%. Sip cool water to stay comfortable.`;
 
   // FALLBACK: Low Risk
   } else {
     level = 'low';
     message = 'Comfortable right now';
-    description = `Feels like ${roundedRealFeel}°C — conditions are comfortable and low risk.`;
+    description = `Feels like ${roundedRealFeel}°C, Humidity ${h}%. Conditions are comfortable and low risk.`;
   }
 
   const triggers: string[] = [];
