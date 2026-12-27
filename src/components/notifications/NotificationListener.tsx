@@ -180,6 +180,25 @@ const NotificationListener = () => {
     };
   }, []);
 
+  // Route taps from native Android closed-app notification buttons (See weather, Log episode, Quick check-in).
+  useEffect(() => {
+    const bridge = (window as unknown as { HidroAllyFiles?: { consumePendingNotificationUrl?: () => string } }).HidroAllyFiles;
+    const pending = bridge?.consumePendingNotificationUrl?.();
+    if (pending && pending.startsWith('/')) {
+      navigate(pending);
+    }
+    const onNativeNav = (event: Event) => {
+      const target = (event as CustomEvent<string>).detail;
+      if (typeof target === 'string' && target.startsWith('/')) {
+        navigate(target);
+      }
+    };
+    window.addEventListener('hidroally-navigate', onNativeNav as EventListener);
+    return () => {
+      window.removeEventListener('hidroally-navigate', onNativeNav as EventListener);
+    };
+  }, [navigate]);
+
   return null;
 };
 

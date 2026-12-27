@@ -404,6 +404,35 @@ async function clearIDBAlertHistory(): Promise<void> {
  * tab/browser was closed) and merges them into local Climate Alert History.
  */
 export async function syncWebPushHistoryFromIDB(): Promise<ClimateAlertRecord[]> {
+  // Also drain any closed-app Android push alerts saved by HidroAllyMessagingService.
+  try {
+    const bridge = typeof window !== 'undefined'
+      ? (window as unknown as { HidroAllyFiles?: { drainNativePushHistory?: () => string } }).HidroAllyFiles
+      : undefined;
+    const rawNative = bridge?.drainNativePushHistory?.();
+    if (rawNative) {
+      const nativeRows = JSON.parse(rawNative);
+      if (Array.isArray(nativeRows)) {
+        for (const row of nativeRows) {
+          if (!row?.title) continue;
+          recordClimateAlertHistory({
+            id: row.id,
+            timestamp: Number(row.timestamp) || Date.now(),
+            title: String(row.title),
+            body: String(row.body || ''),
+            riskLevel: String(row.riskLevel || ''),
+            source: 'push',
+            platform: 'native',
+            seen: Boolean(row.seen),
+            url: String(row.url || '/climate'),
+          });
+        }
+      }
+    }
+  } catch {
+    /* ignore native bridge errors */
+  }
+
   const db = await openPushHistoryIDB();
   if (!db) return loadClimateAlertHistory();
   const rows = await new Promise<ClimateAlertRecord[]>((resolve) => {

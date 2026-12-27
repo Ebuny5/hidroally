@@ -84,6 +84,119 @@ export function buildCalendar(rows: any[], weeks = 26, now = new Date()): CalCel
   return cols;
 }
 
+export interface CalendarSpread {
+  key: string;
+  label: string;
+  shortLabel: string;
+  year: number;
+  startMonth: number;
+  endMonth: number;
+  weeks: CalCell[][];
+  episodeCount: number;
+  dryCount: number;
+  loggedDays: number;
+  worstGrade: number | null;
+}
+
+/**
+ * Bi-monthly desk calendar spreads aligned to calendar pairs (Jan–Feb, Mar–Apr, May–Jun, Jul–Aug, Sep–Oct, Nov–Dec).
+ * Index 0 is the current pair (e.g. Nov–Dec 2026). Always reaches back to Jan–Feb of the current year,
+ * and extends further back automatically if the signed-in user has older logged records (capped at 3 years).
+ */
+export function buildCalendarSpreads(rows: any[], now = new Date()): CalendarSpread[] {
+  const byDay = groupByDay(rows);
+  const today = startOfDay(now);
+
+  // Align current month down to an even 0-indexed month (0=Jan, 2=Mar, 4=May, 6=Jul, 8=Sep, 10=Nov).
+  const currentYear = now.getFullYear();
+  const currentStartMonth = Math.floor(now.getMonth() / 2) * 2;
+  const currentIndex = currentYear * 6 + currentStartMonth / 2;
+
+  // Earliest pair is always Jan–Feb of the current year, or earlier if user has older logs.
+  let earliestIndex = currentYear * 6;
+  rows.forEach((r) => {
+    const t = timeOf(r);
+    if (!t) return;
+    const idx = t.getFullYear() * 6 + Math.floor(t.getMonth() / 2);
+    if (idx < earliestIndex) earliestIndex = idx;
+  });
+
+  // Cap at 18 spreads (3 full years) to keep rendering snappy.
+  const minAllowedIndex = currentIndex - 17;
+  if (earliestIndex < minAllowedIndex) earliestIndex = minAllowedIndex;
+
+  const spreads: CalendarSpread[] = [];
+  for (let idx = currentIndex; idx >= earliestIndex; idx--) {
+    const year = Math.floor(idx / 6);
+    const startMonth = (idx % 6) * 2;
+    const endMonth = startMonth + 1;
+    const pairStart = new Date(year, startMonth, 1);
+    const pairEnd = new Date(year, endMonth + 1, 0); // last day of endMonth
+    const gridStart = mondayOf(pairStart);
+    const endMonday = mondayOf(pairEnd);
+    const gridEnd = addDays(endMonday, 6);
+
+    const weeks: CalCell[][] = [];
+    let episodeCount = 0;
+    let dryCount = 0;
+    let loggedDays = 0;
+    let worstGrade: number | null = null;
+
+    for (let cursor = gridStart; cursor <= gridEnd; cursor = addDays(cursor, 7)) {
+      const week: CalCell[] = [];
+      for (let d = 0; d < 7; d++) {
+        const day = addDays(cursor, d);
+        const k = keyOf(day);
+        const rs = byDay.get(k) ?? [];
+        const eps = rs.filter((r) => !r.is_dry_day);
+        const maxG = eps.length ? Math.max(...eps.map(gradeOf)) : null;
+        const kind: CalCell["kind"] = day > today
+          ? "future"
+          : eps.length
+            ? "episode"
+            : rs.length
+              ? "dry"
+              : "none";
+
+        week.push({
+          key: k,
+          date: day,
+          kind,
+          grade: kind === "episode" ? maxG : null,
+          rows: kind === "future" ? [] : rs,
+        });
+
+        const inPair = day.getFullYear() === year && (day.getMonth() === startMonth || day.getMonth() === endMonth);
+        if (inPair && day <= today && rs.length > 0) {
+          loggedDays += 1;
+          episodeCount += eps.length;
+          dryCount += rs.length - eps.length;
+          if (maxG !== null && (worstGrade === null || maxG > worstGrade)) {
+            worstGrade = maxG;
+          }
+        }
+      }
+      weeks.push(week);
+    }
+
+    spreads.push({
+      key: `${year}-${String(startMonth + 1).padStart(2, "0")}`,
+      label: `${MON[startMonth]} – ${MON[endMonth]} ${year}`,
+      shortLabel: `${MON[startMonth]}–${MON[endMonth]}`,
+      year,
+      startMonth,
+      endMonth,
+      weeks,
+      episodeCount,
+      dryCount,
+      loggedDays,
+      worstGrade,
+    });
+  }
+
+  return spreads;
+}
+
 /** Share of the last 30 days with at least one entry (episode or dry day). */
 export function consistency(rows: any[], days = 30, now = new Date()) {
   const from = addDays(startOfDay(now), -(days - 1)), set = new Set<string>();

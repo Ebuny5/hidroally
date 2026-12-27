@@ -99,17 +99,42 @@ jobs:
               open(p, "w", encoding="utf-8").write(s)
           PY
 
-      # In-App Updates + friendly error screen (native/android/MainActivity.java)
-      - name: Install native MainActivity and Play In-App Updates library
+      # In-App Updates + friendly error screen + rich push action buttons + PDF downloads
+      - name: Install native MainActivity, MessagingService and Play In-App Updates library
         run: |
           DEST="android/app/src/main/java/guru/sweatsmart/twa"
           mkdir -p "$DEST"
           find android/app/src/main/java -name MainActivity.java -delete
           cp native/android/MainActivity.java "$DEST/MainActivity.java"
+          cp native/android/HidroAllyMessagingService.java "$DEST/HidroAllyMessagingService.java"
           GRADLE="android/app/build.gradle"
           if ! grep -q "play:app-update" "$GRADLE"; then
             sed -i "0,/dependencies {/s//dependencies {\n    implementation 'com.google.android.play:app-update:2.1.0'/" "$GRADLE"
           fi
+
+      - name: Register HidroAllyMessagingService in AndroidManifest.xml
+        run: |
+          python3 - <<'PY'
+          p = "android/app/src/main/AndroidManifest.xml"
+          s = open(p, encoding="utf-8").read()
+          if 'xmlns:tools=' not in s:
+              s = s.replace('<manifest ', '<manifest xmlns:tools="http://schemas.android.com/tools" ', 1)
+          if 'HidroAllyMessagingService' not in s:
+              svc = '''
+                  <service
+                      android:name="com.capacitorjs.plugins.pushnotifications.MessagingService"
+                      tools:node="remove" />
+                  <service
+                      android:name="guru.sweatsmart.twa.HidroAllyMessagingService"
+                      android:exported="false">
+                      <intent-filter>
+                          <action android:name="com.google.firebase.MESSAGING_EVENT" />
+                      </intent-filter>
+                  </service>
+              '''
+              s = s.replace("</application>", svc + "</application>", 1)
+              open(p, "w", encoding="utf-8").write(s)
+          PY
 
       # HidroAlly shield launcher icon (native/android/res) replaces Capacitor's default
       - name: Install HidroAlly launcher icons

@@ -4,6 +4,7 @@ import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import { useToast } from "@/hooks/use-toast";
+import { ToastAction } from "@/components/ui/toast";
 import { Edit, Calendar, ArrowRight, Camera, Upload, Check, X, Pencil } from "lucide-react";
 import { useAuth } from "@/contexts/AuthContext";
 import { useNavigate } from "react-router-dom";
@@ -777,12 +778,29 @@ const Profile = () => {
                 onClick={async () => {
                   try {
                     toast({ title: "Preparing your report", description: "This takes a few seconds." });
-                    await downloadClinicalReport({
+                    const saved = await downloadClinicalReport({
                       rows: episodes || [],
                       patient: patientFromProfile(profile, user),
                       profile: { declaredType: declaredTypeFrom((profile as any)?.diagnosis_type || (profile as any)?.diagnosis) },
                     });
-                    toast({ title: "Report downloaded 📋", description: "Share this PDF with your dermatologist." });
+                    toast({
+                      title: "Report downloaded 📋",
+                      description: `Saved to ${saved.locationLabel}. Tap to open your PDF.`,
+                      onClick: saved.open,
+                      className: "cursor-pointer",
+                      duration: 10000,
+                      action: (
+                        <ToastAction
+                          altText="Open PDF"
+                          onClick={(e) => {
+                            e.stopPropagation();
+                            saved.open();
+                          }}
+                        >
+                          Open PDF
+                        </ToastAction>
+                      ),
+                    });
                   } catch (e: any) {
                     toast({ title: "Could not create report", description: e.message || "Please try again.", variant: "destructive" });
                   }

@@ -209,6 +209,10 @@ function toFcmData(payload: Record<string, unknown>): Record<string, string> {
   const data: Record<string, string> = {};
   for (const [key, value] of Object.entries(payload || {})) {
     if (value === null || value === undefined) continue;
+    if (key === 'actions' && Array.isArray(value)) {
+      data.actions_json = JSON.stringify(value.slice(0, 2));
+      continue;
+    }
     if (typeof value === 'object') continue;
     data[key] = String(value);
   }
@@ -219,6 +223,7 @@ async function sendFcmPush(
   token: string,
   payload: any,
   platform?: string | null,
+  appVersion?: string | null,
 ): Promise<PushResult> {
   const sa = getFcmServiceAccount();
   if (!sa) {
@@ -239,36 +244,78 @@ async function sendFcmPush(
     // Spoken climate alerts: channel + sound per risk level (created by the app).
     const { channelId, sound: androidSound } = kind === 'background-test' ? { channelId: 'climate', sound: 'default' } : climateVoiceDelivery(kind, isClimate);
 
-    const message = {
-      message: {
-        token,
-        notification: { title, body },
-        data: toFcmData({ ...payload, title, body, url, kind, tag, channel: isClimate ? 'climate' : 'reminder' }),
-        android: {
-          priority: 'HIGH',
-          ttl: `${PUSH_TTL_SECONDS}s`,
-          notification: {
-            channel_id: channelId,
-            color: '#3A7BD5',
-            sound: androidSound,
-            // No click_action: a tap then opens the app's own launch screen. A name no
-            // screen answers to (the old FCM_PLUGIN_ACTIVITY) made the tap do nothing.
-            notification_priority: 'PRIORITY_MAX',
-            default_vibrate_timings: true,
-          },
-        },
-        apns: {
-          headers: { 'apns-priority': '10', 'apns-expiration': String(Math.floor(Date.now() / 1000) + PUSH_TTL_SECONDS) },
-          payload: {
-            aps: {
-              alert: { title, body },
-              sound: 'default',
-              'interruption-level': 'time-sensitive',
+    const defaultActions = isClimate
+      ? [
+          { action: 'climate', title: 'See weather', url: url || '/climate' },
+          { action: 'log', title: 'Log episode', url: '/log-episode' },
+        ]
+      : tag === 'predictive-checkin'
+        ? [
+            { action: 'log', title: 'Quick check-in', url: '/log-episode' },
+            { action: 'climate', title: 'See weather', url: '/climate' },
+          ]
+        : [];
+    const effectiveActions = Array.isArray(payload?.actions) && payload.actions.length > 0
+      ? payload.actions
+      : defaultActions;
+
+    const isAndroid = !platform || platform.toLowerCase() === 'android';
+    const supportsNativeActions = isAndroid && String(appVersion || '').includes('+actions');
+    const fcmData = toFcmData({
+      ...payload,
+      title,
+      body,
+      url,
+      kind,
+      tag,
+      channel: isClimate ? 'climate' : 'reminder',
+      channel_id: channelId,
+      sound: androidSound,
+      actions: effectiveActions,
+      ...(supportsNativeActions ? { native_actions: '1' } : {}),
+    });
+
+    const message = supportsNativeActions
+      ? {
+          message: {
+            token,
+            data: fcmData,
+            android: {
+              priority: 'HIGH',
+              ttl: `${PUSH_TTL_SECONDS}s`,
             },
           },
-        },
-      },
-    };
+        }
+      : {
+          message: {
+            token,
+            notification: { title, body },
+            data: fcmData,
+            android: {
+              priority: 'HIGH',
+              ttl: `${PUSH_TTL_SECONDS}s`,
+              notification: {
+                channel_id: channelId,
+                color: '#3A7BD5',
+                sound: androidSound,
+                // No click_action: a tap then opens the app's own launch screen. A name no
+                // screen answers to (the old FCM_PLUGIN_ACTIVITY) made the tap do nothing.
+                notification_priority: 'PRIORITY_MAX',
+                default_vibrate_timings: true,
+              },
+            },
+            apns: {
+              headers: { 'apns-priority': '10', 'apns-expiration': String(Math.floor(Date.now() / 1000) + PUSH_TTL_SECONDS) },
+              payload: {
+                aps: {
+                  alert: { title, body },
+                  sound: 'default',
+                  'interruption-level': 'time-sensitive',
+                },
+              },
+            },
+          },
+        };
 
     const response = await fetch(
       `https://fcm.googleapis.com/v1/projects/${sa.projectId}/messages:send`,
@@ -307,7 +354,7 @@ async function deliverPush(
   const sentAt = Date.now();
   payload = { ...payload, sentAt, expiresAt: pushExpiry(sentAt) };
   if (sub?.device_token) {
-    return sendFcmPush(String(sub.device_token), payload, sub?.platform);
+    return sendFcmPush(String(sub.device_token), payload, sub?.platform, sub?.app_version);
   }
   if (sub?.endpoint && sub?.p256dh && sub?.auth) {
     return sendWebPush(

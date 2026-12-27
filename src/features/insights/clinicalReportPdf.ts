@@ -13,6 +13,7 @@
  * and a dedicated tear-off Clinician Consultation Worksheet on the last page.
  */
 import jsPDF from "jspdf";
+import { Capacitor } from "@capacitor/core";
 import { hdssRound, TRIGGER_INDEX, type UserProfileInput } from "./insightEngine";
 import { buildInsightsViewModel, episodeTime, typicalText, plain, type InsightsVM } from "./insightsAnalytics";
 import { buildGuide, groupAreasByRegion, GUIDE_SOURCES, TELL_YOUR_DERMATOLOGIST, type Guide } from "./treatmentGuide";
@@ -1220,7 +1221,113 @@ async function requestNarrative(c: ReportContent): Promise<ReportNarrative | nul
   } catch { return null; }
 }
 
-async function createReport(args: { rows: any[]; patient: PatientInfo; profile?: UserProfileInput }): Promise<void> {
+export interface ClinicalReportSaveResult {
+  fileName: string;
+  uri?: string;
+  blobUrl?: string;
+  locationLabel: string;
+  open: () => void;
+}
+
+interface HidroAllyFilesBridge {
+  saveAndNotifyPdf?: (base64Data: string, fileName: string) => string;
+  openSavedPdf?: (uri: string) => void;
+}
+
+function getNativeFilesBridge(): HidroAllyFilesBridge | undefined {
+  if (typeof window === "undefined") return undefined;
+  return (window as unknown as { HidroAllyFiles?: HidroAllyFilesBridge }).HidroAllyFiles;
+}
+
+function arrayBufferToBase64(buffer: ArrayBuffer): string {
+  const bytes = new Uint8Array(buffer);
+  const chunkSize = 0x8000;
+  let binary = "";
+  for (let i = 0; i < bytes.length; i += chunkSize) {
+    binary += String.fromCharCode(...bytes.subarray(i, i + chunkSize));
+  }
+  return btoa(binary);
+}
+
+function openBlobUrl(url: string) {
+  const link = document.createElement("a");
+  link.href = url;
+  link.target = "_blank";
+  link.rel = "noopener noreferrer";
+  document.body.appendChild(link);
+  link.click();
+  document.body.removeChild(link);
+}
+
+async function saveAndPrepareOpen(doc: jsPDF, fileName: string): Promise<ClinicalReportSaveResult> {
+  const bridge = getNativeFilesBridge();
+  const isNative = Capacitor.isNativePlatform();
+
+  // 1) Android native app with Downloads/HidroAlly + notification bridge.
+  if (bridge?.saveAndNotifyPdf) {
+    const base64 = arrayBufferToBase64(doc.output("arraybuffer"));
+    const rawResult = bridge.saveAndNotifyPdf(base64, fileName);
+    const parsed = JSON.parse(rawResult || "{}") as {
+      ok?: boolean;
+      uri?: string;
+      path?: string;
+      error?: string;
+    };
+    if (!parsed.ok || !parsed.uri) {
+      throw new Error(parsed.error || "Could not save the PDF report to Downloads.");
+    }
+    const savedUri = parsed.uri;
+    return {
+      fileName,
+      uri: savedUri,
+      locationLabel: parsed.path || "Downloads/HidroAlly",
+      open: () => bridge.openSavedPdf?.(savedUri),
+    };
+  }
+
+  const blob = doc.output("blob");
+
+  // 2) Older installed native shell (before native bridge update): offer Share Sheet instead of faking success.
+  if (isNative) {
+    const nav = navigator as Navigator & { canShare?: (data?: ShareData) => boolean };
+    if (typeof File !== "undefined" && typeof nav.share === "function") {
+      const pdfFile = new File([blob], fileName, { type: "application/pdf" });
+      if (!nav.canShare || nav.canShare({ files: [pdfFile] })) {
+        await nav.share({ files: [pdfFile], title: "HidroAlly Clinical Report" });
+        return {
+          fileName,
+          locationLabel: "your chosen app",
+          open: () => {
+            void nav.share({ files: [pdfFile], title: "HidroAlly Clinical Report" }).catch(() => undefined);
+          },
+        };
+      }
+    }
+    throw new Error("Please update the HidroAlly app to save PDF reports directly to your phone's Downloads.");
+  }
+
+  // 3) Standard web browser (keep blob URL alive so tapping "Open PDF" opens it right away).
+  const blobUrl = URL.createObjectURL(blob);
+  const link = document.createElement("a");
+  link.href = blobUrl;
+  link.download = fileName;
+  link.rel = "noopener";
+  document.body.appendChild(link);
+  link.click();
+  document.body.removeChild(link);
+
+  // Clean up object URL after 5 minutes to avoid leaking memory.
+  window.setTimeout(() => URL.revokeObjectURL(blobUrl), 5 * 60 * 1000);
+
+  return {
+    fileName,
+    blobUrl,
+    locationLabel: "your Downloads folder",
+    open: () => openBlobUrl(blobUrl),
+  };
+}
+
+async function createReport(args: { rows: any[]; patient: PatientInfo; profile?: UserProfileInput }): Promise<ClinicalReportSaveResult> {
   const eligibility = checkWarriorEligibility(args.rows || []);
   if (!eligibility.unlocked) {
     throw new Error(eligibility.message);
@@ -1233,12 +1340,13 @@ async function createReport(args: { rows: any[]; patient: PatientInfo; profile?:
   ]);
   const doc = renderClinicalReport({ ...content, narrative: narrative ?? undefined }, fonts ?? undefined);
   const d = new Date(); const stamp = `${d.getFullYear()}${String(d.getMonth() + 1).padStart(2, "0")}${String(d.getDate()).padStart(2, "0")}`;
-  doc.save(`HidroAlly_Clinical_Report_${clean(content.patient.name).replace(/\s+/g, "_")}_${stamp}.pdf`);
+  const fileName = `HidroAlly_Clinical_Report_${clean(content.patient.name).replace(/\s+/g, "_")}_${stamp}.pdf`;
+  return saveAndPrepareOpen(doc, fileName);
 }
 
-let inFlight: Promise<void> | null = null;
+let inFlight: Promise<ClinicalReportSaveResult> | null = null;
 /** Builds and saves the report. A second tap while one is being prepared joins the first instead of making two files. */
-export function downloadClinicalReport(args: { rows: any[]; patient: PatientInfo; profile?: UserProfileInput }): Promise<void> {
+export function downloadClinicalReport(args: { rows: any[]; patient: PatientInfo; profile?: UserProfileInput }): Promise<ClinicalReportSaveResult> {
   inFlight ??= createReport(args).finally(() => { inFlight = null; });
   return inFlight;
 }

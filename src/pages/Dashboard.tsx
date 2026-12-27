@@ -5,9 +5,9 @@
  */
 import { Fragment, useEffect, useMemo, useRef, useState } from "react";
 import { useNavigate } from "react-router-dom";
-import { BarChart3, BookOpen, ChevronRight, PlusCircle, Sparkles, X } from "lucide-react";
+import { BarChart3, BookOpen, ChevronLeft, ChevronRight, PlusCircle, Sparkles, X } from "lucide-react";
 import { Button } from "@/components/ui/button";
-import { motion, useReducedMotion } from "framer-motion";
+import { AnimatePresence, motion, useReducedMotion } from "framer-motion";
 import AppLayout from "@/components/layout/AppLayout";
 import { useEpisodes } from "@/hooks/useEpisodes";
 import { useAuth } from "@/contexts/AuthContext";
@@ -16,8 +16,8 @@ import { useEngagement } from "@/hooks/useEngagement";
 import { buildInsightsViewModel } from "@/features/insights/insightsAnalytics";
 import { hdssRound } from "@/features/insights/insightEngine";
 import {
-  buildBuckets, buildCalendar, describeRow, summaryItems, timeGrid, timeHighlights, TIME_ROWS, GRADE_COLOR, GRADE_NAME, DRY_COLOR,
-  type Bucket, type CalCell, type Period,
+  buildBuckets, buildCalendarSpreads, describeRow, summaryItems, timeGrid, timeHighlights, TIME_ROWS, GRADE_COLOR, GRADE_NAME, DRY_COLOR,
+  type Bucket, type CalCell, type CalendarSpread, type Period,
 } from "@/features/insights/analyticsSeries";
 import { Bar, Line, Rectangle, ComposedChart, AreaChart, Area, XAxis, YAxis, Tooltip, ResponsiveContainer, PieChart, Pie, Cell, Sector, RadarChart, PolarAngleAxis, PolarRadiusAxis, Radar } from "recharts";
 import { buildSamplePreviewEpisodes, selectEpisodeRows } from "@/features/insights/samplePreviewData";
@@ -469,72 +469,229 @@ function GroupedChart({
   );
 }
 
-function Calendar({ cal, onPick }: { cal: CalCell[][]; onPick: (c: CalCell) => void }) {
-  // The last five Monday-first weeks, so every weekday column fits a phone screen.
-  const weeks = useMemo(() => cal.slice(-5), [cal]);
-  // Month label for the calendar's header band, e.g. "Nov – Dec 2026".
-  const span = useMemo(() => {
-    const first = weeks[0]?.[0]?.date, lastWeek = weeks[weeks.length - 1], last = lastWeek?.[lastWeek.length - 1]?.date;
-    if (!first || !last) return "";
-    const m = (d: Date) => d.toLocaleDateString(undefined, { month: "short" });
-    return m(first) === m(last) ? `${m(last)} ${last.getFullYear()}` : `${m(first)} – ${m(last)} ${last.getFullYear()}`;
-  }, [weeks]);
+function Calendar({ spreads, onPick }: { spreads: CalendarSpread[]; onPick: (c: CalCell) => void }) {
+  const [pageIdx, setPageIdx] = useState(0);
+  const [dir, setDir] = useState<1 | -1>(1);
+  const swipeStart = useRef<{ x: number; y: number } | null>(null);
   const reduced = useReducedMotion();
   const [seen, setSeen] = useState(false);
   const ringsIn = seen || Boolean(reduced);
+
+  // Keep page index valid if user switches account / data length changes.
+  const safeIdx = Math.min(pageIdx, Math.max(0, spreads.length - 1));
+  const spread = spreads[safeIdx];
+  const hasOlder = safeIdx < spreads.length - 1;
+  const hasNewer = safeIdx > 0;
+
+  const goOlder = () => {
+    if (!hasOlder) return;
+    setDir(1);
+    setPageIdx((i) => Math.min(spreads.length - 1, i + 1));
+  };
+  const goNewer = () => {
+    if (!hasNewer) return;
+    setDir(-1);
+    setPageIdx((i) => Math.max(0, i - 1));
+  };
+  const jumpTo = (target: number) => {
+    if (target === safeIdx) return;
+    setDir(target > safeIdx ? 1 : -1);
+    setPageIdx(target);
+  };
+
+  if (!spread) return null;
+
+  const currentYear = new Date().getFullYear();
 
   return (
     <div className="space-y-3">
       <motion.div
         data-testid="desk-calendar"
-        className="care-desk-calendar max-w-md mx-auto"
+        className="care-desk-calendar max-w-md mx-auto select-none"
         initial={reduced ? false : { opacity: 0, y: -48 }}
         whileInView={{ opacity: 1, y: 0 }}
         viewport={{ once: true, amount: 0.25 }}
         onViewportEnter={() => setSeen(true)}
         transition={{ duration: 0.9, ease: "easeOut", delay: 0.25 }}
+        onTouchStart={(e) => {
+          const t = e.touches[0];
+          swipeStart.current = { x: t.clientX, y: t.clientY };
+        }}
+        onTouchEnd={(e) => {
+          const start = swipeStart.current;
+          swipeStart.current = null;
+          if (!start) return;
+          const t = e.changedTouches[0];
+          const dx = t.clientX - start.x;
+          const dy = t.clientY - start.y;
+          if (Math.abs(dx) < 48 || Math.abs(dx) < Math.abs(dy) * 1.2) return;
+          if (dx > 0) goOlder();
+          else goNewer();
+        }}
       >
-      <span className="care-desk-easel" aria-hidden="true" />
-      <div className="care-desk-face">
-      <div className="care-desk-band">
-        <div className="care-desk-rings" aria-hidden="true">
-          {Array.from({ length: 9 }, (_, i) => <span key={i} className={`care-desk-ring ${ringsIn ? "care-desk-ring-drop" : "opacity-0"}`} style={{ animationDelay: `${900 + i * 110}ms` }} />)}
+        <span className="care-desk-easel" aria-hidden="true" />
+        <div className="care-desk-face">
+          <div className="care-desk-band">
+            <div className="care-desk-rings" aria-hidden="true">
+              {Array.from({ length: 9 }, (_, i) => (
+                <span
+                  key={i}
+                  className={`care-desk-ring ${ringsIn ? "care-desk-ring-drop" : "opacity-0"}`}
+                  style={{ animationDelay: `${900 + i * 110}ms` }}
+                />
+              ))}
+            </div>
+            <div className="flex items-center justify-between gap-1">
+              <Button
+                variant="care"
+                type="button"
+                aria-label="Previous months"
+                disabled={!hasOlder}
+                onClick={goOlder}
+                className="care-desk-nav-btn rounded-full flex items-center justify-center p-0 text-[color:var(--care-paper)] bg-white/15 hover:bg-white/25 disabled:opacity-30 transition-colors shrink-0"
+              >
+                <ChevronLeft className="w-5 h-5" />
+              </Button>
+              <Button
+                variant="care"
+                type="button"
+                onClick={hasOlder ? goOlder : goNewer}
+                aria-label={hasOlder ? `Turn back to ${spreads[safeIdx + 1]?.label}` : "Calendar month heading"}
+                className="care-desk-month-btn flex-1 bg-transparent hover:bg-white/10 rounded-xl transition-colors"
+              >
+                <span className="care-desk-month block leading-tight">{spread.label}</span>
+                <span className="block text-[10px] font-medium tracking-wide text-white/85">
+                  {hasOlder ? `Tap to see ${spreads[safeIdx + 1]?.shortLabel}` : "Earliest page"}
+                </span>
+              </Button>
+              <Button
+                variant="care"
+                type="button"
+                aria-label="Next months"
+                disabled={!hasNewer}
+                onClick={goNewer}
+                className="care-desk-nav-btn rounded-full flex items-center justify-center p-0 text-[color:var(--care-paper)] bg-white/15 hover:bg-white/25 disabled:opacity-30 transition-colors shrink-0"
+              >
+                <ChevronRight className="w-5 h-5" />
+              </Button>
+            </div>
+          </div>
+
+          <AnimatePresence mode="wait" initial={false}>
+            <motion.div
+              key={spread.key}
+              initial={reduced ? false : { opacity: 0, x: dir > 0 ? -24 : 24, rotateY: dir > 0 ? 8 : -8 }}
+              animate={{ opacity: 1, x: 0, rotateY: 0 }}
+              exit={reduced ? undefined : { opacity: 0, x: dir > 0 ? 24 : -24, rotateY: dir > 0 ? -6 : 6 }}
+              transition={{ duration: 0.24, ease: "easeOut" }}
+              className="grid grid-cols-7 gap-1 sm:gap-2 p-2 sm:p-3 pb-9"
+            >
+              {["Mon", "Tue", "Wed", "Thu", "Fri", "Sat", "Sun"].map((d) => (
+                <div key={d} className="text-center text-xs font-semibold py-1" style={{ color: MUTED }}>{d}</div>
+              ))}
+              {spread.weeks.map((week) =>
+                week.map((c) => {
+                  const inPair =
+                    c.date.getFullYear() === spread.year &&
+                    (c.date.getMonth() === spread.startMonth || c.date.getMonth() === spread.endMonth);
+                  const isFirstOfMonth = c.date.getDate() === 1 && inPair;
+                  const isDry = c.kind === "dry";
+                  const isEp = c.kind === "episode";
+                  const isFuture = c.kind === "future";
+                  const gradeCol = isEp ? GRADE_COLOR[(c.grade || 1) - 1] : isDry ? DRY_COLOR : "var(--care-blueGray-200)";
+                  return (
+                    <Button
+                      variant="care"
+                      key={c.key}
+                      aria-label={c.key}
+                      disabled={isFuture}
+                      onClick={() => onPick(c)}
+                      className={`care-calendar-day w-full rounded-full px-0 py-1 flex flex-col items-center justify-center gap-0.5 transition-transform hover:scale-105 border shadow-sm disabled:opacity-40 ${inPair ? "" : "opacity-45"}`}
+                      style={{
+                        background: isEp
+                          ? `color-mix(in srgb, ${gradeCol} 22%, var(--care-paper))`
+                          : isDry
+                            ? "var(--care-green-100)"
+                            : "var(--care-blueGray-50)",
+                        borderColor: isEp ? gradeCol : isDry ? DRY_COLOR : "var(--care-blueGray-200)",
+                        borderWidth: isEp || isDry ? 1.5 : 1,
+                      }}
+                    >
+                      {isFirstOfMonth && (
+                        <span className="text-[8px] font-bold uppercase leading-none tracking-tight" style={{ color: "var(--care-desk-blue-deep)" }}>
+                          {MONTHS[c.date.getMonth()]}
+                        </span>
+                      )}
+                      <span className="text-[13px] font-bold leading-none" style={{ color: INK }}>{c.date.getDate()}</span>
+                      {isEp && <span className="w-3 h-3 rounded-full" style={{ background: gradeCol }} title={`HDSS ${c.grade}`} />}
+                      {isDry && <span className="w-3 h-3 rounded-full bg-[var(--care-emerald-600)]" title="Dry day" />}
+                      {!isEp && !isDry && <span className="w-1.5 h-1.5 rounded-full bg-[var(--care-blueGray-300)]" />}
+                    </Button>
+                  );
+                }),
+              )}
+            </motion.div>
+          </AnimatePresence>
+
+          {/* Interactive curled page corner to turn backward just like a desk flip-book */}
+          <button
+            type="button"
+            className="care-desk-curl"
+            onClick={goOlder}
+            disabled={!hasOlder}
+            aria-label={hasOlder ? `Flip to ${spreads[safeIdx + 1]?.label}` : "No earlier months"}
+            title={hasOlder ? `Flip to ${spreads[safeIdx + 1]?.label}` : "No earlier months"}
+          />
         </div>
-        <p className="care-desk-month">{span}</p>
-      </div>
-      <div className="grid grid-cols-7 gap-1 sm:gap-2 p-2 sm:p-3">
-        {["Mon", "Tue", "Wed", "Thu", "Fri", "Sat", "Sun"].map((d) => (
-          <div key={d} className="text-center text-xs font-semibold py-1" style={{ color: MUTED }}>{d}</div>
-        ))}
-        {weeks.map((week) => week.map((c) => {
-          const isDry = c.kind === "dry";
-          const isEp = c.kind === "episode";
-          const isFuture = c.kind === "future";
-          const gradeCol = isEp ? GRADE_COLOR[(c.grade || 1) - 1] : isDry ? DRY_COLOR : "var(--care-blueGray-200)";
+      </motion.div>
+
+      {/* Spread summary */}
+      <p className="text-xs text-center font-medium" style={{ color: INK }}>
+        {spread.loggedDays > 0
+          ? `${spread.label} · ${plural(spread.episodeCount, "episode")} · ${plural(spread.dryCount, "dry day")}`
+          : `${spread.label} · No entries logged in this period`}
+      </p>
+
+      {/* Quick period flipper chips (with tiny activity dots showing where logs live) */}
+      <div className="flex flex-wrap items-center justify-center gap-1.5 max-w-md mx-auto">
+        {spreads.map((sp, i) => {
+          const active = i === safeIdx;
+          const dotColor = sp.worstGrade
+            ? GRADE_COLOR[sp.worstGrade - 1]
+            : sp.dryCount > 0
+              ? DRY_COLOR
+              : null;
+          const chipText = sp.year === currentYear ? sp.shortLabel : `${sp.shortLabel} '${String(sp.year).slice(-2)}`;
           return (
-            <Button variant="care"
-              key={c.key}
-              aria-label={c.key}
-              disabled={isFuture}
-              onClick={() => onPick(c)}
-              className="care-calendar-day w-full rounded-full px-0 py-1.5 flex flex-col items-center justify-center gap-1 transition-transform hover:scale-105 border shadow-sm disabled:opacity-40"
+            <Button
+              variant="care"
+              key={sp.key}
+              type="button"
+              onClick={() => jumpTo(i)}
+              aria-pressed={active}
+              className="care-desk-chip inline-flex items-center gap-1.5 rounded-full px-3 py-1 text-[11px] font-semibold border transition-colors"
               style={{
-                background: isEp ? `color-mix(in srgb, ${gradeCol} 22%, var(--care-paper))` : isDry ? "var(--care-green-100)" : "var(--care-blueGray-50)",
-                borderColor: isEp ? gradeCol : isDry ? DRY_COLOR : "var(--care-blueGray-200)",
-                borderWidth: isEp || isDry ? 1.5 : 1,
+                background: active ? "var(--care-desk-blue-deep)" : "var(--care-paper)",
+                borderColor: active ? "var(--care-desk-blue-deep)" : "var(--care-blueGray-200)",
+                color: active ? "var(--care-paper)" : MUTED,
               }}
             >
-              <span className="text-[13px] font-bold leading-none" style={{ color: INK }}>{c.date.getDate()}</span>
-              {isEp && <span className="w-3.5 h-3.5 rounded-full" style={{ background: gradeCol }} title={`HDSS ${c.grade}`} />}
-              {isDry && <span className="w-3.5 h-3.5 rounded-full bg-[var(--care-emerald-600)]" title="Dry day" />}
-              {!isEp && !isDry && <span className="w-2 h-2 rounded-full bg-[var(--care-blueGray-300)]" />}
+              {dotColor && (
+                <span
+                  className="w-2 h-2 rounded-full shrink-0"
+                  style={{ background: dotColor }}
+                  aria-hidden="true"
+                />
+              )}
+              <span>{chipText}</span>
             </Button>
           );
-        }))}
+        })}
       </div>
-      </div>
-      </motion.div>
-      <p className="text-xs text-center" style={{ color: MUTED }}>Showing recent tracking history. Tap any date cell to inspect exact logs.</p>
+
+      <p className="text-xs text-center" style={{ color: MUTED }}>
+        Tap the header, corner, or swipe to flip between periods. Tap any date to inspect exact logs.
+      </p>
     </div>
   );
 }
@@ -935,7 +1092,7 @@ const Dashboard = () => {
   const diagnosis = (profile as any)?.diagnosis_type ?? (profile as any)?.diagnosis;
   const vm = useMemo(() => buildInsightsViewModel(rows, { declaredType: declaredFrom(diagnosis) }), [rows, diagnosis]);
   const buckets = useMemo(() => buildBuckets(rows, period), [rows, period]);
-  const cal = useMemo(() => buildCalendar(rows), [rows]);
+  const calendarSpreads = useMemo(() => buildCalendarSpreads(rows), [rows]);
   const grid = useMemo(() => timeGrid(rows), [rows]);
   useEffect(() => { setSel(null); }, [period]);
   const readingRef = useRef<HTMLDivElement>(null);
@@ -990,7 +1147,9 @@ const Dashboard = () => {
   const openDry = (i: number) => { const b = buckets[i]; setSel(i);
     setPop({ title: cap(b.full), body: <p><b>{plural(b.dry, "dry day")}</b> logged. A dry day is a day you logged no sweating.</p> }); };
   const openCal = (c: CalCell) => {
-    const d = c.date, label = `${WEEKDAYS[(d.getDay() + 6) % 7]} ${d.getDate()} ${MONTHS[d.getMonth()]}`;
+    const d = c.date;
+    const yr = d.getFullYear() === new Date().getFullYear() ? "" : ` ${d.getFullYear()}`;
+    const label = `${WEEKDAYS[(d.getDay() + 6) % 7]} ${d.getDate()} ${MONTHS[d.getMonth()]}${yr}`;
     const eps = c.rows.filter((r: any) => !r.is_dry_day);
     setPop({ title: label, body: c.kind === "none" ? <p>No entry this day. You did not log an episode or a dry day.</p> : (<>
       <p>{c.kind === "dry" ? "Dry day: you logged no sweating." : `${plural(eps.length, "episode")} logged. The worst was HDSS ${c.grade} (${GRADE_NAME[(c.grade || 1) - 1].toLowerCase()}).`}</p>
@@ -1123,8 +1282,8 @@ const Dashboard = () => {
 
         {/* Row 1 Right: Your calendar */}
         <Panel entrance="right" className="lg:flex lg:flex-col" style={{ background: "var(--care-tone-70)", border: "1px solid var(--care-tone-71)" }}>
-          <Title sub="Interactive calendar view of your recent tracking history. Tap any date to inspect logs.">Your calendar</Title>
-          <Calendar cal={cal} onPick={openCal} />
+          <Title sub="Flip back through your logged months just like a desk calendar. Tap any date to inspect logs.">Your calendar</Title>
+          <Calendar spreads={calendarSpreads} onPick={openCal} />
           {/* On a laptop the key is a vertical list that fills the card down to the bottom of the chart card beside it. */}
           <ul data-testid="calendar-key" className="calendar-key flex flex-wrap gap-x-3 gap-y-1.5 mt-4 p-0 text-xs lg:flex-1 lg:grid lg:grid-cols-1 lg:auto-rows-fr lg:gap-3 lg:text-sm" style={{ color: MUTED }}>
             {GRADE_NAME.map((n, i) => (

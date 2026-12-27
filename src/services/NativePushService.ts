@@ -113,6 +113,13 @@ async function persistToken(token: string): Promise<boolean> {
   const previous = readStoredToken();
   const coords = readCachedCoords() ?? (await captureDeviceLocation());
   const appVersion = await getAppVersion();
+  const supportsActions =
+    platform === 'android' &&
+    typeof window !== 'undefined' &&
+    Boolean((window as unknown as { HidroAllyFiles?: { supportsRichPushActions?: () => boolean } }).HidroAllyFiles?.supportsRichPushActions?.());
+  const versionTag = supportsActions
+    ? `${appVersion || 'android'}+actions`
+    : appVersion;
 
   // Works signed in or as a guest: a guest install still receives climate alerts
   // while closed; signing in later links the same row to the account.
@@ -121,7 +128,7 @@ async function persistToken(token: string): Promise<boolean> {
     p_platform: platform,
     p_latitude: coords?.latitude ?? null,
     p_longitude: coords?.longitude ?? null,
-    p_app_version: appVersion,
+    p_app_version: versionTag,
     p_previous_token: previous && previous !== token ? previous : null,
   });
 

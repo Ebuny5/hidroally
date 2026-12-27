@@ -11,6 +11,7 @@ import {
   FileText, HeartPulse, MessageCircle, Download, Clock, Sparkles
 } from "lucide-react";
 import { Button } from "@/components/ui/button";
+import { ToastAction } from "@/components/ui/toast";
 import AppLayout from "@/components/layout/AppLayout";
 import { supabase } from "@/integrations/supabase/client";
 import { useAuth } from "@/contexts/AuthContext";
@@ -673,8 +674,25 @@ const Insights = () => {
             if (!user) { toast({ title: "Sign in to export your report", description: "The sample preview cannot be saved as a doctor's report." }); return; }
             try {
               toast({ title: "Preparing your report", description: "This takes a few seconds." });
-              await downloadClinicalReport({ rows: rawEpisodes, patient: patientFromProfile(profileRow, user), profile });
-              toast({ title: "Report downloaded", description: "Share this clinical export with your dermatologist." });
+              const saved = await downloadClinicalReport({ rows: rawEpisodes, patient: patientFromProfile(profileRow, user), profile });
+              toast({
+                title: "Report downloaded",
+                description: `Saved to ${saved.locationLabel}. Tap to open your PDF.`,
+                onClick: saved.open,
+                className: "cursor-pointer",
+                duration: 10000,
+                action: (
+                  <ToastAction
+                    altText="Open PDF"
+                    onClick={(e) => {
+                      e.stopPropagation();
+                      saved.open();
+                    }}
+                  >
+                    Open PDF
+                  </ToastAction>
+                ),
+              });
             } catch (err: any) {
               toast({ title: "Could not create report", description: err?.message || "Please try again.", variant: "destructive" });
             }
