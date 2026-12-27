@@ -545,7 +545,7 @@ function Calendar({ spreads, onPick }: { spreads: CalendarSpread[]; onPick: (c: 
               <Button
                 variant="care"
                 type="button"
-                aria-label="Previous months"
+                aria-label="Previous month"
                 disabled={!hasOlder}
                 onClick={goOlder}
                 className="care-desk-nav-btn rounded-full flex items-center justify-center p-0 text-[color:var(--care-paper)] bg-white/15 hover:bg-white/25 disabled:opacity-30 transition-colors shrink-0"
@@ -560,14 +560,11 @@ function Calendar({ spreads, onPick }: { spreads: CalendarSpread[]; onPick: (c: 
                 className="care-desk-month-btn flex-1 bg-transparent hover:bg-white/10 rounded-xl transition-colors"
               >
                 <span className="care-desk-month block leading-tight">{spread.label}</span>
-                <span className="block text-[10px] font-medium tracking-wide text-white/85">
-                  {hasOlder ? `Tap to see ${spreads[safeIdx + 1]?.shortLabel}` : "Earliest page"}
-                </span>
               </Button>
               <Button
                 variant="care"
                 type="button"
-                aria-label="Next months"
+                aria-label="Next month"
                 disabled={!hasNewer}
                 onClick={goNewer}
                 className="care-desk-nav-btn rounded-full flex items-center justify-center p-0 text-[color:var(--care-paper)] bg-white/15 hover:bg-white/25 disabled:opacity-30 transition-colors shrink-0"
@@ -584,17 +581,18 @@ function Calendar({ spreads, onPick }: { spreads: CalendarSpread[]; onPick: (c: 
               animate={{ opacity: 1, x: 0, rotateY: 0 }}
               exit={reduced ? undefined : { opacity: 0, x: dir > 0 ? 24 : -24, rotateY: dir > 0 ? -6 : 6 }}
               transition={{ duration: 0.24, ease: "easeOut" }}
-              className="grid grid-cols-7 gap-1 sm:gap-2 p-2 sm:p-3 pb-9"
+              className="grid grid-cols-7 gap-1 sm:gap-2 p-2 sm:p-3 pb-8"
             >
               {["Mon", "Tue", "Wed", "Thu", "Fri", "Sat", "Sun"].map((d) => (
                 <div key={d} className="text-center text-xs font-semibold py-1" style={{ color: MUTED }}>{d}</div>
               ))}
               {spread.weeks.map((week) =>
                 week.map((c) => {
-                  const inPair =
-                    c.date.getFullYear() === spread.year &&
-                    (c.date.getMonth() === spread.startMonth || c.date.getMonth() === spread.endMonth);
-                  const isFirstOfMonth = c.date.getDate() === 1 && inPair;
+                  const inMonth =
+                    c.date.getFullYear() === spread.year && c.date.getMonth() === spread.startMonth;
+                  if (!inMonth) {
+                    return <div key={c.key} className="w-full h-[56px]" aria-hidden="true" />;
+                  }
                   const isDry = c.kind === "dry";
                   const isEp = c.kind === "episode";
                   const isFuture = c.kind === "future";
@@ -606,7 +604,7 @@ function Calendar({ spreads, onPick }: { spreads: CalendarSpread[]; onPick: (c: 
                       aria-label={c.key}
                       disabled={isFuture}
                       onClick={() => onPick(c)}
-                      className={`care-calendar-day w-full rounded-full px-0 py-1 flex flex-col items-center justify-center gap-0.5 transition-transform hover:scale-105 border shadow-sm disabled:opacity-40 ${inPair ? "" : "opacity-45"}`}
+                      className="care-calendar-day w-full rounded-full px-0 py-1 flex flex-col items-center justify-center gap-0.5 transition-transform hover:scale-105 border shadow-sm disabled:opacity-40"
                       style={{
                         background: isEp
                           ? `color-mix(in srgb, ${gradeCol} 22%, var(--care-paper))`
@@ -617,11 +615,6 @@ function Calendar({ spreads, onPick }: { spreads: CalendarSpread[]; onPick: (c: 
                         borderWidth: isEp || isDry ? 1.5 : 1,
                       }}
                     >
-                      {isFirstOfMonth && (
-                        <span className="text-[8px] font-bold uppercase leading-none tracking-tight" style={{ color: "var(--care-desk-blue-deep)" }}>
-                          {MONTHS[c.date.getMonth()]}
-                        </span>
-                      )}
                       <span className="text-[13px] font-bold leading-none" style={{ color: INK }}>{c.date.getDate()}</span>
                       {isEp && <span className="w-3 h-3 rounded-full" style={{ background: gradeCol }} title={`HDSS ${c.grade}`} />}
                       {isDry && <span className="w-3 h-3 rounded-full bg-[var(--care-emerald-600)]" title="Dry day" />}
@@ -645,15 +638,15 @@ function Calendar({ spreads, onPick }: { spreads: CalendarSpread[]; onPick: (c: 
         </div>
       </motion.div>
 
-      {/* Spread summary */}
+      {/* Monthly summary */}
       <p className="text-xs text-center font-medium" style={{ color: INK }}>
         {spread.loggedDays > 0
           ? `${spread.label} · ${plural(spread.episodeCount, "episode")} · ${plural(spread.dryCount, "dry day")}`
-          : `${spread.label} · No entries logged in this period`}
+          : `${spread.label} · No entries logged this month`}
       </p>
 
-      {/* Quick period flipper chips (with tiny activity dots showing where logs live) */}
-      <div className="flex flex-wrap items-center justify-center gap-1.5 max-w-md mx-auto">
+      {/* Slim single-row horizontal month jumper (with dots showing where logs live) */}
+      <div className="flex flex-nowrap overflow-x-auto items-center justify-start gap-1.5 max-w-md mx-auto pb-1">
         {spreads.map((sp, i) => {
           const active = i === safeIdx;
           const dotColor = sp.worstGrade
@@ -669,7 +662,7 @@ function Calendar({ spreads, onPick }: { spreads: CalendarSpread[]; onPick: (c: 
               type="button"
               onClick={() => jumpTo(i)}
               aria-pressed={active}
-              className="care-desk-chip inline-flex items-center gap-1.5 rounded-full px-3 py-1 text-[11px] font-semibold border transition-colors"
+              className="care-desk-chip shrink-0 inline-flex items-center gap-1.5 rounded-full px-2.5 py-1 text-[11px] font-semibold border transition-colors"
               style={{
                 background: active ? "var(--care-desk-blue-deep)" : "var(--care-paper)",
                 borderColor: active ? "var(--care-desk-blue-deep)" : "var(--care-blueGray-200)",
@@ -678,7 +671,7 @@ function Calendar({ spreads, onPick }: { spreads: CalendarSpread[]; onPick: (c: 
             >
               {dotColor && (
                 <span
-                  className="w-2 h-2 rounded-full shrink-0"
+                  className="w-1.5 h-1.5 rounded-full shrink-0"
                   style={{ background: dotColor }}
                   aria-hidden="true"
                 />

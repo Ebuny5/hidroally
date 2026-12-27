@@ -340,10 +340,10 @@ const HidroAllyLanding = () => {
     }
 
     .section-hero {
-      min-height: 90vh;
+      min-height: auto;
       display: flex;
-      align-items: center;
-      padding-top: 70px;
+      align-items: flex-start;
+      padding-top: 104px;
       padding-bottom: 60px;
     }
 
@@ -1293,7 +1293,7 @@ const HidroAllyLanding = () => {
       }
 
       .section-hero {
-        padding-top: 112px;
+        padding-top: 84px;
         min-height: auto;
       }
 

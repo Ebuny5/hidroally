@@ -98,42 +98,41 @@ export interface CalendarSpread {
   worstGrade: number | null;
 }
 
+const FULL_MON = ["January", "February", "March", "April", "May", "June", "July", "August", "September", "October", "November", "December"];
+
 /**
- * Bi-monthly desk calendar spreads aligned to calendar pairs (Jan–Feb, Mar–Apr, May–Jun, Jul–Aug, Sep–Oct, Nov–Dec).
- * Index 0 is the current pair (e.g. Nov–Dec 2026). Always reaches back to Jan–Feb of the current year,
- * and extends further back automatically if the signed-in user has older logged records (capped at 3 years).
+ * Monthly desk calendar pages (e.g. December 2026, November 2026, October 2026, ...).
+ * Index 0 is the current month. Always reaches back to January of the current year,
+ * and extends further back automatically if the signed-in user has older logged records (capped at 36 months).
  */
 export function buildCalendarSpreads(rows: any[], now = new Date()): CalendarSpread[] {
   const byDay = groupByDay(rows);
   const today = startOfDay(now);
 
-  // Align current month down to an even 0-indexed month (0=Jan, 2=Mar, 4=May, 6=Jul, 8=Sep, 10=Nov).
   const currentYear = now.getFullYear();
-  const currentStartMonth = Math.floor(now.getMonth() / 2) * 2;
-  const currentIndex = currentYear * 6 + currentStartMonth / 2;
+  const currentIndex = currentYear * 12 + now.getMonth();
 
-  // Earliest pair is always Jan–Feb of the current year, or earlier if user has older logs.
-  let earliestIndex = currentYear * 6;
+  // Earliest month is always January of the current year, or earlier if user has older logs.
+  let earliestIndex = currentYear * 12;
   rows.forEach((r) => {
     const t = timeOf(r);
     if (!t) return;
-    const idx = t.getFullYear() * 6 + Math.floor(t.getMonth() / 2);
+    const idx = t.getFullYear() * 12 + t.getMonth();
     if (idx < earliestIndex) earliestIndex = idx;
   });
 
-  // Cap at 18 spreads (3 full years) to keep rendering snappy.
-  const minAllowedIndex = currentIndex - 17;
+  // Cap at 36 monthly pages (3 full years) to keep rendering snappy.
+  const minAllowedIndex = currentIndex - 35;
   if (earliestIndex < minAllowedIndex) earliestIndex = minAllowedIndex;
 
   const spreads: CalendarSpread[] = [];
   for (let idx = currentIndex; idx >= earliestIndex; idx--) {
-    const year = Math.floor(idx / 6);
-    const startMonth = (idx % 6) * 2;
-    const endMonth = startMonth + 1;
-    const pairStart = new Date(year, startMonth, 1);
-    const pairEnd = new Date(year, endMonth + 1, 0); // last day of endMonth
-    const gridStart = mondayOf(pairStart);
-    const endMonday = mondayOf(pairEnd);
+    const year = Math.floor(idx / 12);
+    const month = idx % 12;
+    const monthStart = new Date(year, month, 1);
+    const monthEnd = new Date(year, month + 1, 0); // last day of month
+    const gridStart = mondayOf(monthStart);
+    const endMonday = mondayOf(monthEnd);
     const gridEnd = addDays(endMonday, 6);
 
     const weeks: CalCell[][] = [];
@@ -166,8 +165,8 @@ export function buildCalendarSpreads(rows: any[], now = new Date()): CalendarSpr
           rows: kind === "future" ? [] : rs,
         });
 
-        const inPair = day.getFullYear() === year && (day.getMonth() === startMonth || day.getMonth() === endMonth);
-        if (inPair && day <= today && rs.length > 0) {
+        const inMonth = day.getFullYear() === year && day.getMonth() === month;
+        if (inMonth && day <= today && rs.length > 0) {
           loggedDays += 1;
           episodeCount += eps.length;
           dryCount += rs.length - eps.length;
@@ -180,12 +179,12 @@ export function buildCalendarSpreads(rows: any[], now = new Date()): CalendarSpr
     }
 
     spreads.push({
-      key: `${year}-${String(startMonth + 1).padStart(2, "0")}`,
-      label: `${MON[startMonth]} – ${MON[endMonth]} ${year}`,
-      shortLabel: `${MON[startMonth]}–${MON[endMonth]}`,
+      key: `${year}-${String(month + 1).padStart(2, "0")}`,
+      label: `${FULL_MON[month]} ${year}`,
+      shortLabel: MON[month],
       year,
-      startMonth,
-      endMonth,
+      startMonth: month,
+      endMonth: month,
       weeks,
       episodeCount,
       dryCount,
