@@ -1012,7 +1012,7 @@ async function handleRequest(req: Request): Promise<Response> {
 
           if (totalToday >= CLIMATE_LIMIT) { skipped++; skipReasons.dailyLimit++; continue; } // Reduced max to 6 per day to avoid Chrome spam detection
 
-          // 2-hour cooldown timer logic for repeated alerts
+          // One-hour cooldown for repeated alerts; worsening risk can alert sooner.
           const { data: lastNotif } = await supabase
              .from('notification_log')
              .select('sent_at, notification_type')

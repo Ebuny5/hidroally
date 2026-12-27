@@ -235,7 +235,7 @@ const BiometricLockManager = () => {
     const result = await verifyAccountPassword(user.email, password);
     setCheckingPassword(false);
 
-    if (!result.ok) {
+    if (result.ok === false) {
       setErrorMsg(
         result.reason === "invalid"
           ? "Incorrect password. Please try again."

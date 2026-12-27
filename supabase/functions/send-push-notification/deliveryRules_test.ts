@@ -28,9 +28,13 @@ Deno.test('quiet hours are 10 PM until 6 AM', () => {
   assertEquals(isQuietHour(22), true); assertEquals(isQuietHour(5), true);
   assertEquals(isQuietHour(6), false); assertEquals(isQuietHour(21), false);
 });
-Deno.test('two-hour climate cooldown permits severity escalation', () => {
-  assertEquals(climateCooldownBlocks(7199999, 'climate_high', 'climate_high'), true);
-  assertEquals(climateCooldownBlocks(7200000, 'climate_high', 'climate_high'), false);
+Deno.test('climate repeats wait exactly one hour', () => {
+  for (const level of ['climate_moderate', 'climate_high', 'climate_extreme']) {
+    assertEquals(climateCooldownBlocks(3599999, level, level), true);
+    assertEquals(climateCooldownBlocks(3600000, level, level), false);
+  }
+});
+Deno.test('climate cooldown permits severity escalation', () => {
   assertEquals(climateCooldownBlocks(1000, 'climate_moderate', 'climate_high'), false);
   assertEquals(climateCooldownBlocks(1000, 'climate_high', 'climate_extreme'), false);
 });

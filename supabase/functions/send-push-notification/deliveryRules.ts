@@ -32,7 +32,7 @@ export function retiredWebSubscriptionIds(
     return !sub.origin && !!sub.user_id && confirmed.has(sub.user_id);
   }).map(sub => sub.id));
 }
-export const CLIMATE_COOLDOWN_MS = 2 * 60 * 60 * 1000;
+export const CLIMATE_COOLDOWN_MS = 60 * 60 * 1000;
 export const isQuietHour = (hour: number) => hour >= 22 || hour < 6;
 export const hasCoordinates = (latitude: unknown, longitude: unknown) => typeof latitude === 'number' && Number.isFinite(latitude) && latitude >= -90 && latitude <= 90 && typeof longitude === 'number' && Number.isFinite(longitude) && longitude >= -180 && longitude <= 180;
 export function climateCooldownBlocks(elapsed: number, previous: string, next: string): boolean {

@@ -231,7 +231,7 @@ const Profile = () => {
     setBiometricPasswordError(null);
     try {
       const check = await verifyAccountPassword(user.email, biometricPassword);
-      if (!check.ok) {
+      if (check.ok === false) {
         setBiometricPasswordError(
           check.reason === "invalid"
             ? "Incorrect password. Please try again."
