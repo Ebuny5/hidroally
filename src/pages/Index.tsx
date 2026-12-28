@@ -933,7 +933,7 @@ const HidroAllyLanding = () => {
 
     /* CTA SECTION */
     .section-cta {
-      padding: 60px 5% 80px;
+      padding: 60px 5% 32px;
     }
 
     .cta-card {
@@ -988,7 +988,7 @@ const HidroAllyLanding = () => {
     /* FOOTER */
     footer {
       border-top: 1px solid rgba(167,139,250,0.15);
-      padding: 44px 5%;
+      padding: 24px 5% 40px;
       text-align: center;
     }
 
@@ -1365,6 +1365,14 @@ const HidroAllyLanding = () => {
 
       .hero-grid > div:first-child {
         padding: 0 16px;
+      }
+
+      .section-cta {
+        padding: 40px 20px 24px;
+      }
+
+      footer {
+        padding: 20px 20px 32px;
       }
 
       .footer-top {
