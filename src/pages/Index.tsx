@@ -4,6 +4,7 @@ import { useAuth } from "@/contexts/AuthContext";
 import { Play, X } from "lucide-react";
 import { Capacitor } from "@capacitor/core";
 import { entryDecision, isReturningDevice } from "@/utils/entryRoute";
+import { ProductShowcase } from "@/components/landing/ProductShowcase";
 
 
 const HidroAllyLanding = () => {
@@ -343,17 +344,18 @@ const HidroAllyLanding = () => {
       min-height: auto;
       display: flex;
       align-items: flex-start;
-      padding-top: 104px;
-      padding-bottom: 60px;
+      padding-top: 96px;
+      padding-bottom: 56px;
     }
 
     .hero-grid {
       display: grid;
-      grid-template-columns: 1fr 1fr;
-      gap: 60px;
+      grid-template-columns: minmax(0, 0.94fr) minmax(0, 1.06fr);
+      gap: 40px;
       align-items: center;
       max-width: 1400px;
       margin: 0 auto;
+      width: 100%;
     }
 
     .hero-grid > div {
@@ -1461,61 +1463,9 @@ const HidroAllyLanding = () => {
             </div>
           </div>
 
-          {/* MOCK DASHBOARD */}
+          {/* INTERACTIVE PRODUCT SHOWCASE */}
           <div className="hero-visual">
-            <div className="mock-phone">
-              <div className="mock-header">
-                <div className="mock-greeting">HIDROALLY · GOOD EVENING</div>
-                <div className="mock-title">Tyla's Dashboard 💧</div>
-                <div className="mock-stats">
-                  <div className="mock-stat">
-                    <div className="mock-stat-val">32</div>
-                    <div className="mock-stat-label">Episodes</div>
-                  </div>
-                  <div className="mock-stat">
-                    <div className="mock-stat-val">3.1</div>
-                    <div className="mock-stat-label">Avg HDSS</div>
-                  </div>
-                  <div className="mock-stat" style={{ background: 'rgba(217,70,239,0.2)' }}>
-                    <div className="mock-stat-val" style={{ fontSize: 11, paddingTop: 2 }}>🔥 Hot</div>
-                    <div className="mock-stat-label">Top trigger</div>
-                  </div>
-                </div>
-              </div>
-              <div className="mock-body">
-                <div className="mock-section-title">Monthly trend</div>
-                <div className="mock-chart-bars">
-                  {monthlyData.map((v, i) => (
-                    <div
-                      key={i}
-                      className="mock-bar"
-                      style={{ height: animatedBars ? `${(v / maxEpisodes) * 56 + 4}px` : '4px' }}
-                    />
-                  ))}
-                </div>
-
-                <div className="mock-section-title">Your top triggers</div>
-                <div className="mock-triggers" ref={chartRef}>
-                  {triggers.slice(0, 3).map((t, i) => (
-                    <div key={i} className="mock-trigger-row">
-                      <div className="mock-trigger-label">{t.label}</div>
-                      <div className="mock-trigger-bar-wrap">
-                        <div
-                          className="mock-trigger-bar-fill"
-                          style={{ width: animatedBars ? `${(t.value / t.max) * 100}%` : '0%' }}
-                        />
-                      </div>
-                      <div className="mock-trigger-count">{t.value}</div>
-                    </div>
-                  ))}
-                </div>
-
-                <div>
-                  <span className="mock-pill">🌡 Hot Temperature (17)</span>
-                  <span className="mock-pill">👥 Crowded (12)</span>
-                </div>
-              </div>
-            </div>
+            <ProductShowcase />
           </div>
         </div>
       </section>
@@ -1571,7 +1521,7 @@ const HidroAllyLanding = () => {
         <div className="analytics-inner">
           <div className="chart-visual">
             <div className="chart-title">Trend overview — 12 months</div>
-            <div className="chart-container">
+            <div className="chart-container" ref={chartRef}>
               <div className="chart-bars-full">
                 {monthlyData.map((v, i) => (
                   <div key={i} className="chart-bar-wrap">
