@@ -984,7 +984,15 @@ const LogEpisodeContent = () => {
             });
             const res = await aiCall;
             if (res && !res.error && res.data?.insights?.clinicalAnalysis) {
-              finalInsights = { ...insights, ...res.data.insights, source: 'ai' };
+              const ai = res.data.insights;
+              finalInsights = {
+                ...insights,
+                ...ai,
+                emotionalSupport: ai.emotionalSupport?.trim() || insights.emotionalSupport,
+                source: 'ai',
+              };
+            } else if (res?.error) {
+              console.warn('AI episode analysis returned error, using local clinical engine:', res.error);
             }
           } catch (aiErr) {
             console.warn('AI analysis unavailable, using offline engine:', aiErr);

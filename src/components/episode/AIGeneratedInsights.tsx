@@ -110,11 +110,13 @@ const AIGeneratedInsights: React.FC<AIInsightsProps> = ({ insights: rawInsights 
     );
   };
 
+  const empatheticOpener = insights.emotionalSupport?.trim() || insights.emotionalOpener?.trim() || '';
+
   const listify = (title: string, items: string[]) =>
     `${title}. ${items.map((item, i) => `${i + 1}. ${item}`).join(' ')}`;
 
   const fullText = [
-    insights.emotionalSupport,
+    empatheticOpener,
     `Clinical analysis. ${insights.clinicalAnalysis}`,
     listify('Immediate relief strategies', insights.immediateRelief),
     listify('Lifestyle modifications', insights.lifestyleModifications),
@@ -125,7 +127,7 @@ const AIGeneratedInsights: React.FC<AIInsightsProps> = ({ insights: rawInsights 
     const insightsText = `
 HIDROALLY AI-GENERATED INSIGHTS
 =================================
-
+${empatheticOpener ? `\nHIDROALLY HEARS YOU\n${empatheticOpener}\n` : ''}
 CLINICAL ANALYSIS
 ${insights.clinicalAnalysis}
 
@@ -177,8 +179,8 @@ Disclaimer: These insights are AI-generated for educational and tracking support
         const items = Array.isArray(content) ? content : [content];
         const rows: { marker: string; text: string }[] = Array.isArray(content)
           ? content.map((t, i) => ({ marker: `${i + 1}.`, text: cleanTextForPdf(t) }))
-          : String(content).split('\n').map(l => l.trim()).filter(Boolean).map(l =>
-              /^[•\-]\s+/.test(l) ? { marker: '-', text: cleanTextForPdf(l.replace(/^[•\-]\s+/, '')) } : { marker: '', text: cleanTextForPdf(l) });
+          : String(content).replace(/[ \t]+•[ \t]+/g, '\n• ').split('\n').map(l => l.trim()).filter(Boolean).map(l =>
+              /^[•-]\s+/.test(l) ? { marker: '-', text: cleanTextForPdf(l.replace(/^[•-]\s+/, '')) } : { marker: '', text: cleanTextForPdf(l) });
         rows.forEach(({ marker, text }) => {
           const indent = marker ? 7 : 0;
           const lines = doc.splitTextToSize(text, maxWidth - indent);
@@ -203,6 +205,7 @@ Disclaimer: These insights are AI-generated for educational and tracking support
       doc.text(disc, margin, y);
       y += disc.length * 4 + 10;
 
+      if (empatheticOpener) addSection('HidroAlly Hears You', empatheticOpener);
       addSection('Clinical Analysis', insights.clinicalAnalysis);
       addSection(insights.isDryDay ? 'Dry Day Guidance' : 'Immediate Relief Strategies', insights.immediateRelief);
       addSection(insights.isDryDay ? 'Environmental & Routine Replication' : 'Lifestyle Modifications', insights.lifestyleModifications);
@@ -218,7 +221,7 @@ Disclaimer: These insights are AI-generated for educational and tracking support
   return (
     <div className="episode-report space-y-6">
       {/* HidroAlly Hears You - Emotional Support Card */}
-      {insights.emotionalSupport && (
+      {empatheticOpener && (
         <Card className="report-support border-l-4 bg-card">
           <CardHeader>
             <div className="flex items-center gap-2">
@@ -228,7 +231,7 @@ Disclaimer: These insights are AI-generated for educational and tracking support
           </CardHeader>
           <CardContent>
             <p className="text-card-foreground leading-relaxed">
-              {insights.emotionalSupport}
+              {empatheticOpener}
             </p>
           </CardContent>
         </Card>
@@ -324,15 +327,14 @@ Disclaimer: These insights are AI-generated for educational and tracking support
         </CardHeader>
         <CardContent className="space-y-4">
           {insights.clinicalAnalysis.split(/\n{2,}/).map((para, pi) => {
-            const lines = para.split('\n');
-            const bullets = lines.filter(l => /^\s*[•\-]\s+/.test(l));
-            const head = lines.filter(l => !/^\s*[•\-]\s+/.test(l)).join(' ');
+            const { head, bullets } = parseClinicalBlock(para);
+            if (!head && bullets.length === 0) return null;
             return (
-              <div key={pi} className="space-y-2">
-                {head && <p className={cn('leading-relaxed report-text', bullets.length && 'font-semibold')}>{head}</p>}
+              <div key={pi} className="space-y-2.5">
+                {head && <p className={cn('leading-relaxed report-text', bullets.length > 0 && 'font-semibold report-label')}>{head}</p>}
                 {bullets.length > 0 && (
-                  <ul className="space-y-2">
-                    {bullets.map((l, li) => <BulletItem key={li} tone="green" text={l.replace(/^\s*[•\-]\s+/, '')} />)}
+                  <ul className="space-y-3 pl-0.5">
+                    {bullets.map((item, li) => <BulletItem key={li} tone="green" text={item} />)}
                   </ul>
                 )}
               </div>
@@ -448,10 +450,22 @@ Disclaimer: These insights are AI-generated for educational and tracking support
 
 export default AIGeneratedInsights;
 
+function parseClinicalBlock(para: string): { head: string; bullets: string[] } {
+  // Handle both proper newline-separated bullets and any legacy/AI inline "• " runs
+  const normalized = para.replace(/[ \t]+•[ \t]+/g, '\n• ');
+  const lines = normalized.split('\n').map(l => l.trim()).filter(Boolean);
+  const bullets = lines
+    .filter(l => /^[•-]\s+/.test(l))
+    .map(l => l.replace(/^[•-]\s+/, '').trim())
+    .filter(Boolean);
+  const head = lines.filter(l => !/^[•-]\s+/.test(l)).join(' ').trim();
+  return { head, bullets };
+}
+
 function groupRelief(items: string[]): { heading: string; items: string[] }[] {
   const groups: { heading: string; items: string[] }[] = [];
   for (const raw of items) {
-    const m = raw.match(/^\s*(For (?:your )?[^:]{1,40}):\s*(.+)$/is);
+    const m = raw.match(/^\s*(For (?:your )?[^:]{1,60}):\s*(.+)$/is);
     const heading = m ? m[1].trim().replace(/^for/i, 'For') + ':' : '';
     const text = m ? m[2].trim() : raw;
     const last = groups[groups.length - 1];

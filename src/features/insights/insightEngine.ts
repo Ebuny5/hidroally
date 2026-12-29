@@ -66,6 +66,7 @@ export interface InsightResult {
   disclaimer: string;
   // flat fields so existing UI code keeps working
   emotionalOpener: string;
+  emotionalSupport: string;
   clinicalAnalysis: string;
   immediateRelief: string[];
   lifestyleModifications: string[];
@@ -168,8 +169,10 @@ export function cleanTextPostProcessing(text: string): string {
   s = s.replace(/\bWhen it happens\b/gi, "When it happened");
   s = s.replace(/\bavoid stress\s*(?:it\s+)?lowers\b/gi, "avoid stress, as it lowers");
 
-  s = s.replace(/\s+/g, " ");
-  s = s.replace(/\s+([.,;:!?])/g, "$1");
+  s = s.replace(/[ \t]+/g, " ");
+  s = s.replace(/[ \t]*\n[ \t]*/g, "\n");
+  s = s.replace(/\n{3,}/g, "\n\n");
+  s = s.replace(/[ \t]+([.,;:!?])/g, "$1");
   s = s.replace(/,([^\s\d])/g, ", $1");
 
   return s.trim();
@@ -340,6 +343,52 @@ function pickRelief(areas: string[], tids: string[], s: Stats, st: InsightState)
   return items;
 }
 
+function buildNoteContext(notes = "") {
+  const note = notes.trim();
+  if (!note) return { note: "", obs: [] as string[], relief: [] as string[], lifestyle: [] as string[] };
+  const t = note.toLowerCase();
+  const obs: string[] = [];
+  const relief: string[] = [];
+  const lifestyle: string[] = [];
+  const hasRoomHeat = /\b(windows?|closed|shut|unventilated|ventilation|no air|stuffy|enclosed|trapped|room|indoors?|no breeze)\b/.test(t);
+  const hasHeat = /\b(hot|heat|warm|sun|sunny|humid|humidity|generator|no light|nepa|fan|ac|air ?con|power cut|blackout)\b/.test(t);
+  if (hasRoomHeat) {
+    obs.push("being in an enclosed or unventilated space (such as a room with closed windows), where trapped heat and still air prevent sweat from evaporating and keep the body overheating");
+    relief.push("Open windows or doors right away for cross-ventilation if it is safe to do so, or step briefly into a cooler, more open area so moving air can evaporate sweat from your skin.");
+    lifestyle.push("Room Ventilation: Before spending time in an enclosed room, crack open windows on opposite sides or set up a small fan to keep air circulating and stop heat from building up.");
+  }
+  if (hasHeat && !hasRoomHeat) {
+    obs.push("heat or poor cooling around you, which raises core temperature and sweat output");
+    relief.push("Sip cool water right away and move near airflow or shade so your core temperature can settle down.");
+  } else if (hasHeat && hasRoomHeat) {
+    obs.push("intense heat building up in that space, raising core temperature and driving stronger sweating");
+  }
+  if (/\b(night|sleep|slept|bed|woke)\b/.test(t)) obs.push("sweating around sleep or at night, which is worth flagging to a doctor because primary hyperhidrosis usually quiets down during sleep");
+  if (/\b(drip\w*|soak\w*|drench\w*|wet through|pour\w*)\b/.test(t)) obs.push("heavy, dripping sweat, which supports the severity you chose");
+  if (/\b(embarrass\w*|shame|avoid\w*|hide|cancel\w*|confiden\w*|cry|cried|sad)\b/.test(t)) obs.push("an emotional and social toll, which is a real part of this condition and something treatment aims to relieve");
+  if (/\b(meetings?|exams?|interviews?|presentations?|church|class|work|working|office|date)\b/.test(t)) obs.push("a social or performance setting, where anticipation can switch on nerve-driven sweating");
+  if (/\b(fever|weight loss|palpitat\w*|heart|dizz\w*|faint\w*|tremor|shak\w*)\b/.test(t)) obs.push("body symptoms beyond sweating, which a doctor should check to rule out an underlying cause");
+  if (/\b(pills?|tablets?|drugs?|medic\w*|dose|amlodipine|insulin|antidepress\w*)\b/.test(t)) obs.push("a medicine connection, worth tracking against the time you take each dose");
+  if (/\b(coffee|pepper|spicy|alcohol|beer|tea|meal|ate|food)\b/.test(t)) obs.push("a food or drink link, which can stimulate sweat glands within minutes");
+  return { note, obs, relief, lifestyle };
+}
+
+function buildEmpatheticSupport(userName: string | undefined, cur: NEp, notes: string): string {
+  const firstName = userName?.trim().split(/\s+/)[0] || "";
+  const who = firstName ? `I hear you, ${firstName}` : "I hear you";
+  const areaLabel = cur.areas.length ? your(cur.areas) : "your skin";
+  const intensity = cur.hdss >= 4
+    ? "how overwhelming and exhausting"
+    : cur.hdss === 3
+      ? "how frustrating and disruptive"
+      : "how uncomfortable";
+  const noteCtx = buildNoteContext(notes);
+  const noteSnippet = noteCtx.note
+    ? ` Thank you for sharing what was happening in your notes as well — I have factored that directly into your analysis and relief steps below.`
+    : "";
+  return `${who}, and I see ${intensity} this HDSS ${cur.hdss} episode affecting ${areaLabel} must have been. Taking the time to log it matters, and you don't have to figure this out alone.${noteSnippet}`;
+}
+
 function pickLifestyle(tids: string[], s: Stats, st: InsightState): LifestyleItem[] {
   const items: LifestyleItem[] = []; const n = s.n;
   let known = tids.filter(t => TRIGGER_INDEX[t]); const unknown = tids.filter(t => !TRIGGER_INDEX[t]);
@@ -424,20 +473,10 @@ function buildClinical(cur: NEp, s: Stats, _a: Assessment, _st: InsightState, no
   if (unknown.length) paras.push(`You also noted ${join(unknown.map(t => t.replace(/_/g, " ")))}. These are now part of your personal trigger profile, and HidroAlly will watch how often they line up with your flare-ups.`);
   const meds = known.filter(t => ["blood_pressure_meds", "insulin_diabetes_meds", "new_medication", "supplements_herbal"].includes(t));
   if (meds.length) paras.push(`Medication note: some medicines can raise sweating as a side effect (this is called drug-induced or secondary sweating). Because you linked this episode to ${join(meds.map(t => TRIGGER_INDEX[t].label.toLowerCase()))}, write down when you take it and when sweating starts. Never stop or change a prescribed medicine on your own; share this pattern with the doctor who prescribed it, as dose timing or an alternative may help.`);
-  const note = notes.trim();
-  if (note) {
-    const t = note.toLowerCase();
-    const obs: string[] = [];
-    if (/\b(night|sleep|slept|bed|woke)\b/.test(t)) obs.push("sweating around sleep or at night, which is worth flagging to a doctor because primary hyperhidrosis usually quiets down during sleep");
-    if (/\b(drip\w*|soak\w*|drench\w*|wet through|pour\w*)\b/.test(t)) obs.push("heavy, dripping sweat, which supports the severity you chose");
-    if (/\b(embarrass\w*|shame|avoid\w*|hide|cancel\w*|confiden\w*|cry|cried|sad)\b/.test(t)) obs.push("an emotional and social toll, which is a real part of this condition and something treatment aims to relieve");
-    if (/\b(meetings?|exams?|interviews?|presentations?|church|class|work|working|office|date)\b/.test(t)) obs.push("a social or performance setting, where anticipation can switch on nerve-driven sweating");
-    if (/\b(hot|heat|sun|sunny|humid|humidity|generator|no light|nepa|fan)\b/.test(t)) obs.push("heat or poor cooling around you, which raises core temperature and sweat output");
-    if (/\b(fever|weight loss|palpitat\w*|heart|dizz\w*|faint\w*|tremor|shak\w*)\b/.test(t)) obs.push("body symptoms beyond sweating, which a doctor should check to rule out an underlying cause");
-    if (/\b(pills?|tablets?|drugs?|medic\w*|dose|amlodipine|insulin|antidepress\w*)\b/.test(t)) obs.push("a medicine connection, worth tracking against the time you take each dose");
-    if (/\b(coffee|pepper|spicy|alcohol|beer|tea|meal|ate|food)\b/.test(t)) obs.push("a food or drink link, which can stimulate sweat glands within minutes");
-    const quote = note.length > 160 ? note.slice(0, 157).trim() + "..." : note;
-    paras.push(`From your notes ("${quote}"): ${obs.length ? "I picked up " + semi(obs) + "." : "this extra context has been saved with your episode and will sharpen future pattern readings as you keep writing notes."}`);
+  const noteCtx = buildNoteContext(notes);
+  if (noteCtx.note) {
+    const quote = noteCtx.note.length > 220 ? noteCtx.note.slice(0, 217).trim() + "..." : noteCtx.note;
+    paras.push(`From your notes ("${quote}"): ${noteCtx.obs.length ? "I noticed " + semi(noteCtx.obs) + ". This real-world context is a key part of what may have driven this episode and is reflected in your relief steps below." : "this extra context has been saved with your episode and will sharpen future pattern readings as you keep writing notes."}`);
   }
 
   const dominantZones = mostCommon(s.areaC).slice(0, 2).map(([x]) => x);
@@ -516,7 +555,10 @@ function buildDryDay(input: EpisodeInput, st: InsightState): InsightResult {
   const { analysis, relief, life } = buildDryDayGuidance(input.notes, input.dryDayFactors);
   const care = "A dry entry records your reported symptoms; it does not rule out medical concerns. Keep logging dry periods alongside sweating episodes and discuss persistent or changing symptoms with your clinician.";
   const footer = { text: "Want a deeper look at your progress? Continue the conversation in the HidroAlly chat.", button: "Continue in HidroAlly Chat" };
-  const greeting = input.userName ? `Hi ${input.userName}` : "Hi there";
+  const firstName = input.userName?.trim().split(/\s+/)[0] || "";
+  const support = firstName
+    ? `I hear you, ${firstName}, and I'm glad to see you logging a dry day. Every calm entry helps clarify what keeps you more comfortable.`
+    : "I hear you, and I'm glad to see you logging a dry day. Every calm entry helps clarify what keeps you more comfortable.";
   return {
     stage: 3, entries: sorted.length, lean: "n/a", readingConfidence: "none",
     sections: {
@@ -527,7 +569,8 @@ function buildDryDay(input: EpisodeInput, st: InsightState): InsightResult {
       care: { title: "HidroAlly Care & Specialist Scheduling", paragraphs: [care] },
     },
     footer, disclaimer: DISCLAIMER,
-    emotionalOpener: `${greeting}, great job tracking an asymptomatic day! Here is your maintenance guidance.`,
+    emotionalOpener: support,
+    emotionalSupport: support,
     clinicalAnalysis: analysis, immediateRelief: relief, lifestyleModifications: life, patternTracker: [],
     medicalAttention: care, cta: footer.text, isDryDay: true,
     dryDayMetrics: { currentStreak: streak, dryDaysLast7: dry7, monthlyDryTotal: dry30, header }, newState: st,
@@ -555,8 +598,18 @@ export function generateEpisodeInsights(input: EpisodeInput, state?: InsightStat
   const confidence: InsightResult["readingConfidence"] =
     s.n < 4 ? "none" : s.n >= 15 && spanDays >= 14 ? "strong" : s.n >= 8 && spanDays >= 14 ? "moderate" : "early";
   let clinical = buildClinical(current, s, a, st, input.notes || "", input.triggers || []);
+  const noteCtx = buildNoteContext(input.notes || "");
   let relief = pickRelief(current.areas.length ? current.areas : ["entire body"], current.tids, s, st);
+  noteCtx.relief.forEach((txt, i) => {
+    relief.push({ id: `note:${i}`, area: "your environment (from your notes)", because: "Based on what you wrote in your notes", text: txt });
+  });
   let life = pickLifestyle(current.tids, s, st);
+  noteCtx.lifestyle.forEach((entry, i) => {
+    const colonIdx = entry.indexOf(":");
+    const triggerTitle = colonIdx > 0 ? entry.slice(0, colonIdx).trim() : "From Your Notes";
+    const bodyText = colonIdx > 0 ? entry.slice(colonIdx + 1).trim() : entry;
+    life.push({ id: `noteL:${i}`, trigger: triggerTitle, text: bodyText, stat: null });
+  });
   let tracker = buildTracker(s, st, dryDays);
   let care = buildCare(current, s, a, clusters, st);
 
@@ -570,7 +623,7 @@ export function generateEpisodeInsights(input: EpisodeInput, state?: InsightStat
     intro = "A lifestyle modification is a small change in your routine that makes a trigger less likely to set off sweating. Each one below is matched to a trigger you logged.";
     st.seenLifestyleDef = true;
   }
-  const greeting = input.userName ? `Hi ${input.userName}` : "Hi there";
+  const support = buildEmpatheticSupport(input.userName, current, input.notes || "");
   const footer = { text: "Want a deeper look at this episode? Continue the conversation in the HidroAlly chat.", button: "Continue in HidroAlly Chat" };
   return {
     stage: s.n === 1 ? 1 : s.n <= 3 ? 2 : 3, entries: s.n, lean: a.lean, readingConfidence: confidence,
@@ -582,9 +635,10 @@ export function generateEpisodeInsights(input: EpisodeInput, state?: InsightStat
       care: { title: "HidroAlly Care & Specialist Guidance", paragraphs: care },
     },
     footer, disclaimer: DISCLAIMER,
-    emotionalOpener: `${greeting}, your personal HidroAlly Clinical Companion. Here is your analysis for this logged episode.`,
+    emotionalOpener: support,
+    emotionalSupport: support,
     clinicalAnalysis: clinical.join("\n\n"),
-    immediateRelief: relief.map(r => `For your ${r.area}: ${r.text}`),
+    immediateRelief: relief.map(r => r.area.startsWith("your ") ? `For ${r.area}: ${r.text}` : `For your ${r.area}: ${r.text}`),
     lifestyleModifications: life.map(l => `${l.trigger}: ${l.text}${l.stat ? " " + l.stat : ""}`),
     patternTracker: [], medicalAttention: care.join("\n\n"), cta: footer.text, newState: st,
   };
