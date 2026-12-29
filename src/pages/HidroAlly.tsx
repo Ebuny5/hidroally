@@ -3,8 +3,19 @@ import { useSearchParams, useNavigate } from 'react-router-dom';
 import PageTransition from '@/components/layout/PageTransition';
 import { Sparkles, Loader2, Copy, Check, Mic, MicOff,
   Trash2, Volume2, VolumeX, ChevronLeft,
-  Zap, PenSquare, History, ImagePlus, X,
+  Zap, PenSquare, History, Plus, X,
   Square, PanelLeft, AudioLines, ArrowUp, MessageSquare } from 'lucide-react';
+import {
+  AttachmentSheet,
+  DocumentAttachmentChip,
+  ALLOWED_DOC_MIMES,
+  ALLOWED_IMAGE_MIMES,
+  MAX_ATTACHMENT_BYTES,
+  isImageMime,
+  isWordDocument,
+  resolveAttachmentMime,
+  type PendingAttachment,
+} from '@/components/chat/AttachmentSheet';
 import { useAuth } from '@/contexts/AuthContext';
 import { toast } from 'sonner';
 import { supabase } from '@/integrations/supabase/client';
@@ -28,6 +39,9 @@ interface Message {
   content: string;
   isReport?: boolean;
   imageUrl?: string;
+  attachmentName?: string;
+  attachmentMime?: string;
+  attachmentSize?: number;
 }
 
 interface Conversation {
@@ -233,11 +247,22 @@ const MessageBubble = ({
       <div className="flex justify-end">
         <div className="max-w-[82%] sm:max-w-[70%] space-y-2">
           {message.imageUrl && (
-            <img
-              src={message.imageUrl}
-              alt="Attached"
-              className="rounded-2xl max-h-60 w-auto ml-auto block border border-white/15"
-            />
+            isImageMime(message.attachmentMime, message.imageUrl) ? (
+              <img
+                src={message.imageUrl}
+                alt={message.attachmentName || 'Attached image'}
+                className="rounded-2xl max-h-60 w-auto ml-auto block border border-white/15"
+              />
+            ) : (
+              <div className="flex justify-end">
+                <DocumentAttachmentChip
+                  name={message.attachmentName}
+                  mime={message.attachmentMime}
+                  size={message.attachmentSize}
+                  compact
+                />
+              </div>
+            )
           )}
           {message.content && (
             <div
@@ -409,7 +434,8 @@ const HidroAlly = () => {
   const [messages, setMessages]           = useState<Message[]>([]);
   const [input, setInput]                 = useState('');
   const [searchParams]                    = useSearchParams();
-  const [pendingImage, setPendingImage]   = useState<string | null>(null);
+  const [pendingAttachment, setPendingAttachment] = useState<PendingAttachment | null>(null);
+  const [attachMenuOpen, setAttachMenuOpen] = useState(false);
   const [isLoading, setIsLoading]         = useState(false);
   const [copiedIndex, setCopiedIndex]     = useState<number | null>(null);
   const { isListening, toggleListening } = useHidroAllyDictation({
@@ -433,7 +459,9 @@ const HidroAlly = () => {
   // ── Refs ──────────────────────────────────────────────────────────────────
   const messagesEndRef   = useRef<HTMLDivElement>(null);
   const textareaRef      = useRef<HTMLTextAreaElement>(null);
-  const imageInputRef    = useRef<HTMLInputElement>(null);
+  const cameraInputRef   = useRef<HTMLInputElement>(null);
+  const photoInputRef    = useRef<HTMLInputElement>(null);
+  const fileInputRef     = useRef<HTMLInputElement>(null);
   const abortRef         = useRef<AbortController | null>(null);
   const mediaRecorderRef = useRef<MediaRecorder | null>(null);
   const audioChunksRef   = useRef<Blob[]>([]);
@@ -988,43 +1016,66 @@ const HidroAlly = () => {
     toast.success('Conversation deleted');
   };
 
-  const handleImageAttach = (e: React.ChangeEvent<HTMLInputElement>) => {
+  const handleAttachmentSelect = (e: React.ChangeEvent<HTMLInputElement>) => {
     const file = e.target.files?.[0];
+    e.target.value = '';
     if (!file) return;
     if (getImageUsageToday() >= DAILY_IMAGE_LIMIT) {
-      toast.error(`Daily picture upload limit reached (${DAILY_IMAGE_LIMIT} per day during closed testing).`);
-      e.target.value = '';
+      toast.error(`Daily attachment limit reached (${DAILY_IMAGE_LIMIT} per day during closed testing).`);
       return;
     }
-    if (!file.type.startsWith('image/') && file.type !== 'application/pdf') {
-      toast.error('Please attach an image or PDF document');
+    if (isWordDocument(file)) {
+      toast.error('Word files (.doc/.docx) are not supported directly yet — please save as PDF or TXT and upload it.');
+      return;
+    }
+    if (file.size > MAX_ATTACHMENT_BYTES) {
+      toast.error('File is too large. Please upload a file under 15 MB.');
+      return;
+    }
+    const mimeType = resolveAttachmentMime(file);
+    const isImg = ALLOWED_IMAGE_MIMES.includes(mimeType);
+    const isDoc = ALLOWED_DOC_MIMES.includes(mimeType);
+    if (!isImg && !isDoc) {
+      toast.error('Please attach a photo, PDF, TXT, CSV, MD, or JSON file.');
       return;
     }
     const reader = new FileReader();
     reader.onload = () => {
-      setPendingImage(reader.result as string);
-      toast.success('Image attached — add a message or send to analyse');
+      const dataUrl = reader.result as string;
+      setPendingAttachment({
+        dataUrl,
+        mimeType,
+        name: file.name,
+        size: file.size,
+        kind: isImg ? 'image' : 'file',
+      });
+      toast.success(
+        isImg
+          ? 'Photo attached — add a message or send to analyse'
+          : `${file.name} attached — add a question or send to analyse`
+      );
     };
+    reader.onerror = () => toast.error('Could not read that file. Please try again.');
     reader.readAsDataURL(file);
-    e.target.value = '';
   };
 
   // ── Main send handler ──────────────────────────────────────────────────────
   const handleSend = async (overrideInput?: string, autoSpeak?: boolean) => {
     const text = (typeof overrideInput === 'string' ? overrideInput : input).trim();
-    if (!text && !pendingImage) return;
+    if (!text && !pendingAttachment) return;
     if (isLoading) return;
 
     trackAction("hidroally_chat_uses");
 
-    const capturedImage = pendingImage;
-    if (capturedImage && getImageUsageToday() >= DAILY_IMAGE_LIMIT) {
-      toast.error(`Daily picture upload limit reached (${DAILY_IMAGE_LIMIT} per day during closed testing).`);
+    const capturedAttachment = pendingAttachment;
+    if (capturedAttachment && getImageUsageToday() >= DAILY_IMAGE_LIMIT) {
+      toast.error(`Daily attachment limit reached (${DAILY_IMAGE_LIMIT} per day during closed testing).`);
       return;
     }
     setInput('');
     setShowSuggestions(false);
-    setPendingImage(null);
+    setPendingAttachment(null);
+    setAttachMenuOpen(false);
 
     // Message limit check
     const userMsgCount = messages.filter(m => m.role === 'user').length;
@@ -1036,10 +1087,18 @@ const HidroAlly = () => {
       return;
     }
 
+    const defaultPrompt = capturedAttachment
+      ? capturedAttachment.kind === 'image'
+        ? 'Please analyse this image.'
+        : `Please analyse this document (${capturedAttachment.name}).`
+      : '';
     const userMessage: Message = {
       role: 'user',
-      content: text || (capturedImage ? 'Please analyse this image.' : ''),
-      imageUrl: capturedImage || undefined,
+      content: text || defaultPrompt,
+      imageUrl: capturedAttachment?.dataUrl || undefined,
+      attachmentName: capturedAttachment?.name || undefined,
+      attachmentMime: capturedAttachment?.mimeType || undefined,
+      attachmentSize: capturedAttachment?.size || undefined,
     };
     setMessages(prev => [...prev, userMessage]);
     setIsLoading(true);
@@ -1070,7 +1129,7 @@ const HidroAlly = () => {
         .map(m => ({ role: m.role, content: m.content }));
 
       // Determine if attachment is carried over from earlier in conversation
-      const attachmentCarriedOver = capturedImage
+      const attachmentCarriedOver = capturedAttachment
         ? messages.some(m => m.imageUrl)
         : false;
 
@@ -1088,8 +1147,9 @@ const HidroAlly = () => {
           edaReading,
           climateSnapshot,
           userName,
-          imageBase64: capturedImage || undefined,
-          attachmentMime: capturedImage?.startsWith('data:') ? capturedImage.split(';')[0].split(':')[1] : undefined,
+          imageBase64: capturedAttachment?.dataUrl || undefined,
+          attachmentMime: capturedAttachment?.mimeType || undefined,
+          attachmentName: capturedAttachment?.name || undefined,
           attachmentCarriedOver,
         }),
         signal: abortRef.current?.signal,
@@ -1102,7 +1162,7 @@ const HidroAlly = () => {
         return;
       }
 
-      if (capturedImage) {
+      if (capturedAttachment) {
         incrementImageUsage();
       }
 
@@ -1382,69 +1442,116 @@ const HidroAlly = () => {
                 </div>
               )}
 
-              {/* Pending image preview */}
-              {pendingImage && (
-                <div className="relative inline-block">
-                  <img
-                    src={pendingImage}
-                    alt="Pending"
-                    className="h-16 w-auto rounded-2xl object-cover border border-white/20"
+              {/* Pending attachment preview */}
+              {pendingAttachment && (
+                pendingAttachment.kind === 'image' ? (
+                  <div className="relative inline-block">
+                    <img
+                      src={pendingAttachment.dataUrl}
+                      alt={pendingAttachment.name || 'Pending attachment'}
+                      className="h-16 w-16 rounded-2xl object-cover border border-white/20"
+                    />
+                    <button
+                      type="button"
+                      onClick={() => setPendingAttachment(null)}
+                      aria-label="Remove attachment"
+                      className="absolute -top-1.5 -right-1.5 w-5 h-5 rounded-full bg-rose-500 flex items-center justify-center shadow"
+                    >
+                      <X className="h-3 w-3 text-white" />
+                    </button>
+                  </div>
+                ) : (
+                  <DocumentAttachmentChip
+                    name={pendingAttachment.name}
+                    mime={pendingAttachment.mimeType}
+                    size={pendingAttachment.size}
+                    onRemove={() => setPendingAttachment(null)}
                   />
-                  <button
-                    onClick={() => setPendingImage(null)}
-                    aria-label="Remove attachment"
-                    className="absolute -top-1.5 -right-1.5 w-5 h-5 rounded-full bg-rose-500 flex items-center justify-center shadow"
-                  >
-                    <X className="h-3 w-3 text-white" />
-                  </button>
-                </div>
+                )
               )}
 
               {/* Sleek Gemini/ChatGPT Rounded Composer Pill */}
-              <div
-                className={`flex items-end gap-1.5 sm:gap-2 p-2 rounded-[26px] bg-white/[0.06] border transition-colors backdrop-blur-xl shadow-xl shadow-black/25 ${
-                  isListening ? 'border-teal-400/60' : 'border-white/[0.12] focus-within:border-white/[0.24]'
-                }`}
-              >
-                {/* Attach image / PDF */}
-                <button
-                  onClick={() => imageInputRef.current?.click()}
-                  className="shrink-0 w-10 h-10 rounded-full flex items-center justify-center text-slate-400 hover:text-white hover:bg-white/10 transition-colors"
-                  title="Attach image or PDF"
-                  aria-label="Attach image or PDF"
-                >
-                  <ImagePlus className="h-5 w-5" />
-                </button>
-                <input ref={imageInputRef} type="file" accept="image/*,application/pdf" className="hidden" onChange={handleImageAttach} />
+              <div className="relative">
+                <AttachmentSheet
+                  open={attachMenuOpen}
+                  onClose={() => setAttachMenuOpen(false)}
+                  onPickCamera={() => cameraInputRef.current?.click()}
+                  onPickPhotos={() => photoInputRef.current?.click()}
+                  onPickFiles={() => fileInputRef.current?.click()}
+                />
 
-                {/* Text input */}
-                <div className="flex-1 min-w-0 relative">
-                  {isListening && (
-                    <div className="flex items-center gap-1.5 px-1 pb-1">
-                      <div className="flex gap-0.5 items-end h-3">
-                        {[1,2,3,4,5].map(i => (
-                          <div key={i} className={`w-0.5 bg-teal-400 rounded-full wave-bar-${i}`} />
-                        ))}
-                      </div>
-                      <span className="text-[11px] text-teal-300 font-semibold">Listening...</span>
-                    </div>
-                  )}
-                  <textarea
-                    ref={textareaRef}
-                    value={input}
-                    onChange={e => setInput(e.target.value)}
-                    onKeyDown={e => {
-                      if (e.key === 'Enter' && !e.shiftKey) {
-                        e.preventDefault();
-                        handleSend();
-                      }
-                    }}
-                    placeholder={isListening ? 'Speak now — words appear here...' : 'Ask HidroAlly anything...'}
-                    rows={1}
-                    className="w-full resize-none bg-transparent px-1.5 py-2.5 text-[14.5px] text-white placeholder-slate-400 outline-none"
-                    style={{ maxHeight: '140px', lineHeight: '1.45' }}
+                <div
+                  className={`relative z-30 flex items-end gap-1.5 sm:gap-2 p-2 rounded-[26px] bg-white/[0.06] border transition-colors backdrop-blur-xl shadow-xl shadow-black/25 ${
+                    isListening ? 'border-teal-400/60' : attachMenuOpen ? 'border-white/[0.24]' : 'border-white/[0.12] focus-within:border-white/[0.24]'
+                  }`}
+                >
+                  {/* Gemini-style + attachment menu trigger */}
+                  <button
+                    type="button"
+                    onClick={() => setAttachMenuOpen(prev => !prev)}
+                    className={`shrink-0 w-10 h-10 rounded-full flex items-center justify-center transition-all ${
+                      attachMenuOpen
+                        ? 'bg-white/15 text-white rotate-45'
+                        : 'text-slate-300 hover:text-white hover:bg-white/10'
+                    }`}
+                    title="Add attachment"
+                    aria-label="Add attachment"
+                    aria-expanded={attachMenuOpen}
+                    aria-haspopup="dialog"
+                  >
+                    <Plus className="h-5 w-5" />
+                  </button>
+                  <input
+                    ref={cameraInputRef}
+                    type="file"
+                    accept="image/*"
+                    capture="environment"
+                    className="hidden"
+                    onChange={handleAttachmentSelect}
                   />
-                </div>
+                  <input
+                    ref={photoInputRef}
+                    type="file"
+                    accept="image/*"
+                    className="hidden"
+                    onChange={handleAttachmentSelect}
+                  />
+                  <input
+                    ref={fileInputRef}
+                    type="file"
+                    accept=".pdf,.txt,.csv,.md,.markdown,.json,.xml,.html,.rtf,application/pdf,text/plain,text/csv,text/markdown,application/json,text/rtf"
+                    className="hidden"
+                    onChange={handleAttachmentSelect}
+                  />
+
+                  {/* Text input */}
+                  <div className="flex-1 min-w-0 relative">
+                    {isListening && (
+                      <div className="flex items-center gap-1.5 px-1 pb-1">
+                        <div className="flex gap-0.5 items-end h-3">
+                          {[1,2,3,4,5].map(i => (
+                            <div key={i} className={`w-0.5 bg-teal-400 rounded-full wave-bar-${i}`} />
+                          ))}
+                        </div>
+                        <span className="text-[11px] text-teal-300 font-semibold">Listening...</span>
+                      </div>
+                    )}
+                    <textarea
+                      ref={textareaRef}
+                      value={input}
+                      onChange={e => setInput(e.target.value)}
+                      onKeyDown={e => {
+                        if (e.key === 'Enter' && !e.shiftKey) {
+                          e.preventDefault();
+                          handleSend();
+                        }
+                      }}
+                      placeholder={isListening ? 'Speak now...' : 'Ask HidroAlly'}
+                      rows={1}
+                      className="w-full resize-none bg-transparent px-1.5 py-2.5 text-[14.5px] text-white placeholder-slate-400 placeholder:truncate outline-none"
+                      style={{ maxHeight: '140px', lineHeight: '1.4' }}
+                    />
+                  </div>
 
                 {/* Dictation Mic */}
                 <button
@@ -1484,12 +1591,12 @@ const HidroAlly = () => {
                 {/* Send / Stop */}
                 <button
                   onClick={isLoading ? handleStop : () => handleSend()}
-                  disabled={!isLoading && !input.trim() && !pendingImage}
+                  disabled={!isLoading && !input.trim() && !pendingAttachment}
                   aria-label={isLoading ? 'Stop generating' : 'Send message'}
                   className={`shrink-0 w-10 h-10 rounded-full flex items-center justify-center transition-all disabled:opacity-35 ${
                     isLoading
                       ? 'bg-rose-500/25 text-rose-300 hover:bg-rose-500/35'
-                      : input.trim() || pendingImage
+                      : input.trim() || pendingAttachment
                       ? 'bg-white text-slate-950 hover:bg-slate-100 shadow-md'
                       : 'bg-white/10 text-slate-400'
                   }`}
@@ -1498,6 +1605,7 @@ const HidroAlly = () => {
                     ? <Square className="h-4 w-4 fill-current" />
                     : <ArrowUp className="h-5 w-5 stroke-[2.2]" />}
                 </button>
+                </div>
               </div>
 
 

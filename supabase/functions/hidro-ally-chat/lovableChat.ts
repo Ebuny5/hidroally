@@ -4,7 +4,25 @@ export type ChatMessage = { role: 'user' | 'assistant'; content: string };
 type GeminiPart = { text: string } | { inline_data: { mime_type: string; data: string } };
 export type ChatInput = { role: 'user' | 'model'; parts: GeminiPart[] };
 
-export function buildInput(messages: ChatMessage[], attachment?: string, mime?: string, carriedOver = false): ChatInput[] {
+function decodeBase64Text(rawBase64: string): string {
+  const binary = atob(rawBase64);
+  const bytes = new Uint8Array(binary.length);
+  for (let i = 0; i < binary.length; i++) bytes[i] = binary.charCodeAt(i);
+  return new TextDecoder('utf-8', { fatal: false }).decode(bytes);
+}
+
+const TEXT_DOC_MIMES = new Set([
+  'text/plain', 'text/csv', 'text/markdown', 'text/html', 'text/xml',
+  'application/xml', 'application/json', 'text/rtf', 'application/rtf',
+]);
+
+export function buildInput(
+  messages: ChatMessage[],
+  attachment?: string,
+  mime?: string,
+  carriedOver = false,
+  attachmentName?: string,
+): ChatInput[] {
   return messages.map((message, index) => {
     const text = message.content || 'Please read the attachment.';
     const role: 'user' | 'model' = message.role === 'assistant' ? 'model' : 'user';
@@ -12,9 +30,26 @@ export function buildInput(messages: ChatMessage[], attachment?: string, mime?: 
       return { role, parts: [{ text }] };
     }
     const detected = attachment.startsWith('data:') ? attachment.split(';')[0].slice(5) : undefined;
-    const type = mime || detected || 'image/jpeg';
+    const type = (mime || detected || 'image/jpeg').toLowerCase();
     const rawBase64 = attachment.includes(',') ? attachment.split(',')[1] : attachment;
-    const promptText = (carriedOver ? 'The attachment was shared earlier in this conversation. Refer to its contents.\n' : '') + text;
+    const prefix = carriedOver ? 'The attachment was shared earlier in this conversation. Refer to its contents.\n' : '';
+
+    if (TEXT_DOC_MIMES.has(type)) {
+      try {
+        const docText = decodeBase64Text(rawBase64).slice(0, 120000);
+        const label = attachmentName || 'uploaded document';
+        return {
+          role: 'user',
+          parts: [{
+            text: `${prefix}${text}\n\n--- Attached document: ${label} (${type}) ---\n${docText}\n--- End of document ---`,
+          }],
+        };
+      } catch {
+        // Fall through to inline_data if decoding ever fails.
+      }
+    }
+
+    const promptText = prefix + (attachmentName && type === 'application/pdf' ? `[Attached PDF: ${attachmentName}]\n` : '') + text;
     return {
       role: 'user',
       parts: [

@@ -5,16 +5,15 @@ import { Play, X } from "lucide-react";
 import { Capacitor } from "@capacitor/core";
 import { entryDecision, isReturningDevice } from "@/utils/entryRoute";
 import { ProductShowcase } from "@/components/landing/ProductShowcase";
+import { AnalyticsShowcase } from "@/components/landing/AnalyticsShowcase";
 
 
 const HidroAllyLanding = () => {
   const navigate = useNavigate();
   const { user, loading, mfaRequired, mfaChecking } = useAuth();
   const [scrolled, setScrolled] = useState(false);
-  const [animatedBars, setAnimatedBars] = useState(false);
   const [typewriterText, setTypewriterText] = useState("");
   const [demoOpen, setDemoOpen] = useState(false);
-  const chartRef = useRef(null);
 
   
   // For feature card scroll animations
@@ -43,15 +42,6 @@ const HidroAllyLanding = () => {
     const handleScroll = () => setScrolled(window.scrollY > 20);
     window.addEventListener("scroll", handleScroll);
     return () => window.removeEventListener("scroll", handleScroll);
-  }, []);
-
-  useEffect(() => {
-    const observer = new IntersectionObserver(
-      ([entry]) => { if (entry.isIntersecting) setAnimatedBars(true); },
-      { threshold: 0.3 }
-    );
-    if (chartRef.current) observer.observe(chartRef.current);
-    return () => observer.disconnect();
   }, []);
 
   // Typewriter effect for "365 million people live with hyperhidrosis worldwide"
@@ -102,18 +92,6 @@ const HidroAllyLanding = () => {
       observers.forEach(obs => obs?.disconnect());
     };
   }, []);
-
-  const triggers = [
-    { label: "Hot Temperature", value: 17, max: 20, color: "#a78bfa" },
-    { label: "Crowded Spaces", value: 12, max: 20, color: "#818cf8" },
-    { label: "Bright Lights", value: 9, max: 20, color: "#c084fc" },
-    { label: "Anger", value: 7, max: 20, color: "#e879f9" },
-    { label: "Nervousness", value: 7, max: 20, color: "#f0abfc" },
-  ];
-
-  const monthlyData = [3, 5, 4, 8, 6, 9, 7, 4, 3, 5, 2, 1];
-  const months = ["J","F","M","A","M","J","J","A","S","O","N","D"];
-  const maxEpisodes = Math.max(...monthlyData);
 
   const features = [
     {
@@ -1438,7 +1416,7 @@ const HidroAllyLanding = () => {
               <span className="title-line-2">hyperhidrosis</span>
             </h1>
             <p className="hero-subtitle">
-              The smart hyperhidrosis tracker. Log episodes, discover sweating triggers, and get AI-powered answers.
+              The smart hyperhidrosis tracker. Log episodes, discover sweating triggers, and let HidroAlly unravel them.
             </p>
             <div className="hero-ctas">
               <a href="/register" className="btn-primary-lg">Start for free</a>
@@ -1518,73 +1496,7 @@ const HidroAllyLanding = () => {
 
       {/* ANALYTICS SHOWCASE */}
       <section className="section-analytics">
-        <div className="analytics-inner">
-          <div className="chart-visual">
-            <div className="chart-title">Trend overview — 12 months</div>
-            <div className="chart-container" ref={chartRef}>
-              <div className="chart-bars-full">
-                {monthlyData.map((v, i) => (
-                  <div key={i} className="chart-bar-wrap">
-                    <div
-                      className="chart-bar-full"
-                      style={{ height: animatedBars ? `${(v / maxEpisodes) * 108 + 4}px` : '4px' }}
-                    />
-                    <div className="chart-month">{months[i]}</div>
-                  </div>
-                ))}
-              </div>
-              <div className="chart-legend">
-                <div className="legend-item">
-                  <div className="legend-dot" style={{ background: '#a78bfa' }} />
-                  Episode count
-                </div>
-                <div className="legend-item">
-                  <div className="legend-dot" style={{ background: '#e879f9', borderRadius: 0, width: 14, height: 2, marginTop: 3 }} />
-                  HDSS severity (1–4)
-                </div>
-              </div>
-            </div>
-
-            <div style={{ marginTop: 14 }}>
-              {triggers.map((t, i) => (
-                <div key={i} className="mock-trigger-row" style={{ marginBottom: 8 }}>
-                  <div style={{ width: 120, fontSize: 12, color: '#9ca3af' }}>{t.label}</div>
-                  <div style={{ flex: 1, height: 8, background: 'rgba(255,255,255,0.05)', borderRadius: 4, overflow: 'hidden' }}>
-                    <div style={{
-                      height: '100%',
-                      borderRadius: 4,
-                      background: `linear-gradient(90deg, #7c3aed, ${t.color})`,
-                      width: animatedBars ? `${(t.value / 20) * 100}%` : '0%',
-                      transition: `width ${1 + i * 0.15}s cubic-bezier(0.4,0,0.2,1)`,
-                    }} />
-                  </div>
-                  <div style={{ width: 24, textAlign: 'right', fontSize: 12, color: '#c4b5fd', fontWeight: 600 }}>{t.value}</div>
-                </div>
-              ))}
-            </div>
-          </div>
-
-          <div className="analytics-text">
-            <div className="big-stat">32</div>
-            <div className="big-stat-label">episodes tracked this year</div>
-            <div className="stat-row">
-              <div className="stat-item">
-                <div className="stat-val">20</div>
-                <div className="stat-key">Unique triggers<br />identified</div>
-              </div>
-              <div className="stat-item">
-                <div className="stat-val">↓ 4</div>
-                <div className="stat-key">Fewer episodes<br />this month</div>
-              </div>
-            </div>
-            <p style={{ fontSize: 15, color: '#6b7280', lineHeight: 1.65, marginBottom: 28 }}>
-              Your data builds a personal picture over time. Patterns that were invisible become clear — giving you and your doctor the full story.
-            </p>
-            <a href="/register" className="btn-primary-lg" style={{ fontSize: 14, padding: '12px 28px' }}>
-              Start tracking
-            </a>
-          </div>
-        </div>
+        <AnalyticsShowcase />
       </section>
 
       {/* CTA */}

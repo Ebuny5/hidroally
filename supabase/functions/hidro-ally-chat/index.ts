@@ -251,7 +251,7 @@ serve(async (req) => {
     }
 
     // ── CHAT: main conversation flow ─────────────────────────────────────────
-    const { messages, dashboardAnalytics, edaReading, climateSnapshot, userName, imageBase64, attachmentMime, attachmentCarriedOver } = reqBody;
+    const { messages, dashboardAnalytics, edaReading, climateSnapshot, userName, imageBase64, attachmentMime, attachmentName, attachmentCarriedOver } = reqBody;
 
     // Validate messages
     if (!Array.isArray(messages) || messages.length > MAX_MESSAGES) {
@@ -599,11 +599,18 @@ IMPORTANT NUANCE — do NOT refuse questions that are adjacent to HH:
 
 CURRENT MESSAGE TYPE: ${isCasualGreeting ? 'CASUAL GREETING — respond warmly and briefly. Do NOT reference episode data or clinical information.' : isSigningOff ? 'SIGN-OFF — respond warmly and briefly. Let them go. No questions. No new topics.' : isClinical ? 'CLINICAL — apply full reasoning with their personal data.' : 'GENERAL — be warm and present. No need to push clinical data.'}`;
 
-    if (imageBase64 && (typeof imageBase64 !== 'string' || imageBase64.length > 20 * 1024 * 1024 || (attachmentMime && !['application/pdf', 'image/jpeg', 'image/png', 'image/webp', 'image/heic', 'image/heif'].includes(attachmentMime)))) {
+    const allowedAttachmentMimes = [
+      'application/pdf',
+      'image/jpeg', 'image/png', 'image/webp', 'image/heic', 'image/heif',
+      'text/plain', 'text/csv', 'text/markdown', 'text/html', 'text/xml',
+      'application/xml', 'application/json', 'text/rtf', 'application/rtf',
+    ];
+    if (imageBase64 && (typeof imageBase64 !== 'string' || imageBase64.length > 21 * 1024 * 1024 || (attachmentMime && !allowedAttachmentMimes.includes(attachmentMime)))) {
       return new Response(JSON.stringify({ error: 'Invalid or oversized attachment.' }), { status: 400, headers: { ...corsHeaders, 'Content-Type': 'application/json' } });
     }
     try {
-      const reply = await generateChat(systemPrompt, buildInput(messages, imageBase64, attachmentMime, attachmentCarriedOver));
+      const safeName = typeof attachmentName === 'string' ? attachmentName.slice(0, 120) : undefined;
+      const reply = await generateChat(systemPrompt, buildInput(messages, imageBase64, attachmentMime, attachmentCarriedOver, safeName));
       return new Response(chatEventStream(reply), { headers: { ...corsHeaders, 'Content-Type': 'text/event-stream', 'Cache-Control': 'no-cache' } });
     } catch (error) {
       const message = error instanceof Error ? error.message : 'Chat could not complete this reply.';
