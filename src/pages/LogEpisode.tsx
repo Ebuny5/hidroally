@@ -1331,12 +1331,11 @@ const LogEpisodeContent = () => {
                       disabled={isSubmitting || dryDayAlreadyLogged}
                       className={cn(
                         "relative overflow-hidden w-full py-3.5 rounded-2xl bg-gradient-to-r from-teal-400 via-cyan-400 to-indigo-400 hover:from-teal-300 hover:to-indigo-300 text-white font-extrabold transition-all shadow-lg shadow-teal-500/25 text-sm flex items-center justify-center gap-2 active:scale-[0.99] disabled:opacity-60 disabled:cursor-not-allowed",
-                        isSubmitting && "cursor-wait animate-beam-glow"
+                        isSubmitting && "cursor-wait animate-beam-glow ring-2 ring-teal-200/70"
                       )}
                     >
                       {isSubmitting ? (
                         <>
-                          <span aria-hidden className="pointer-events-none absolute inset-y-0 -left-1/3 w-1/3 bg-gradient-to-r from-transparent via-white/40 to-transparent animate-beam-sweep" />
                           <Loader2 className="h-4 w-4 animate-spin text-white" />
                           <span className="relative">Saving Dry Day...</span>
                         </>
@@ -1899,7 +1898,7 @@ const LogEpisodeContent = () => {
                             <p className="text-xs text-slate-600 mt-1 leading-relaxed">
                               {notes.trim().length > 0
                                 ? `"${notes.trim().slice(0, 88)}${notes.trim().length > 88 ? "..." : ""}"`
-                                : "Tap to open this notebook and type whatever you want about your episode."}
+                                : "Tap to open this notebook and record extra details about this episode."}
                             </p>
                             <div className="mt-3 inline-flex items-center gap-1.5 text-xs font-bold text-indigo-700 group-hover:text-teal-700 transition-colors">
                               <PenLine className="h-3.5 w-3.5" />
@@ -1943,7 +1942,7 @@ const LogEpisodeContent = () => {
                         <div className="relative flex-1 flex flex-col pl-11 pr-4 py-1 bg-[repeating-linear-gradient(to_bottom,transparent_0px,transparent_27px,rgba(148,163,184,0.28)_27px,rgba(148,163,184,0.28)_28px)]">
                           <Textarea
                             autoFocus
-                            placeholder="Type whatever you want here — how it felt, where you were, what helped, or anything else on your mind..."
+                            placeholder="Record extra details about this episode — how it felt, where you were, what helped, or anything else on your mind..."
                             value={notes}
                             onChange={(e) => setNotes(e.target.value)}
                             className="w-full flex-1 min-h-[140px] border-0 bg-transparent p-0 pt-1 text-sm text-slate-800 placeholder:text-slate-400 leading-[28px] resize-none focus-visible:ring-0 focus-visible:ring-offset-0 shadow-none"
@@ -1988,12 +1987,11 @@ const LogEpisodeContent = () => {
                       disabled={isSubmitting}
                       className={cn(
                         "relative overflow-hidden w-full py-3.5 sm:py-4 rounded-2xl bg-gradient-to-r from-teal-400 via-cyan-400 to-indigo-400 hover:from-teal-300 hover:to-indigo-300 text-white font-extrabold transition-all shadow-lg shadow-teal-500/25 text-sm flex items-center justify-center gap-2 active:scale-[0.99]",
-                        isSubmitting && "cursor-wait animate-beam-glow"
+                        isSubmitting && "cursor-wait animate-beam-glow ring-2 ring-teal-200/70"
                       )}
                     >
                       {isSubmitting ? (
                         <>
-                          <span aria-hidden className="pointer-events-none absolute inset-y-0 -left-1/3 w-1/3 bg-gradient-to-r from-transparent via-white/40 to-transparent animate-beam-sweep" />
                           <Loader2 className="h-4 w-4 animate-spin text-white" />
                           <span className="relative">Storing Clinical Metrics...</span>
                         </>

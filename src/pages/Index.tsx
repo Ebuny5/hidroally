@@ -643,7 +643,7 @@ const HidroAllyLanding = () => {
 
     /* FEATURES SECTION */
     .section-features {
-      padding: 60px 5%;
+      padding: 36px 5% 56px;
     }
 
     .section-label {
@@ -772,7 +772,7 @@ const HidroAllyLanding = () => {
 
     /* ANALYTICS SECTION */
     .section-analytics {
-      padding: 60px 5%;
+      padding: 36px 5% 56px;
       background: rgba(124,58,237,0.03);
     }
 
@@ -1034,7 +1034,7 @@ const HidroAllyLanding = () => {
       background: rgba(124,58,237,0.06);
       border-top: 1px solid rgba(167,139,250,0.12);
       border-bottom: 1px solid rgba(167,139,250,0.12);
-      padding: 80px 5%;
+      padding: 40px 5% 56px;
     }
 
     .demo-inner {
@@ -1269,7 +1269,14 @@ const HidroAllyLanding = () => {
       }
 
       section {
-        padding: 40px 20px;
+        padding: 28px 20px 38px;
+      }
+
+      .demo-section,
+      .section-features,
+      .section-analytics {
+        padding-top: 26px;
+        padding-bottom: 38px;
       }
 
       .section-hero {

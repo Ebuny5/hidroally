@@ -980,26 +980,30 @@ export function AnalyticsShowcase() {
         </p>
 
         <div className="mt-6 flex flex-col items-center gap-5 w-full">
-          <div className="inline-flex flex-wrap items-center justify-center gap-5 sm:gap-7 rounded-2xl border border-white/10 bg-white/[0.04] px-6 py-3.5 backdrop-blur-md">
-            <div className="text-center">
-              <p className="text-[24px] font-extrabold leading-none text-transparent bg-clip-text bg-gradient-to-r from-violet-400 to-fuchsia-400 tabular-nums">
+          <div className="grid grid-cols-3 divide-x divide-white/10 w-full max-w-[420px] rounded-2xl border border-white/10 bg-white/[0.04] py-3.5 backdrop-blur-md">
+            <div className="px-2 sm:px-4 text-center">
+              <p className="text-[20px] sm:text-[24px] font-extrabold leading-none text-transparent bg-clip-text bg-gradient-to-r from-violet-400 to-fuchsia-400 tabular-nums">
                 {totalEp}
               </p>
-              <p className="mt-1 text-[11px] text-violet-100/65">Episodes ({timedTotal} timed)</p>
+              <p className="mt-1.5 text-[10px] sm:text-[11px] leading-tight text-violet-100/65">
+                Episodes ({timedTotal} timed)
+              </p>
             </div>
-            <div className="h-7 w-px bg-white/10" />
-            <div className="text-center">
-              <p className="text-[24px] font-extrabold leading-none text-emerald-400 tabular-nums">
+            <div className="px-2 sm:px-4 text-center">
+              <p className="text-[20px] sm:text-[24px] font-extrabold leading-none text-emerald-400 tabular-nums">
                 {totalDry}
               </p>
-              <p className="mt-1 text-[11px] text-violet-100/65">Dry days</p>
+              <p className="mt-1.5 text-[10px] sm:text-[11px] leading-tight text-violet-100/65">
+                Dry days
+              </p>
             </div>
-            <div className="h-7 w-px bg-white/10" />
-            <div className="text-center">
-              <p className="text-[24px] font-extrabold leading-none text-white tabular-nums">
+            <div className="px-2 sm:px-4 text-center">
+              <p className="text-[20px] sm:text-[24px] font-extrabold leading-none text-white tabular-nums whitespace-nowrap">
                 HDSS 3
               </p>
-              <p className="mt-1 text-[11px] text-violet-100/65">Typical</p>
+              <p className="mt-1.5 text-[10px] sm:text-[11px] leading-tight text-violet-100/65">
+                Typical
+              </p>
             </div>
           </div>
 

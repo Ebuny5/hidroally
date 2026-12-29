@@ -154,8 +154,14 @@ export default {
 					'100%': { transform: 'translateX(450%)' },
 				},
 				'beam-glow': {
-					'0%, 100%': { boxShadow: '0 0 0 0 rgba(124,58,237,0.45)' },
-					'50%': { boxShadow: '0 0 28px 6px rgba(124,58,237,0.65)' },
+					'0%, 100%': {
+						boxShadow: '0 0 0 0 rgba(45,212,191,0.55), 0 0 18px 2px rgba(99,102,241,0.45)',
+						filter: 'brightness(1)',
+					},
+					'50%': {
+						boxShadow: '0 0 0 6px rgba(45,212,191,0.0), 0 0 34px 10px rgba(45,212,191,0.65), 0 0 46px 14px rgba(129,140,248,0.45)',
+						filter: 'brightness(1.12)',
+					},
 				}
 			},
 			animation: {
@@ -163,7 +169,7 @@ export default {
 				'accordion-up': 'accordion-up 0.2s ease-out',
 				'pulse-slow': 'pulse-slow 3s ease-in-out infinite',
 				'beam-sweep': 'beam-sweep 1.4s ease-in-out infinite',
-				'beam-glow': 'beam-glow 1.6s ease-in-out infinite',
+				'beam-glow': 'beam-glow 1.35s ease-in-out infinite',
 			}
 		}
 	},
