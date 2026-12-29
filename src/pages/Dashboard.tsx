@@ -795,6 +795,14 @@ const renderRadarDot = (props: any) => {
   );
 };
 
+const RADAR_SECTION_COLORS = [
+  "var(--care-tone-57)",   // Pink
+  "var(--care-tone-55)",   // Purple
+  "var(--care-tone-56)",   // Blue
+  "var(--care-amber-500)", // Amber
+  "var(--care-tone-58)",   // Coral Red
+];
+
 /** Each corner owns three V-shaped ring pieces; neighbours meet at each edge midpoint. */
 function RadarCornerWeb({ count, radius, width }: { count: number; radius: number; width: number }) {
   const cy = CHART_HEIGHT / 2;
@@ -808,6 +816,7 @@ function RadarCornerWeb({ count, radius, width }: { count: number; radius: numbe
       {Array.from({ length: count }, (_, corner) => {
         const order = cornerOrder.indexOf(corner);
         const tip = point(corner, 1);
+        const sectionColor = RADAR_SECTION_COLORS[corner % RADAR_SECTION_COLORS.length];
         return <g key={corner} data-radar-corner={corner}>
           {[1 / 3, 2 / 3, 1].map((scale, ring) => {
             const prev = point(corner - 1, scale), here = point(corner, scale), next = point(corner + 1, scale);
@@ -815,10 +824,20 @@ function RadarCornerWeb({ count, radius, width }: { count: number; radius: numbe
             const end = [(next[0] + here[0]) / 2, (next[1] + here[1]) / 2];
             return <path key={ring} data-radar-piece={ring} className="radar-corner-piece" pathLength={1}
               d={`M ${start.join(' ')} L ${here.join(' ')} L ${end.join(' ')}`}
-              style={{ animationDelay: `${350 + order * 1050 + ring * 200}ms` }} />;
+              style={{
+                stroke: sectionColor,
+                strokeOpacity: 0.9,
+                strokeWidth: 2,
+                animationDelay: `${350 + order * 1050 + ring * 200}ms`,
+              }} />;
           })}
           <path className="radar-corner-piece" pathLength={1} d={`M ${width / 2} ${cy} L ${tip.join(' ')}`}
-            style={{ animationDelay: `${650 + order * 1050}ms` }} />
+            style={{
+              stroke: sectionColor,
+              strokeOpacity: 0.7,
+              strokeWidth: 1.75,
+              animationDelay: `${650 + order * 1050}ms`,
+            }} />
         </g>;
       })}
     </svg>

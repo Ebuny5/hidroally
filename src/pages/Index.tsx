@@ -322,8 +322,8 @@ const HidroAllyLanding = () => {
       min-height: auto;
       display: flex;
       align-items: flex-start;
-      padding-top: 96px;
-      padding-bottom: 56px;
+      padding-top: 82px;
+      padding-bottom: 48px;
     }
 
     .hero-grid {
@@ -363,7 +363,7 @@ const HidroAllyLanding = () => {
       font-size: clamp(48px, 7vw, 68px);
       font-weight: 800;
       line-height: 1.05;
-      margin-bottom: 26px;
+      margin-bottom: 18px;
       color: #f5f3ff;
       overflow-wrap: break-word;
       word-wrap: break-word;
@@ -1280,7 +1280,7 @@ const HidroAllyLanding = () => {
       }
 
       .section-hero {
-        padding-top: 84px;
+        padding-top: 72px;
         min-height: auto;
       }
 

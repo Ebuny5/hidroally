@@ -1,6 +1,6 @@
 import { useCallback, useEffect, useRef, useState } from "react";
 import { AnimatePresence, motion, useReducedMotion } from "framer-motion";
-import { ChevronLeft, ChevronRight, Pause, Play } from "lucide-react";
+import { Pause, Play } from "lucide-react";
 
 import screenHome from "@/assets/landing/screen-home.jpg";
 import screenLog from "@/assets/landing/screen-log.jpg";
@@ -339,38 +339,26 @@ export function ProductShowcase() {
         </div>
       </div>
 
-      {/* Caption + step controls */}
+      {/* Caption (smooth animated transition, no numbers or side arrows) */}
       <div className="mt-3 w-full max-w-[460px] px-2 text-center">
-        <div className="flex items-center justify-center gap-3">
-          <button
-            type="button"
-            onClick={stepPrev}
-            aria-label="Previous screen"
-            className="flex h-10 w-10 shrink-0 items-center justify-center rounded-full border border-white/15 bg-white/5 text-white/85 hover:bg-white/12 hover:text-white transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-violet-400"
-          >
-            <ChevronLeft className="h-4 w-4" />
-          </button>
-
-          <div className="min-w-0 flex-1">
-            <p className="text-[13px] font-semibold tracking-tight text-white">
-              <span className="tabular-nums mr-1.5" style={{ color: current.accent }}>
-                {String(activeIndex + 1).padStart(2, "0")}/{String(count).padStart(2, "0")}
-              </span>
-              {current.title}
-            </p>
-            <p className="mt-0.5 text-[12px] leading-snug text-violet-100/70">
-              {current.caption}
-            </p>
-          </div>
-
-          <button
-            type="button"
-            onClick={stepNext}
-            aria-label="Next screen"
-            className="flex h-10 w-10 shrink-0 items-center justify-center rounded-full border border-white/15 bg-white/5 text-white/85 hover:bg-white/12 hover:text-white transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-violet-400"
-          >
-            <ChevronRight className="h-4 w-4" />
-          </button>
+        <div className="min-h-[54px] flex flex-col items-center justify-center">
+          <AnimatePresence mode="wait" initial={false}>
+            <motion.div
+              key={current.id}
+              initial={reduced ? false : { opacity: 0, y: 6 }}
+              animate={{ opacity: 1, y: 0 }}
+              exit={reduced ? undefined : { opacity: 0, y: -6 }}
+              transition={{ duration: 0.24, ease: [0.22, 1, 0.36, 1] }}
+              className="text-center"
+            >
+              <p className="text-[14px] font-semibold tracking-tight text-white">
+                {current.title}
+              </p>
+              <p className="mt-0.5 text-[12px] leading-snug text-violet-100/70">
+                {current.caption}
+              </p>
+            </motion.div>
+          </AnimatePresence>
         </div>
 
         {/* Clean single-row chapter tabs with active progress underline */}
