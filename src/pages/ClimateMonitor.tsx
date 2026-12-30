@@ -90,7 +90,7 @@ const RISK_THEME: Record<
     guidance: [
       { icon: GlassWater, title: "Steady Hydration", detail: "Keep sipping water regularly through the day." },
       { icon: Shirt, title: "Breathable Fabrics", detail: "Light, loose clothing keeps skin comfortable if humidity rises." },
-      { icon: Wind, title: "Keep Comfortable", detail: "Low heat stress right now — good window for daily errands." },
+      { icon: Wind, title: "Keep Comfortable", detail: "Low heat stress right now, making it a good window for daily errands." },
     ],
   },
   moderate: {
@@ -454,7 +454,7 @@ const ClimateMonitor = () => {
     : theme.guidance;
   const heroSummary = weatherData
     ? isMildDamp
-      ? `Mild but damp (${fmtTempWhole(weatherData.temperature, unit)}, ${weatherData.humidity.toFixed(0)}%). Air feels sticky — light, loose clothes help.`
+      ? `Mild but damp (${fmtTempWhole(weatherData.temperature, unit)}, ${weatherData.humidity.toFixed(0)}%). Air feels sticky, so light, loose clothes help.`
       : weatherData.temperature >= 30 && weatherData.humidity < 65
         ? `Feels like ${fmtTempWhole(realFeelC, unit)} and dry. Reschedule outdoor activities and drink cold water.`
         : weatherData.humidity >= 65

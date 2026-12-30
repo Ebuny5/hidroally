@@ -14,6 +14,22 @@ const wholeGrades = <T,>(value: T): T =>
   typeof value === 'string' ? cleanHdssDecimals(value) as unknown as T
     : Array.isArray(value) ? value.map(wholeGrades) as unknown as T : value;
 
+const NON_BODY_RELIEF_FACTOR = /^(?:for\s+your\s+)((?:hot\s+)?temperature(?:\s+shifts?)?|high\s+humidity|humidity|heat|warmth|weather|climate|sun(?:\s+exposure)?|poor\s+airflow(?:\s*\/\s*no\s+ventilation)?|airflow|ventilation|synthetic\s+fabrics?|crowded\s+spaces?|bright\s+lights?|loud\s+noises?|work\s+pressure|stress|anxiety|fear|nervousness|embarrassment|excitement|anger(?:\s*\/\s*frustration)?|anticipatory\s+sweating|public\s+speaking|dancing|trekking(?:\s*\/\s*walking)?|exercise(?:\s*\/\s*exertion)?|spicy\s+food|caffeine(?:\s*\/\s*coffee)?|hot\s+drinks|alcohol|heavy\s+meals|nicotine|blood\s+pressure\s+medication|insulin\s*\/\s*diabetes\s+medication|new\s+medication|medication|supplements(?:\s*\/\s*herbal)?|hormonal(?:\s*\/\s*menopause)?|fever(?:\s*\/\s*infection)?|no\s+clear\s+trigger)\s*:/i;
+
+function cleanReliefHeading(item: string): string {
+  const m = item.match(NON_BODY_RELIEF_FACTOR);
+  if (!m) return item;
+  const rawFactor = m[1].trim().toLowerCase();
+  const normalized =
+    rawFactor === 'no clear trigger' ? 'sudden flare-ups'
+    : rawFactor === 'supplements / herbal' ? 'herbal or dietary supplements'
+    : rawFactor === 'hormonal / menopause' ? 'hormonal changes or menopause'
+    : rawFactor === 'temp shift' || rawFactor === 'temperature shift' ? 'temperature shifts'
+    : rawFactor === 'crowded space' ? 'crowded spaces'
+    : rawFactor;
+  return `For ${normalized}:${item.slice(m[0].length)}`;
+}
+
 const cleanTextForPdf = (text: string): string => {
   if (!text) return "";
   return text
@@ -48,7 +64,7 @@ const AIGeneratedInsights: React.FC<AIInsightsProps> = ({ insights: rawInsights 
   const insights = React.useMemo(() => ({
     ...rawInsights,
     clinicalAnalysis: wholeGrades(rawInsights.clinicalAnalysis),
-    immediateRelief: wholeGrades(rawInsights.immediateRelief),
+    immediateRelief: wholeGrades(rawInsights.immediateRelief).map(cleanReliefHeading),
     treatmentOptions: wholeGrades(rawInsights.treatmentOptions),
     lifestyleModifications: wholeGrades(rawInsights.lifestyleModifications),
     patternTracker: wholeGrades(rawInsights.patternTracker),
@@ -94,7 +110,7 @@ const AIGeneratedInsights: React.FC<AIInsightsProps> = ({ insights: rawInsights 
   };
 
   const BulletItem = ({ text, tone = 'blue' }: { text: string; tone?: 'blue' | 'green' | 'amber' }) => {
-    const m = text.match(/^(For your [^:]{1,60}|[A-Z][^:.]{1,50}):\s+(.*)$/s);
+    const m = text.match(/^(For (?:your )?[^:]{1,60}|[A-Z][^:.]{1,50}):\s+(.*)$/s);
     const T = {
       blue:  { dot: 'report-dot', head: 'report-label', body: 'report-text' },
       green: { dot: 'report-dot', head: 'report-label', body: 'report-text' },

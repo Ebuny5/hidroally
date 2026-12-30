@@ -43,7 +43,8 @@ describe('climate-eligible home banner rotation', () => {
   it('high risk in humid air cycles four distinct options', () => {
     const options = riskBannerOptions('high', 33, 80);
     expect(options.length).toBe(4);
-    expect(options[1].text).toBe('Warm and humid today — stay near airflow and sip cool water');
+    expect(options[1].text).toBe('Warm and humid today, stay near airflow and sip cool water.');
+    expect(options.some(tip => tip.text.includes('—'))).toBe(false);
     expect(new Set(options.map(tip => tip.text)).size).toBe(4);
     for (let step = 0; step < 8; step++) deepStrictEqual(riskBannerTip('high', 33, 80, step), options[step % 4]);
   });

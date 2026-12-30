@@ -171,46 +171,46 @@ export function getClimateBannerCopy(
 
   if (level === 'extreme') {
     if (hot && humid) {
-      return { icon: '🥵', text: 'Very hot and sticky today — try to cool down indoors when you can' };
+      return { icon: '🥵', text: 'Very hot and sticky today. Try to cool down indoors when you can.' };
     }
     if (hot) {
       return { icon: '☀️', text: 'Hot, dry day ahead, stay cool and drink plenty of water.' };
     }
-    return { icon: '⚠️', text: 'Very high sweat risk right now — pause in shade or AC if you can' };
+    return { icon: '⚠️', text: 'Very high sweat risk right now. Pause in shade or AC if you can.' };
   }
 
   if (level === 'high') {
     if (uv >= 7) {
-      return { icon: '☀️', text: 'Strong sun right now — shade and a cool cloth can help ease flares' };
+      return { icon: '☀️', text: 'Strong sun right now. Shade and a cool cloth can help ease flares.' };
     }
     if (hot && humid) {
-      return { icon: '💧', text: 'Warm and humid today — stay near airflow and sip cool water' };
+      return { icon: '💧', text: 'Warm and humid today, stay near airflow and sip cool water.' };
     }
     if (hot) {
       return { icon: '☀️', text: 'Hot, dry day ahead, stay cool and drink plenty of water.' };
     }
     if (humid) {
-      return { icon: '💧', text: 'Humid air today — breathable fabrics and a fan will help skin stay dry' };
+      return { icon: '💧', text: 'Humid air today. Breathable fabrics and a fan will help skin stay dry.' };
     }
-    return { icon: '🌡️', text: 'Higher flare risk today — keep cool water and a light layer handy' };
+    return { icon: '🌡️', text: 'Higher flare risk today. Keep cool water and a light layer handy.' };
   }
 
   // moderate
   if (humid) {
-    return { icon: '💧', text: 'Air feels a bit sticky today — breathable clothing helps you stay comfortable' };
+    return { icon: '💧', text: 'Air feels a bit sticky today. Breathable clothing helps you stay comfortable.' };
   }
-  return { icon: '🌤️', text: 'Warm weather ahead — sipping cool water can help keep flares calm' };
+  return { icon: '🌤️', text: 'Warm weather ahead. Sipping cool water can help keep flares calm.' };
 }
 
 /** Home banner tip for a high-risk day; names humidity only when the air really is humid. */
 export function highRiskTip(temperature?: number, humidity?: number): string {
-  if (temperature == null || humidity == null) return "High sweat risk today — carry cooling wipes and stay hydrated";
+  if (temperature == null || humidity == null) return "High sweat risk today. Carry cooling wipes and stay hydrated.";
   const hot = temperature >= 30;
   const humid = humidity >= 65;
-  if (hot && humid) return "Hot and humid today — carry cooling wipes and stay hydrated";
-  if (humid) return "High humidity today — carry cooling wipes and stay hydrated";
-  if (hot) return "High heat today — stay in the shade where you can and stay hydrated";
-  return "High sweat risk today — carry cooling wipes and stay hydrated";
+  if (hot && humid) return "Hot and humid today. Carry cooling wipes and stay hydrated.";
+  if (humid) return "High humidity today. Carry cooling wipes and stay hydrated.";
+  if (hot) return "High heat today. Stay in the shade where you can and stay hydrated.";
+  return "High sweat risk today. Carry cooling wipes and stay hydrated.";
 }
 
 /**
@@ -242,7 +242,7 @@ export function riskBannerOptions(
       ? 'Humid air today. Stay mindful of your triggers, and keep a fan or good airflow nearby.'
       : "It's warm today. Stay mindful of your triggers, wear breathable fabrics, and stay hydrated." }];
   } else {
-    return [{ icon: '🌿', text: 'Low sweat risk today — conditions are comfortable. A good day to log how your skin feels' }];
+    return [{ icon: '🌿', text: 'Low sweat risk today. Conditions are comfortable, a good day to log how your skin feels.' }];
   }
 
   const second = getClimateBannerCopy(level, {
@@ -345,7 +345,7 @@ export function calculateSweatRiskV2(input: SweatRiskInput): SweatRiskResult {
     return {
       level: 'low',
       message: 'Low Risk',
-      description: 'Preview weather — enable location to see live conditions near you.',
+      description: 'Preview weather. Enable location to see live conditions near you.',
       color: 'text-green-400',
       triggers: [],
       score: 0,

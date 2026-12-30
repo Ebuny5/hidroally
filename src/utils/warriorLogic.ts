@@ -5,9 +5,9 @@ import { LAST_LOG_TIME_KEY, ONBOARDING_TIME_KEY, CURRENT_HDSS_KEY } from "@/serv
 // ── Message pools ───────────────────────────────────────────────────────────
 
 const DAILY_LOGGED = [
-  "Episode logged. You've added a vital piece to your Personal Trigger Profile today—every entry brings more clarity to your condition.",
+  "Episode logged. You've added a vital piece to your Personal Trigger Profile today. Every entry brings more clarity to your condition.",
   "Great work logging today! Each entry strengthens your Personal Trigger Profile and sharpens the insights your dashboard can reveal.",
-  "Today's episode is recorded. You're actively building your Personal Trigger Profile—one entry at a time, clarity follows.",
+  "Today's episode is recorded. You're actively building your Personal Trigger Profile, and one entry at a time, clarity follows.",
 ];
 
 const DAILY_NUDGE = [
@@ -35,7 +35,7 @@ const WEEKLY_PROGRESS = [
   (count: number) =>
     `You've logged ${count} episode${count === 1 ? "" : "s"} this week! Each entry adds a new piece to your Personal Trigger Profile, helping you uncover hidden patterns.`,
   (count: number) =>
-    `Great progress this week! Your ${count} log${count === 1 ? " is" : "s are"} the foundation for turning sweat into strength—keep tracking to sharpen your insights.`,
+    `Great progress this week! Your ${count} log${count === 1 ? " is" : "s are"} the foundation for turning sweat into strength. Keep tracking to sharpen your insights.`,
   (count: number) =>
     `${count} episode${count === 1 ? "" : "s"} logged this week. You're building a clearer picture of your triggers, making it easier to manage your daily comfort.`,
 ];
@@ -115,12 +115,12 @@ export function getWarriorInsight(episodes: ProcessedEpisode[]): { message: stri
         };
       } else if (lastHDSS === 3) {
         return {
-          message: `Tough day with HDSS 3, but you showed up and logged it — that's the first step to mastering your triggers. Keep going, warrior. 💪`,
+          message: `Tough day with HDSS 3, but you showed up and logged it. That's the first step to mastering your triggers. Keep going, warrior. 💪`,
           variant: "nudge"
         };
       } else {
         return {
-          message: `HDSS 4 is a heavy day, but your strength shows in tracking it. Every log sharpens your pattern map — you're taking back control. 🔥`,
+          message: `HDSS 4 is a heavy day, but your strength shows in tracking it. Every log sharpens your pattern map, and you're taking back control. 🔥`,
           variant: "nudge"
         };
       }

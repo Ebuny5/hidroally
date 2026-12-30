@@ -32,8 +32,8 @@ const RISK_LABEL: Record<string, string> = {
   safe:     "Optimal conditions. Normal baseline.",
   low:      "Optimal conditions. Normal baseline.",
   moderate: "Moderate sweat risk: Thermal threshold crossed. Stay hydrated.",
-  high:     "High sweat risk — limit outdoor exposure and prepare cooling strategies ⚠️",
-  extreme:  "Extreme risk — severe heat load, move to shaded/ventilated space 🔴",
+  high:     "High sweat risk. Limit outdoor exposure and prepare cooling strategies ⚠️",
+  extreme:  "Extreme risk. Severe heat load, move to a shaded or ventilated space 🔴",
 };
 
 const WEATHER_REFRESH_MS = 5 * 60 * 1000; // 5 min — same as ClimateMonitor
@@ -105,13 +105,13 @@ export function useClimateData(): ClimateSnapshot {
         let msg = "Location unavailable";
         let reason: ClimateSnapshot["fallbackReason"] = "unknown";
         if (err.code === err.PERMISSION_DENIED) {
-          msg = "Location permission denied — enable it in settings";
+          msg = "Location permission denied. Enable it in settings";
           reason = "permission_denied";
         } else if (err.code === err.TIMEOUT) {
-          msg = "Location request timed out — please try again";
+          msg = "Location request timed out. Please try again";
           reason = "timeout";
         } else if (!navigator.onLine) {
-          msg = "Location unavailable — check your connection";
+          msg = "Location unavailable. Check your connection";
           reason = "offline";
         }
         // Fallback to simulated data if location fails

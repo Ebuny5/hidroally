@@ -64,11 +64,11 @@ const RISK_CONFIG = {
 };
 
 const COMMUNITY_TIPS = [
-  { tag: "💬 Trending", text: "Best moisture-wicking fabrics for palm sweat — warriors share their top picks" },
-  { tag: "🔥 Popular",  text: "5-4-3-2-1 grounding exercise helped my anticipatory sweating — community story" },
-  { tag: "💡 Tip",      text: "Applying antiperspirant at night is 3× more effective than morning — here's why" },
-  { tag: "🤝 Support",  text: "Job interview prep with hyperhidrosis — warriors share confidence strategies" },
-  { tag: "🧪 Research", text: "Iontophoresis + CBT shows 40% improvement in 8 weeks — new study" },
+  { tag: "💬 Trending", text: "Best moisture-wicking fabrics for palm sweat. Warriors share their top picks" },
+  { tag: "🔥 Popular",  text: "5-4-3-2-1 grounding exercise helped my anticipatory sweating (community story)" },
+  { tag: "💡 Tip",      text: "Applying antiperspirant at night is 3× more effective than morning. Here's why" },
+  { tag: "🤝 Support",  text: "Job interview prep with hyperhidrosis. Warriors share confidence strategies" },
+  { tag: "🧪 Research", text: "Iontophoresis + CBT shows 40% improvement in 8 weeks in a new study" },
 ];
 
 const FIRST_TIMER_ONBOARDING_MESSAGES = [
@@ -86,7 +86,7 @@ const FIRST_TIMER_ONBOARDING_MESSAGES = [
   },
   {
     icon: "🌱",
-    text: "Take it at your own pace. Logging takes less than 30 seconds. Whenever an episode happens—or when you notice an environmental spike—tap + to let the AI map it."
+    text: "Take it at your own pace. Logging takes less than 30 seconds. Whenever an episode happens, or when you notice an environmental spike, tap + to let the AI map it."
   },
   {
     icon: "🧭",
@@ -97,13 +97,13 @@ const FIRST_TIMER_ONBOARDING_MESSAGES = [
 const DID_YOU_KNOW_SLIDES = [
   {
     lead: "365 million people",
-    body: " worldwide live with hyperhidrosis. You are not alone — every episode you track helps build a better understanding for millions.",
+    body: " worldwide live with hyperhidrosis. You are not alone, and every episode you log builds a better understanding of your condition.",
     textClass: "text-[#5B21B6]",
     dotClass: "bg-[#5B21B6]",
   },
   {
     lead: "",
-    body: "Tracking your triggers — like heat, humidity, and stress — helps identify personal flare-up patterns and makes your clinical consultations far more effective.",
+    body: "Tracking your triggers, such as heat, humidity, and stress, helps identify personal flare-up patterns and makes your clinical consultations far more effective.",
     textClass: "text-[#0F766E]",
     dotClass: "bg-[#0F766E]",
   },
@@ -115,13 +115,13 @@ const DID_YOU_KNOW_SLIDES = [
   },
   {
     lead: "",
-    body: "Secondary hyperhidrosis is linked to an underlying medical condition or medication and often affects larger areas or occurs during sleep — share sudden changes with a doctor.",
+    body: "Secondary hyperhidrosis is linked to an underlying medical condition or medication and often affects larger areas or occurs during sleep. Share sudden changes with a doctor.",
     textClass: "text-[#BE185D]",
     dotClass: "bg-[#BE185D]",
   },
   {
     lead: "",
-    body: "Logging both flare-ups and dry/treatment days gives you an accurate picture of how well your therapy is working over time.",
+    body: "Logging both flare-ups and dry or treatment days gives you an accurate picture of how well your therapy is working over time.",
     textClass: "text-[#4338CA]",
     dotClass: "bg-[#4338CA]",
   },

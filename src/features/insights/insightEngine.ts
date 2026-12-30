@@ -49,7 +49,7 @@ export interface InsightState {
   recentRelief: string[];
   seenHdssDef: boolean; seenLifestyleDef: boolean;
 }
-export interface ReliefItem { id: string; area: string; because: string; text: string }
+export interface ReliefItem { id: string; area: string; kind?: "area" | "trigger" | "note"; because: string; text: string }
 export interface LifestyleItem { id: string; trigger: string; text: string; stat: string | null }
 export interface InsightResult {
   stage: 1 | 2 | 3; entries: number; lean: string;
@@ -201,7 +201,7 @@ const mostCommon = (r: Record<string, number>): Array<[string, number]> =>
 function formatZoneGrammar(areas: string[], zoneType: "focal" | "truncal"): string {
   if (!areas.length) return "";
   const joined = your(areas);
-  const isPlural = areas.length > 1 || areas.some(a => ["palms", "soles", "feet", "hands", "underarms", "legs", "thighs", "toes", "fingers"].includes(a.toLowerCase()));
+  const isPlural = areas.length > 1 || areas.some(a => /\band\b/i.test(a) || ["palms", "soles", "feet", "hands", "underarms", "legs", "thighs", "toes", "fingers"].includes(a.toLowerCase()));
   if (zoneType === "focal") {
     return isPlural ? `${joined} represent primary focal areas` : `${joined} represents a primary focal area`;
   } else {
@@ -307,6 +307,14 @@ export function assess(eps: NEp[], s: Stats, p: UserProfileInput): Assessment {
 }
 
 // ───────────────────────────── Relief & lifestyle ─────────────────────────────
+const TRIGGER_RELIEF_LABEL: Record<string, string> = {
+  no_clear_trigger: "sudden flare-ups",
+  temp_shift: "temperature shifts",
+  crowded_space: "crowded spaces",
+  supplements_herbal: "herbal or dietary supplements",
+  hormonal_menopause: "hormonal changes or menopause",
+};
+
 function pickRelief(areas: string[], tids: string[], s: Stats, st: InsightState): ReliefItem[] {
   const items: ReliefItem[] = [];
   const list = areas.length ? areas.slice(0, 6) : ["entire body"];
@@ -325,7 +333,7 @@ function pickRelief(areas: string[], tids: string[], s: Stats, st: InsightState)
       const idx = shown.indexOf(pick.sid); if (idx >= 0) shown.splice(idx, 1);
       shown.push(pick.sid);
       st.recentRelief.push(pick.sid); if (st.recentRelief.length > 12) st.recentRelief.shift();
-      items.push({ id: pick.sid, area, because: `Targeted for your ${area}`, text: pick.text });
+      items.push({ id: pick.sid, area, kind: "area", because: `Targeted for your ${area}`, text: pick.text });
     }
   }
   // One trigger-specific action, rotated, for the first recognised trigger.
@@ -338,7 +346,11 @@ function pickRelief(areas: string[], tids: string[], s: Stats, st: InsightState)
     const k = i >= 0 ? i : rel.findIndex((_, k2) => `${key}:${k2}` === shown[0]);
     const sid = `${key}:${Math.max(0, k)}`;
     const idx = shown.indexOf(sid); if (idx >= 0) shown.splice(idx, 1); shown.push(sid);
-    if (rel[Math.max(0, k)]) items.push({ id: sid, area: labelOf(s, tid).toLowerCase(), because: `Chosen because you flagged ${labelOf(s, tid)}`, text: rel[Math.max(0, k)] });
+    const factorLabel = TRIGGER_RELIEF_LABEL[tid] || labelOf(s, tid).toLowerCase();
+    const because = tid === "no_clear_trigger"
+      ? "Chosen for unprovoked flare-ups"
+      : `Chosen because you flagged ${labelOf(s, tid)}`;
+    if (rel[Math.max(0, k)]) items.push({ id: sid, area: factorLabel, kind: "trigger", because, text: rel[Math.max(0, k)] });
   }
   return items;
 }
@@ -384,7 +396,7 @@ function buildEmpatheticSupport(userName: string | undefined, cur: NEp, notes: s
       : "how uncomfortable";
   const noteCtx = buildNoteContext(notes);
   const noteSnippet = noteCtx.note
-    ? ` Thank you for sharing what was happening in your notes as well — I have factored that directly into your analysis and relief steps below.`
+    ? ` Thank you for sharing what was happening in your notes as well. I have factored that directly into your analysis and relief steps below.`
     : "";
   return `${who}, and I see ${intensity} this HDSS ${cur.hdss} episode affecting ${areaLabel} must have been. Taking the time to log it matters, and you don't have to figure this out alone.${noteSnippet}`;
 }
@@ -446,7 +458,7 @@ function buildClinical(cur: NEp, s: Stats, _a: Assessment, _st: InsightState, no
 
   let zoneText = "";
   if (foc.length && tru.length) {
-    zoneText = `Looking at your body map, ${formatZoneGrammar(foc, "focal")}, while ${formatZoneGrammar(tru, "truncal")}. This combination suggests a mixed pattern: a combination of nerve-driven focal hyperhidrosis alongside a generalized body cooling response.`;
+    zoneText = `Looking at your body map, ${formatZoneGrammar(foc, "focal")}, while ${formatZoneGrammar(tru, "truncal")}. This suggests a mixed pattern: nerve-driven focal hyperhidrosis alongside a generalized body cooling response.`;
   } else if (foc.length) {
     zoneText = `Looking at your body map, ${formatZoneGrammar(foc, "focal")}. This fits classic primary hyperhidrosis, where sweat glands are healthy but autonomic nerve signals react too easily.`;
   } else if (tru.length) {
@@ -476,7 +488,7 @@ function buildClinical(cur: NEp, s: Stats, _a: Assessment, _st: InsightState, no
   const noteCtx = buildNoteContext(notes);
   if (noteCtx.note) {
     const quote = noteCtx.note.length > 220 ? noteCtx.note.slice(0, 217).trim() + "..." : noteCtx.note;
-    paras.push(`From your notes ("${quote}"): ${noteCtx.obs.length ? "I noticed " + semi(noteCtx.obs) + ". This real-world context is a key part of what may have driven this episode and is reflected in your relief steps below." : "this extra context has been saved with your episode and will sharpen future pattern readings as you keep writing notes."}`);
+    paras.push(`From your notes ("${quote}"): ${noteCtx.obs.length ? "I noticed " + semi(noteCtx.obs) + ". This real-world context is a key part of what may have driven this episode and is reflected in your relief steps below." : "This extra context has been saved with your episode and will sharpen future pattern readings as you keep writing notes."}`);
   }
 
   const dominantZones = mostCommon(s.areaC).slice(0, 2).map(([x]) => x);
@@ -535,7 +547,7 @@ function buildCare(cur: NEp, s: Stats, _a: Assessment, clusters: Set<string>, st
       : "Potential options your dermatologist may discuss include topicals, localized nerve-signal blockers, or systemic therapies tailored to your specific zones.";
     paras.push(`${optsText} Your ${n === 1 ? "logged entry gives" : `${n} logged entries give`} your doctor clear, objective telemetry so your consultation begins with real data rather than memory estimates.`);
   } else {
-    paras.push("Your sweating is in the self-management range right now. Keep using the relief steps and review your tracker weekly. If your rating climbs to 3 or 4, or if sweating starts disrupting work, relationships, or confidence, exploring targeted clinical treatments with a specialist is an important next step.");
+    paras.push("Your sweating is in the self-management range right now. Keep using the relief steps and review your tracker weekly. If your HDSS rating climbs to 3 or 4, or if sweating starts disrupting work, relationships, or confidence, exploring targeted clinical treatments with a specialist is an important next step.");
   }
   paras.push("Note: Please seek immediate medical care if sweating is accompanied by high fever, unexplainable weight loss, chest pressure, or nocturnal soaking sweats, as these warrant prompt medical review.");
   return paras;
@@ -601,7 +613,7 @@ export function generateEpisodeInsights(input: EpisodeInput, state?: InsightStat
   const noteCtx = buildNoteContext(input.notes || "");
   let relief = pickRelief(current.areas.length ? current.areas : ["entire body"], current.tids, s, st);
   noteCtx.relief.forEach((txt, i) => {
-    relief.push({ id: `note:${i}`, area: "your environment (from your notes)", because: "Based on what you wrote in your notes", text: txt });
+    relief.push({ id: `note:${i}`, area: "your environment (from your notes)", kind: "note", because: "Based on what you wrote in your notes", text: txt });
   });
   let life = pickLifestyle(current.tids, s, st);
   noteCtx.lifestyle.forEach((entry, i) => {
@@ -638,7 +650,10 @@ export function generateEpisodeInsights(input: EpisodeInput, state?: InsightStat
     emotionalOpener: support,
     emotionalSupport: support,
     clinicalAnalysis: clinical.join("\n\n"),
-    immediateRelief: relief.map(r => r.area.startsWith("your ") ? `For ${r.area}: ${r.text}` : `For your ${r.area}: ${r.text}`),
+    immediateRelief: relief.map(r => {
+      if (r.kind === "trigger") return `For ${r.area}: ${r.text}`;
+      return r.area.startsWith("your ") ? `For ${r.area}: ${r.text}` : `For your ${r.area}: ${r.text}`;
+    }),
     lifestyleModifications: life.map(l => `${l.trigger}: ${l.text}${l.stat ? " " + l.stat : ""}`),
     patternTracker: [], medicalAttention: care.join("\n\n"), cta: footer.text, newState: st,
   };

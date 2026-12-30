@@ -1046,8 +1046,8 @@ const LogEpisodeContent = () => {
 
       if (!finalSeverity) {
         toast({
-          title: "Almost done — pick your HDSS grade",
-          description: "Your areas, triggers, and notes are filled in. Tap HDSS 1–4, then Record Episode.",
+          title: "Almost done. Pick your HDSS grade",
+          description: "Your areas, triggers, and notes are filled in. Tap HDSS 1-4, then Record Episode.",
         });
         return false;
       }
@@ -1306,7 +1306,7 @@ const LogEpisodeContent = () => {
                       <span>
                         {severity
                           ? HDSS_GRADES.find(g => g.grade === severity)?.desc
-                          : "No grade selected yet — tap HDSS 1, 2, 3, or 4 above."}
+                          : "No grade selected yet. Tap HDSS 1, 2, 3, or 4 above."}
                       </span>
                     </div>
                   </div>
@@ -1651,7 +1651,7 @@ const LogEpisodeContent = () => {
 
               <div className="pt-2 border-t border-slate-100">
                 <Label htmlFor="dry-notes" className="text-xs font-bold text-slate-700 block mb-1">
-                  Notes & Environmental Context <span className="font-normal text-slate-400">— What worked?</span>
+                  Notes & Environmental Context <span className="font-normal text-slate-400">(What worked?)</span>
                 </Label>
                 <Textarea
                   id="dry-notes"
@@ -1942,7 +1942,7 @@ const LogEpisodeContent = () => {
                         <div className="relative flex-1 flex flex-col pl-11 pr-4 py-1 bg-[repeating-linear-gradient(to_bottom,transparent_0px,transparent_27px,rgba(148,163,184,0.28)_27px,rgba(148,163,184,0.28)_28px)]">
                           <Textarea
                             autoFocus
-                            placeholder="Record extra details about this episode — how it felt, where you were, what helped, or anything else on your mind..."
+                            placeholder="Record extra details about this episode: how it felt, where you were, what helped, or anything else on your mind..."
                             value={notes}
                             onChange={(e) => setNotes(e.target.value)}
                             className="w-full flex-1 min-h-[140px] border-0 bg-transparent p-0 pt-1 text-sm text-slate-800 placeholder:text-slate-400 leading-[28px] resize-none focus-visible:ring-0 focus-visible:ring-offset-0 shadow-none"
