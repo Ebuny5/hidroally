@@ -104,14 +104,14 @@ const HidroAllyLanding = () => {
     {
       icon: "🎯",
       title: "Your Personal Trigger Profile",
-      desc: "Every log and sensor reading is connected to your Personal Trigger Profile. This isn't just a list of episodes; it is a <span class='highlight-gold'>&quot;Digital Phenotype&quot;</span>—a smart map of your life. Identify whether your episodes are <span class='highlight-navy'>climate-driven or stress-driven</span>, allowing you to build a clearer understanding of your daily comfort and stay in control.",
+      desc: "Every log and sensor reading is connected to your Personal Trigger Profile. This isn't just a list of episodes; it is a <span class='highlight-gold'>&quot;Digital Phenotype&quot;</span>, a smart map of your life. Identify whether your episodes are <span class='highlight-navy'>climate-driven or stress-driven</span>, allowing you to build a clearer understanding of your daily comfort and stay in control.",
       accent: "#818cf8",
       direction: "right",
     },
     {
       icon: "📊",
       title: "Longitudinal Dashboard & Analytics",
-      desc: "Your dashboard features interactive <span class='highlight-gold'>Trend Overview charts</span> that visualize your history over weeks, months, and years. Track frequency fluctuations and <span class='highlight-navy'>severity trends</span> to see how you are successfully navigating your journey toward bodily dignity.",
+      desc: "Explore interactive <span class='highlight-gold'>progression charts, time-of-day waves, and your five-point trigger radar</span>, paired with a personalized <span class='highlight-navy'>Care Guide, Treatment Discussion Playbook, and downloadable clinical reports</span> to track severity trends toward bodily dignity.",
       accent: "#c084fc",
       direction: "left",
     },
@@ -132,7 +132,7 @@ const HidroAllyLanding = () => {
     {
       icon: "🗺️",
       title: "Geospatial Specialist Radar",
-      desc: "Bridge the specialized care gap by connecting with <span class='highlight-gold'>expert dermatologists</span> through our intelligent <span class='highlight-navy'>geospatial expansion algorithm</span> — searching from your city to the global stage.",
+      desc: "Bridge the specialized care gap by connecting with <span class='highlight-gold'>expert dermatologists</span> through our intelligent <span class='highlight-navy'>geospatial expansion algorithm</span>, searching from your city to the global stage.",
       accent: "#a78bfa",
       direction: "right",
     },
@@ -1461,7 +1461,7 @@ const HidroAllyLanding = () => {
           <div className="demo-label">SEE IT IN ACTION</div>
           <h2 className="demo-title">Watch the full demo</h2>
           <p className="demo-subtitle">
-            See how HidroAlly turns your daily logs into a clinical-grade insight engine — triggers, severity, personalized relief, and specialist care, all in one pocket clinic.
+            See how HidroAlly turns your daily logs into a clear clinical brief. Discover your triggers, track severity trends, unlock your Care Guide, and connect with specialist dermatology care in one place.
           </p>
           <div className="demo-thumbnail" onClick={() => setDemoOpen(true)} role="button" tabIndex={0} aria-label="Play demo video">
             <div className="demo-thumb-overlay">
@@ -1479,7 +1479,7 @@ const HidroAllyLanding = () => {
       <section className="section-features">
         <div className="section-label">CORE FEATURES</div>
         <p className="section-subtitle">
-          Professional-grade tracking tools built specifically for hyperhidrosis — designed with clinical rigor, and human sensitivity.
+          Clinical tracking tools built specifically for hyperhidrosis, designed with medical precision and genuine care.
         </p>
         <div className="features-grid">
           {features.map((f, i) => (

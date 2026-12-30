@@ -30,7 +30,7 @@ const HDSS_SHORT = [
   "Intolerable, always interferes with daily activities.",
 ] as const;
 const DRY_COLOR = "#10b981";
-const SEVERITY_COLOR = "#7c3aed";
+const SEVERITY_COLOR = "#a78bfa";
 
 const PROGRESSION_DATA: Record<PeriodKey, ProgressionPoint[]> = {
   "12m": [
@@ -105,10 +105,10 @@ const WEEKDAY_FULL = [
 ] as const;
 
 const TIME_SERIES: TimeSeriesDef[] = [
-  { id: "morning", label: "Morning", color: "#0284c7", textColor: "#0369a1", values: [1, 3, 1, 1, 1, 0, 3] },
-  { id: "afternoon", label: "Afternoon", color: "#f59e0b", textColor: "#b45309", values: [10, 6, 3, 0, 4, 0, 4] },
-  { id: "evening", label: "Evening", color: "#7c3aed", textColor: "#6d28d9", values: [5, 1, 0, 3, 3, 3, 4] },
-  { id: "night", label: "Night", color: "#e11d48", textColor: "#be123c", values: [0, 2, 1, 5, 0, 0, 1] },
+  { id: "morning", label: "Morning", color: "#38bdf8", textColor: "#38bdf8", values: [1, 3, 1, 1, 1, 0, 3] },
+  { id: "afternoon", label: "Afternoon", color: "#fbbf24", textColor: "#fbbf24", values: [10, 6, 3, 0, 4, 0, 4] },
+  { id: "evening", label: "Evening", color: "#a78bfa", textColor: "#c4b5fd", values: [5, 1, 0, 3, 3, 3, 4] },
+  { id: "night", label: "Night", color: "#fb7185", textColor: "#fb7185", values: [0, 2, 1, 5, 0, 0, 1] },
 ];
 
 /** Monotone cubic curve (similar to Recharts type="monotone") that never overshoots below zero. */
@@ -253,18 +253,18 @@ function ProgressionShowcaseCard() {
       ref={cardRef}
       onMouseEnter={() => setPaused(true)}
       onMouseLeave={() => setPaused(false)}
-      className="flex flex-col rounded-[28px] border border-emerald-200/60 bg-[#f6fbf9] p-5 sm:p-6 text-slate-900 shadow-[0_24px_60px_-20px_rgba(0,0,0,0.55)]"
+      className="flex flex-col rounded-[28px] border border-white/12 bg-[#0c0818] p-5 sm:p-6 text-slate-100 shadow-[0_24px_60px_-20px_rgba(0,0,0,0.85)] ring-1 ring-white/[0.04]"
     >
       {/* Header */}
       <div className="flex items-start justify-between gap-3">
         <div>
           <h3
-            className="text-[24px] sm:text-[26px] font-bold tracking-tight text-[#0d3b38] leading-tight"
+            className="text-[24px] sm:text-[26px] font-bold tracking-tight text-white leading-tight"
             style={{ fontFamily: "Georgia, 'Times New Roman', serif" }}
           >
             Your progression
           </h3>
-          <p className="mt-1 text-[13px] leading-snug text-slate-600">
+          <p className="mt-1 text-[13px] leading-snug text-slate-400">
             Tap any bar for episode counts, or a purple dot for average severity.
           </p>
         </div>
@@ -272,14 +272,14 @@ function ProgressionShowcaseCard() {
           type="button"
           onClick={() => setReplayKey((k) => k + 1)}
           aria-label="Replay bar animation"
-          className="flex h-9 w-9 shrink-0 items-center justify-center rounded-full border border-emerald-900/10 bg-white text-emerald-800 hover:bg-emerald-50 transition-colors"
+          className="flex h-9 w-9 shrink-0 items-center justify-center rounded-full border border-white/12 bg-white/[0.06] text-teal-300 hover:bg-white/[0.12] transition-colors"
         >
           <RotateCcw className="h-4 w-4" />
         </button>
       </div>
 
       {/* Period selector */}
-      <div className="mt-4 flex rounded-2xl bg-[#e7f1ee] p-1 gap-1">
+      <div className="mt-4 flex rounded-2xl border border-white/10 bg-white/[0.05] p-1 gap-1">
         {PERIOD_LABELS.map(([key, label]) => {
           const isActive = period === key;
           return (
@@ -289,8 +289,8 @@ function ProgressionShowcaseCard() {
               onClick={() => handlePeriodChange(key)}
               className={`flex-1 rounded-xl py-2 text-[13px] font-semibold transition-all ${
                 isActive
-                  ? "bg-[#0f6c66] text-white shadow-sm"
-                  : "text-slate-600 hover:text-slate-900"
+                  ? "bg-[#0f766e] text-white shadow-sm"
+                  : "text-slate-400 hover:text-white"
               }`}
             >
               {label}
@@ -315,7 +315,7 @@ function ProgressionShowcaseCard() {
                 x2={W - padR}
                 y1={yForCount(t)}
                 y2={yForCount(t)}
-                stroke={t === 0 ? "#94a3b8" : "#cbd5e1"}
+                stroke={t === 0 ? "#475569" : "#334155"}
                 strokeWidth={t === 0 ? 1 : 0.7}
                 strokeDasharray={t === 0 ? undefined : "3 4"}
                 opacity={t === 0 ? 0.85 : 0.55}
@@ -325,7 +325,7 @@ function ProgressionShowcaseCard() {
                 y={yForCount(t) + 3.5}
                 textAnchor="end"
                 fontSize="10"
-                fill="#475569"
+                fill="#94a3b8"
               >
                 {t}
               </text>
@@ -352,7 +352,7 @@ function ProgressionShowcaseCard() {
             x={9}
             y={padT + plotH / 2}
             fontSize="9.5"
-            fill="#64748b"
+            fill="#94a3b8"
             textAnchor="middle"
             transform={`rotate(-90 9 ${padT + plotH / 2})`}
           >
@@ -477,7 +477,7 @@ function ProgressionShowcaseCard() {
                   textAnchor="middle"
                   fontSize={period === "14d" ? "9.2" : "10"}
                   fontWeight={isSelected ? "700" : "500"}
-                  fill={isSelected ? "#0d3b38" : "#64748b"}
+                  fill={isSelected ? "#ffffff" : "#94a3b8"}
                 >
                   {d.label}
                 </text>
@@ -528,7 +528,7 @@ function ProgressionShowcaseCard() {
                   cx={pt.x}
                   cy={pt.y}
                   r={isSelected ? 5.6 : 3.8}
-                  fill={isSelected ? SEVERITY_COLOR : "#ffffff"}
+                  fill={isSelected ? SEVERITY_COLOR : "#0c0818"}
                   stroke={SEVERITY_COLOR}
                   strokeWidth={isSelected ? 2.5 : 2}
                   initial={reduced ? { scale: 1, opacity: 1 } : { scale: 0, opacity: 0 }}
@@ -547,7 +547,7 @@ function ProgressionShowcaseCard() {
       </div>
 
       {/* Non-overlapping live reading card cleanly BELOW the chart */}
-      <div className="mt-3 rounded-2xl border border-violet-200/80 bg-[#f4efff] px-4 py-3.5 min-h-[104px]">
+      <div className="mt-3 rounded-2xl border border-violet-400/20 bg-violet-950/35 px-4 py-3.5 min-h-[104px]">
         <AnimatePresence mode="wait">
           <motion.div
             key={`${period}-${activePoint.label}`}
@@ -558,10 +558,10 @@ function ProgressionShowcaseCard() {
           >
             <div className="flex flex-wrap items-center justify-between gap-2">
               <div>
-                <p className="text-[10.5px] font-bold uppercase tracking-wider text-violet-700">
+                <p className="text-[10.5px] font-bold uppercase tracking-wider text-violet-300">
                   Average severity reading
                 </p>
-                <p className="text-[17px] font-bold text-slate-900" style={{ fontFamily: "Georgia, 'Times New Roman', serif" }}>
+                <p className="text-[17px] font-bold text-white" style={{ fontFamily: "Georgia, 'Times New Roman', serif" }}>
                   {activePoint.full}
                 </p>
               </div>
@@ -581,7 +581,7 @@ function ProgressionShowcaseCard() {
                 </span>
               )}
             </div>
-            <p className="mt-1.5 text-[12.5px] leading-snug text-violet-950/90">
+            <p className="mt-1.5 text-[12.5px] leading-snug text-slate-300">
               {activePoint.avg
                 ? `${HDSS_SHORT[activePoint.avg - 1]} Across ${plural(activeEpCount, "episode")}${activePoint.dry ? ` and ${plural(activePoint.dry, "dry day")}` : ""} in this period.`
                 : activePoint.dry > 0
@@ -597,29 +597,29 @@ function ProgressionShowcaseCard() {
         {GRADE_NAME.map((label, i) => (
           <div
             key={label}
-            className="flex items-center gap-2 rounded-full border border-emerald-900/10 bg-white px-2.5 py-1.5 text-[11px] font-medium text-slate-700"
+            className="flex items-center gap-2 rounded-full border border-white/10 bg-white/[0.05] px-2.5 py-1.5 text-[11px] font-medium text-slate-300"
           >
             <span className="h-2.5 w-2.5 shrink-0 rounded-[3px]" style={{ background: GRADE_COLOR[i] }} />
-            <span className="truncate font-semibold text-slate-900">HDSS {i + 1}</span>
+            <span className="truncate font-semibold text-white">HDSS {i + 1}</span>
           </div>
         ))}
-        <div className="flex items-center gap-2 rounded-full border border-emerald-900/10 bg-white px-2.5 py-1.5 text-[11px] font-medium text-slate-700">
+        <div className="flex items-center gap-2 rounded-full border border-white/10 bg-white/[0.05] px-2.5 py-1.5 text-[11px] font-medium text-slate-300">
           <span className="h-2.5 w-2.5 shrink-0 rounded-[3px]" style={{ background: DRY_COLOR }} />
           <span className="truncate">Dry days</span>
         </div>
-        <div className="flex items-center gap-2 rounded-full border border-violet-200 bg-[#f4efff] px-2.5 py-1.5 text-[11px] font-semibold text-violet-900">
-          <span className="h-2.5 w-2.5 shrink-0 rounded-full bg-violet-600" />
+        <div className="flex items-center gap-2 rounded-full border border-violet-400/30 bg-violet-500/15 px-2.5 py-1.5 text-[11px] font-semibold text-violet-200">
+          <span className="h-2.5 w-2.5 shrink-0 rounded-full bg-violet-400" />
           <span className="truncate">Avg severity</span>
         </div>
       </div>
 
       {/* Mini clinical summary strip */}
-      <div className="mt-3 flex items-center justify-between gap-3 rounded-2xl border border-emerald-900/10 bg-white px-4 py-2.5 text-[12px]">
-        <span className="inline-flex items-center gap-1.5 font-semibold text-teal-800">
+      <div className="mt-3 flex items-center justify-between gap-3 rounded-2xl border border-white/10 bg-white/[0.05] px-4 py-2.5 text-[12px]">
+        <span className="inline-flex items-center gap-1.5 font-semibold text-teal-300">
           <Sparkles className="h-3.5 w-3.5" />
           Peak: {stats.peak.full}
         </span>
-        <span className="text-slate-600 tabular-nums">
+        <span className="text-slate-300 tabular-nums">
           {stats.totalEp} episodes · {stats.totalDry} dry days
         </span>
       </div>
@@ -661,13 +661,15 @@ function WhenItHappenedShowcaseCard() {
   const yForVal = (v: number) => baseY - (v / maxVal) * plotH;
 
   const paths = useMemo(() => {
+    const xPos = (i: number) => padL + (plotW / (WEEKDAYS.length - 1)) * i;
+    const yPos = (v: number) => baseY - (v / maxVal) * plotH;
     return TIME_SERIES.map((s) => {
-      const pts = s.values.map((v, i) => ({ x: xForDay(i), y: yForVal(v), v }));
+      const pts = s.values.map((v, i) => ({ x: xPos(i), y: yPos(v), v }));
       const line = monotonePath(pts, baseY);
       const area = `${line} L ${pts[pts.length - 1].x.toFixed(2)} ${baseY.toFixed(2)} L ${pts[0].x.toFixed(2)} ${baseY.toFixed(2)} Z`;
       return { ...s, pts, line, area };
     });
-  }, []);
+  }, [baseY, maxVal, padL, plotH, plotW]);
 
   const dayTotals = WEEKDAYS.map((_, di) =>
     TIME_SERIES.reduce((sum, s) => sum + s.values[di], 0),
@@ -687,17 +689,17 @@ function WhenItHappenedShowcaseCard() {
       ref={cardRef}
       onMouseEnter={() => setPaused(true)}
       onMouseLeave={() => setPaused(false)}
-      className="flex flex-col rounded-[28px] border border-amber-200/70 bg-[#fdf8ef] p-5 sm:p-6 text-slate-900 shadow-[0_24px_60px_-20px_rgba(0,0,0,0.55)]"
+      className="flex flex-col rounded-[28px] border border-white/12 bg-[#0c0818] p-5 sm:p-6 text-slate-100 shadow-[0_24px_60px_-20px_rgba(0,0,0,0.85)] ring-1 ring-white/[0.04]"
     >
       {/* Header */}
       <div>
         <h3
-          className="text-[24px] sm:text-[26px] font-bold tracking-tight text-[#0d3b38] leading-tight"
+          className="text-[24px] sm:text-[26px] font-bold tracking-tight text-white leading-tight"
           style={{ fontFamily: "Georgia, 'Times New Roman', serif" }}
         >
           When it happened
         </h3>
-        <p className="mt-1 text-[13px] leading-snug text-slate-600">
+        <p className="mt-1 text-[13px] leading-snug text-slate-400">
           All-time pattern · 65 timed episodes, grouped by weekday and time of day.
         </p>
       </div>
@@ -713,7 +715,7 @@ function WhenItHappenedShowcaseCard() {
           <defs>
             {paths.map((s) => (
               <linearGradient key={s.id} id={`wave-grad-${s.id}`} x1="0" y1="0" x2="0" y2="1">
-                <stop offset="0%" stopColor={s.color} stopOpacity="0.34" />
+                <stop offset="0%" stopColor={s.color} stopOpacity="0.38" />
                 <stop offset="100%" stopColor={s.color} stopOpacity="0.02" />
               </linearGradient>
             ))}
@@ -738,17 +740,17 @@ function WhenItHappenedShowcaseCard() {
                 x2={W - padR}
                 y1={yForVal(t)}
                 y2={yForVal(t)}
-                stroke={t === 0 ? "#64748b" : "#cbd5e1"}
+                stroke={t === 0 ? "#475569" : "#334155"}
                 strokeWidth={t === 0 ? 1 : 0.7}
                 strokeDasharray={t === 0 ? undefined : "3 4"}
-                opacity={t === 0 ? 0.75 : 0.5}
+                opacity={t === 0 ? 0.85 : 0.55}
               />
               <text
                 x={padL - 8}
                 y={yForVal(t) + 3.5}
                 textAnchor="end"
                 fontSize="10.5"
-                fill="#475569"
+                fill="#94a3b8"
               >
                 {t}
               </text>
@@ -756,7 +758,7 @@ function WhenItHappenedShowcaseCard() {
           ))}
 
           {/* Left Y-axis spine */}
-          <line x1={padL} x2={padL} y1={padT} y2={baseY} stroke="#64748b" strokeWidth="1" opacity="0.7" />
+          <line x1={padL} x2={padL} y1={padT} y2={baseY} stroke="#475569" strokeWidth="1" opacity="0.75" />
 
           {/* Clean vertical active-day guide line behind dots */}
           <motion.line
@@ -764,10 +766,10 @@ function WhenItHappenedShowcaseCard() {
             x2={guideX}
             y1={padT}
             y2={baseY}
-            stroke="#0f766e"
+            stroke="#2dd4bf"
             strokeWidth="1.25"
             strokeDasharray="3 3"
-            opacity={0.45}
+            opacity={0.55}
             initial={false}
             animate={{ x1: guideX, x2: guideX }}
             transition={{ duration: reduced ? 0 : 0.35, ease: "easeOut" }}
@@ -809,7 +811,7 @@ function WhenItHappenedShowcaseCard() {
                 cy={pt.y}
                 r={focusSeries === s.id ? 5.5 : 4.2}
                 fill={s.color}
-                stroke="#ffffff"
+                stroke="#0c0818"
                 strokeWidth="2"
                 initial={false}
                 animate={{
@@ -849,7 +851,7 @@ function WhenItHappenedShowcaseCard() {
                   textAnchor="middle"
                   fontSize="11"
                   fontWeight={active ? "700" : "500"}
-                  fill={active ? "#0d3b38" : "#64748b"}
+                  fill={active ? "#ffffff" : "#94a3b8"}
                 >
                   {day}
                 </text>
@@ -860,7 +862,7 @@ function WhenItHappenedShowcaseCard() {
       </div>
 
       {/* Non-overlapping weekday reading card cleanly BELOW the waves! */}
-      <div className="mt-3 rounded-2xl border border-amber-200/80 bg-white px-4 py-3 shadow-sm">
+      <div className="mt-3 rounded-2xl border border-white/10 bg-white/[0.04] px-4 py-3">
         <AnimatePresence mode="wait">
           <motion.div
             key={selectedDay}
@@ -870,11 +872,11 @@ function WhenItHappenedShowcaseCard() {
             transition={{ duration: 0.2 }}
           >
             <div className="flex items-center justify-between gap-2">
-              <p className="text-[13.5px] font-bold text-slate-900">
+              <p className="text-[13.5px] font-bold text-white">
                 {WEEKDAY_FULL[selectedDay]}{" "}
-                <span className="font-normal text-slate-500">· all your logs</span>
+                <span className="font-normal text-slate-400">· all your logs</span>
               </p>
-              <span className="rounded-full bg-teal-50 px-2.5 py-0.5 text-[11px] font-bold text-teal-800 tabular-nums">
+              <span className="rounded-full border border-teal-400/25 bg-teal-500/15 px-2.5 py-0.5 text-[11px] font-bold text-teal-300 tabular-nums">
                 {plural(dayTotals[selectedDay], "episode")}
               </span>
             </div>
@@ -884,12 +886,12 @@ function WhenItHappenedShowcaseCard() {
                 return (
                   <div
                     key={s.id}
-                    className="rounded-xl bg-slate-50 px-2.5 py-1.5 text-center border border-slate-100"
+                    className="rounded-xl bg-white/[0.05] px-2.5 py-1.5 text-center border border-white/10"
                   >
                     <p className="text-[10.5px] font-semibold" style={{ color: s.textColor }}>
                       {s.label}
                     </p>
-                    <p className="text-[14px] font-bold text-slate-900 tabular-nums leading-tight">
+                    <p className="text-[14px] font-bold text-white tabular-nums leading-tight">
                       {v}
                     </p>
                   </div>
@@ -911,8 +913,8 @@ function WhenItHappenedShowcaseCard() {
               onClick={() => setFocusSeries((curr) => (curr === s.id ? null : s.id))}
               className={`inline-flex items-center gap-1.5 rounded-full border px-3 py-1.5 text-[12px] font-semibold transition-all ${
                 isFocused
-                  ? "border-slate-900/20 bg-slate-900 text-white shadow-sm"
-                  : "border-slate-200 bg-white text-slate-700 hover:border-slate-300"
+                  ? "border-white/40 bg-white text-slate-950 shadow-sm"
+                  : "border-white/12 bg-white/[0.05] text-slate-200 hover:border-white/25 hover:bg-white/[0.09]"
               }`}
             >
               <span className="h-2.5 w-2.5 rounded-full" style={{ background: s.color }} />
@@ -924,25 +926,25 @@ function WhenItHappenedShowcaseCard() {
 
       {/* Highlights row */}
       <div className="mt-3 grid grid-cols-2 gap-2.5">
-        <div className="rounded-2xl border border-amber-200/70 bg-white px-3.5 py-2.5 text-center">
-          <p className="inline-flex items-center gap-1 text-[10.5px] font-bold text-violet-700">
+        <div className="rounded-2xl border border-white/10 bg-white/[0.05] px-3.5 py-2.5 text-center">
+          <p className="inline-flex items-center gap-1 text-[10.5px] font-bold text-violet-300">
             <CalendarDays className="h-3 w-3" />
             Busiest day
           </p>
-          <p className="mt-0.5 text-[15px] font-bold text-slate-900">
+          <p className="mt-0.5 text-[15px] font-bold text-white">
             {WEEKDAY_FULL[busiestIdx].replace(/s$/, "")}
           </p>
-          <p className="text-[11px] text-slate-500 tabular-nums">
+          <p className="text-[11px] text-slate-400 tabular-nums">
             {dayTotals[busiestIdx]} episodes
           </p>
         </div>
-        <div className="rounded-2xl border border-amber-200/70 bg-white px-3.5 py-2.5 text-center">
-          <p className="inline-flex items-center gap-1 text-[10.5px] font-bold text-amber-700">
+        <div className="rounded-2xl border border-white/10 bg-white/[0.05] px-3.5 py-2.5 text-center">
+          <p className="inline-flex items-center gap-1 text-[10.5px] font-bold text-amber-300">
             <Clock className="h-3 w-3" />
             Most common time
           </p>
-          <p className="mt-0.5 text-[15px] font-bold text-slate-900">{topSlot.label}</p>
-          <p className="text-[11px] text-slate-500 tabular-nums">{topSlot.total} episodes</p>
+          <p className="mt-0.5 text-[15px] font-bold text-white">{topSlot.label}</p>
+          <p className="text-[11px] text-slate-400 tabular-nums">{topSlot.total} episodes</p>
         </div>
       </div>
     </div>
@@ -976,7 +978,7 @@ export function AnalyticsShowcase() {
         </p>
         <p className="mt-3 max-w-xl text-[15px] leading-relaxed text-violet-100/70">
           Explore interactive previews of your progression and time-of-day waves. Tap any
-          month, weekday, or legend pill — just like inside HidroAlly.
+          month, weekday, or legend pill, just like inside HidroAlly.
         </p>
 
         <div className="mt-6 flex flex-col items-center gap-5 w-full">
