@@ -1,6 +1,5 @@
 import { useCallback, useEffect, useRef, useState } from "react";
 import { AnimatePresence, motion, useReducedMotion } from "framer-motion";
-import { Pause, Play } from "lucide-react";
 
 import screenHome from "@/assets/landing/screen-home.jpg";
 import screenLog from "@/assets/landing/screen-log.jpg";
@@ -10,6 +9,7 @@ import screenCareGuide from "@/assets/landing/screen-care-guide.jpg";
 import screenPlaybook from "@/assets/landing/screen-playbook.jpg";
 import screenRadar from "@/assets/landing/screen-radar.jpg";
 import screenChat from "@/assets/landing/screen-chat.jpg";
+import screenBand from "@/assets/landing/screen-band.jpg";
 import screenReportP1 from "@/assets/landing/screen-report-p1.jpg";
 
 type ShowcaseSlide = {
@@ -19,7 +19,7 @@ type ShowcaseSlide = {
   caption: string;
   src: string;
   alt: string;
-  frame: "phone" | "sheet" | "report";
+  frame: "phone" | "sheet" | "band" | "report";
   objectPosition?: string;
   glow: string;
   accent: string;
@@ -123,12 +123,24 @@ const SLIDES: ShowcaseSlide[] = [
     accent: "#5eead4",
   },
   {
+    id: "band",
+    label: "Band",
+    title: "Giftovate Band Prototype",
+    caption: "Simulated EDA, heart rate, and targeted iontophoresis preview.",
+    src: screenBand,
+    alt: "Giftovate Band prototype console showing 3D band twin, 3-phase simulator, EDA, heart rate, and iontophoresis controller",
+    frame: "band",
+    objectPosition: "center top",
+    glow: "rgba(45, 212, 191, 0.36)",
+    accent: "#2dd4bf",
+  },
+  {
     id: "report",
     label: "Report",
-    title: "Doctor-Ready PDF Summary",
-    caption: "Export a structured 5-page clinical summary ready for your next consultation.",
+    title: "Dermatologist-Ready Report",
+    caption: "Export a structured clinical report ready for your next consultation.",
     src: screenReportP1,
-    alt: "HidroAlly 5-page Confidential Clinical Summary PDF report first page",
+    alt: "HidroAlly structured Clinical Report PDF first page",
     frame: "report",
     objectPosition: "center top",
     glow: "rgba(129, 140, 248, 0.34)",
@@ -142,7 +154,6 @@ export function ProductShowcase() {
   const reduced = useReducedMotion();
   const [activeIndex, setActiveIndex] = useState(0);
   const [direction, setDirection] = useState<1 | -1>(1);
-  const [paused, setPaused] = useState(false);
   const [hovered, setHovered] = useState(false);
   const swipeStartRef = useRef<{ x: number; y: number } | null>(null);
   const tabsRef = useRef<HTMLDivElement | null>(null);
@@ -151,7 +162,7 @@ export function ProductShowcase() {
   const current = SLIDES[activeIndex];
   const prevSlide = SLIDES[(activeIndex - 1 + count) % count];
   const nextSlide = SLIDES[(activeIndex + 1) % count];
-  const isPlaying = !paused && !hovered && !reduced;
+  const isPlaying = !hovered && !reduced;
 
   const goTo = useCallback(
     (targetIdx: number, dir?: 1 | -1) => {
@@ -318,6 +329,19 @@ export function ProductShowcase() {
                 </div>
               )}
 
+              {current.frame === "band" && (
+                <div className="relative w-[258px] sm:w-[288px] lg:w-[304px] rounded-[22px] bg-gradient-to-b from-[#1e293b] via-[#0f172a] to-[#090d16] p-2 shadow-[0_28px_70px_-14px_rgba(0,0,0,0.86),0_0_0_1px_rgba(45,212,191,0.28)]">
+                  <div className="w-full overflow-hidden rounded-[14px] bg-[#070b14]">
+                    <img
+                      src={current.src}
+                      alt={current.alt}
+                      referrerPolicy="no-referrer"
+                      className="w-full h-auto block"
+                    />
+                  </div>
+                </div>
+              )}
+
               {current.frame === "report" && (
                 <div className="relative w-[286px] sm:w-[322px] lg:w-[346px] rounded-[16px] bg-white p-1.5 shadow-[0_28px_70px_-14px_rgba(0,0,0,0.84),0_0_0_1px_rgba(255,255,255,0.22)]">
                   <div className="relative w-full overflow-hidden rounded-[11px] bg-white">
@@ -328,9 +352,8 @@ export function ProductShowcase() {
                       className="w-full h-auto block"
                     />
                   </div>
-                  <div className="mt-1.5 px-2 pb-0.5 flex items-center justify-between text-[10px] font-medium text-slate-500">
-                    <span>Clinical Summary PDF</span>
-                    <span className="tabular-nums">Page 1 of 5</span>
+                  <div className="mt-1.5 px-2 pb-0.5 flex items-center justify-center text-[10px] font-medium text-slate-500">
+                    <span>Structured Clinical Report</span>
                   </div>
                 </div>
               )}
@@ -407,15 +430,6 @@ export function ProductShowcase() {
               );
             })}
           </div>
-
-          <button
-            type="button"
-            onClick={() => setPaused((p) => !p)}
-            aria-label={paused ? "Resume slideshow" : "Pause slideshow"}
-            className="flex h-9 w-9 shrink-0 items-center justify-center rounded-lg border border-white/10 bg-white/5 text-violet-100/75 hover:bg-white/10 hover:text-white transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-violet-400"
-          >
-            {paused ? <Play className="h-3.5 w-3.5" /> : <Pause className="h-3.5 w-3.5" />}
-          </button>
         </div>
       </div>
     </div>
