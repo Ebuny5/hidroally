@@ -20,11 +20,11 @@ export function welcomeEmailHtml(unsubscribeUrl: string, year: number): string {
   <meta name="viewport" content="width=device-width, initial-scale=1.0">
   <title>Welcome to HidroAlly</title>
 </head>
-<body style="font-family: -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, Helvetica, Arial, sans-serif; background-color: #f8fafc; margin: 0; padding: 20px;">
-  <table width="100%" border="0" cellspacing="0" cellpadding="0" style="background-color: #f8fafc; padding: 20px;">
+<body style="font-family: -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, Helvetica, Arial, sans-serif; background-color: #f8fafc; margin: 0; padding: 0;">
+  <table width="100%" border="0" cellspacing="0" cellpadding="0" style="background-color: #f8fafc;">
     <tr>
-      <td align="center">
-        <table width="600" border="0" cellspacing="0" cellpadding="0" style="width: 100%; max-width: 600px; background-color: #ffffff; border-radius: 8px; overflow: hidden; box-shadow: 0 4px 6px rgba(0,0,0,0.05);">
+      <td align="center" style="padding: 12px 8px;">
+        <table width="100%" border="0" cellspacing="0" cellpadding="0" style="width: 100%; max-width: 600px; table-layout: fixed; background-color: #ffffff; border-radius: 8px; overflow: hidden; box-shadow: 0 4px 6px rgba(0,0,0,0.05);">
           <tr>
             <td align="center" style="background: linear-gradient(135deg, #7c3aed, #6d28d9); padding: 30px 20px; color: #ffffff;">
               <h1 style="margin: 0; font-size: 26px; font-weight: bold; letter-spacing: 0.5px;">HidroAlly</h1>
@@ -32,7 +32,7 @@ export function welcomeEmailHtml(unsubscribeUrl: string, year: number): string {
             </td>
           </tr>
           <tr>
-            <td style="padding: 40px 30px; color: #334155;">
+            <td style="padding: 32px 20px; color: #334155; overflow-wrap: break-word;">
               <h2 style="margin-top: 0; font-size: 22px; color: #1e293b; font-weight: 700;">Welcome to the Inner Circle!</h2>
               <p style="line-height: 1.6; font-size: 15px;">Hi there,</p>
               <p style="line-height: 1.6; font-size: 15px;">Your email is confirmed! You are now officially part of an exclusive community helping us refine the world’s first AIoT ecosystem designed to restore bodily dignity, comfort, and productivity to hyperhidrosis warriors.</p>

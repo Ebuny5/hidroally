@@ -88,3 +88,5 @@ Current verification: 11 Edge Function tests and 7 sensor/climate tests passed; 
 - [x] Colourful catching-its-breath recovery screen, patient view without technical errors and developer diagnostic copy. Phone and desktop browser checks and 164 app tests passed; build OK. Real developer-account sign-in was not available; developer email matching tested separately. Website changes require publishing.
 
 - [x] Reduce the server climate repeat-alert cooldown to exactly one hour, retaining 45 minute expiry, worsening-risk bypass, daytime rules and daily limits. All 29 notification tests passed; service deployed and independent review clean. Actual receipt still needs confirmation on the owner's phone.
+
+- [x] Widen welcome and message emails to match the second screenshot and prepare the approved New Year message. Eight email checks and twelve browser layout checks passed at 320px, 360px, 390px and 1280px; layout deployed to welcome and lifecycle senders. No broadcast sent and no real inbox rendering checked.
