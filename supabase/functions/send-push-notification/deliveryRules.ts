@@ -177,3 +177,20 @@ export function climateVoiceDelivery(kind: string, isClimate: boolean): { channe
     ? { channelId: `climate_voice_${severity}`, sound: `climate_${severity}` }
     : { channelId: 'climate', sound: 'default' };
 }
+
+export const NEW_YEAR_2027_BODY =
+  'Thank you for being part of our 2026 story. In 2027, we are right beside you with clearer patterns, steadier days, and care that truly understands.';
+
+/** Community-focused New Year 2027 push payload (no dashes; non-check-in system announcement). */
+export function newYearGreetingPayload(firstName?: string | null) {
+  const cleanName = typeof firstName === 'string' ? firstName.trim().split(/\s+/)[0] : '';
+  const recipient = cleanName || 'Warrior';
+  return {
+    title: `Happy New Year, ${recipient}! 🎉`,
+    body: NEW_YEAR_2027_BODY,
+    tag: 'new-year-2027',
+    type: 'system',
+    kind: 'system',
+    url: '/',
+  };
+}

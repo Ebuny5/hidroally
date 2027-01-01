@@ -1,4 +1,4 @@
-import { isCheckInNotification, isRetiredCheckIn, checkInPayload, checkInSkipReason, estimatedLocalHour, climateVoiceDelivery, CLIMATE_LIMIT, climatePushCopy, isQuietHour, hasCoordinates, climateCooldownBlocks, PUSH_TTL_SECONDS, pushExpiry, retiredWebSubscriptionIds } from './deliveryRules.ts';
+import { isCheckInNotification, isRetiredCheckIn, checkInPayload, checkInSkipReason, estimatedLocalHour, climateVoiceDelivery, CLIMATE_LIMIT, climatePushCopy, isQuietHour, hasCoordinates, climateCooldownBlocks, PUSH_TTL_SECONDS, pushExpiry, retiredWebSubscriptionIds, newYearGreetingPayload } from './deliveryRules.ts';
 import { fcmFailure, type PushResult } from './backgroundTestRules.ts';
 import { handleBackgroundTests } from './backgroundTests.ts';
 import { corsHeaders } from 'npm:@supabase/supabase-js@2/cors';
@@ -660,7 +660,7 @@ async function handleRequest(req: Request): Promise<Response> {
 
     // Auth check
     const isBroadcast = action === 'send_broadcast';
-    const isCronAction = action === 'send_climate_alerts' || action === 'send_logging_reminders' || action === 'process_background_tests';
+    const isCronAction = action === 'send_climate_alerts' || action === 'send_logging_reminders' || action === 'process_background_tests' || action === 'send_new_year_2027';
 
     if (isBroadcast) {
       // Announcements reach every user, so they are service-role / cron-secret only.
@@ -866,6 +866,88 @@ async function handleRequest(req: Request): Promise<Response> {
 
       console.log(`Broadcast: sent=${sent}, failed=${failed}, expired=${expired}`);
       return new Response(JSON.stringify({ success: true, sent, failed, expired }), {
+        headers: { ...corsHeaders, 'Content-Type': 'application/json' }
+      });
+    }
+
+    // send_new_year_2027 — one-time community-focused New Year 2027 push across phone app + web,
+    // preferring the phone app when an account has both and never sending twice to the same person/device.
+    if (action === 'send_new_year_2027') {
+      const { data: subs, error: subsError } = await supabase
+        .from('push_subscriptions')
+        .select('*')
+        .eq('is_active', true);
+      if (subsError) {
+        return new Response(JSON.stringify({ error: 'Failed to load subscriptions' }), {
+          status: 500, headers: { ...corsHeaders, 'Content-Type': 'application/json' }
+        });
+      }
+
+      const [{ data: existingLogs }, { data: profiles }] = await Promise.all([
+        supabase
+          .from('notification_log')
+          .select('subscription_id, user_id')
+          .eq('notification_type', 'new_year_2027'),
+        supabase
+          .from('profiles')
+          .select('user_id, display_name'),
+      ]);
+
+      type NewYearLogRow = { subscription_id?: string | null; user_id?: string | null };
+      type ProfileNameRow = { user_id: string; display_name?: string | null };
+      type SubRow = { id: string; user_id?: string | null; device_token?: string | null; updated_at?: string | null };
+
+      const sentSubIds = new Set(
+        ((existingLogs || []) as NewYearLogRow[]).map((r) => r.subscription_id).filter((v): v is string => !!v),
+      );
+      const sentUserIds = new Set(
+        ((existingLogs || []) as NewYearLogRow[]).map((r) => r.user_id).filter((v): v is string => !!v),
+      );
+      const namesByUser = new Map<string, string | null>(
+        ((profiles || []) as ProfileNameRow[]).map((p) => [p.user_id, p.display_name || null]),
+      );
+
+      const ordered = [...((await withoutRetiredWeb(supabase, subs || [])) as SubRow[])].sort((a, b) =>
+        Number(!!b.device_token) - Number(!!a.device_token) ||
+        String(b.updated_at || '').localeCompare(String(a.updated_at || '')));
+
+      let sent = 0, skipped = 0, failed = 0, expired = 0;
+
+      for (const sub of ordered) {
+        if (sentSubIds.has(sub.id) || (sub.user_id && sentUserIds.has(sub.user_id))) {
+          skipped++;
+          continue;
+        }
+        if (dryRun) {
+          sent++;
+          sentSubIds.add(sub.id);
+          if (sub.user_id) sentUserIds.add(sub.user_id);
+          continue;
+        }
+
+        const firstName = sub.user_id ? namesByUser.get(sub.user_id) : null;
+        const result = await deliverPush(
+          sub,
+          newYearGreetingPayload(firstName),
+          { publicKey: vapidPublicKey, privateKey: vapidPrivateKey, subject: vapidSubject }
+        );
+
+        if (result.success) {
+          sent++;
+          sentSubIds.add(sub.id);
+          if (sub.user_id) sentUserIds.add(sub.user_id);
+          await logNotification(supabase, sub.id, sub.user_id, 'new_year_2027');
+        } else {
+          failed++;
+          if (result.error === 'subscription_expired') {
+            expired++;
+            await supabase.from('push_subscriptions').delete().eq('id', sub.id);
+          }
+        }
+      }
+
+      console.log(`New Year 2027 push: dryRun=${dryRun}, sent=${sent}, skipped=${skipped}, failed=${failed}, expired=${expired}`);
+      return new Response(JSON.stringify({ success: true, dryRun, sent, skipped, failed, expired }), {
         headers: { ...corsHeaders, 'Content-Type': 'application/json' }
       });
     }

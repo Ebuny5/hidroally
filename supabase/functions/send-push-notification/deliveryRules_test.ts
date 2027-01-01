@@ -126,3 +126,17 @@ Deno.test('old eight-hour and missed check-ins stay retired, the new one does no
   }
   assertEquals(isRetiredCheckIn({ kind: 'high', title: '⚠️ HidroAlly: High Sweat Alert' }), false);
 });
+import { newYearGreetingPayload } from './deliveryRules.ts';
+Deno.test('New Year 2027 notification uses community-focused wording without dashes and avoids check-in filters', () => {
+  const personalized = newYearGreetingPayload('Ada Lovelace');
+  assertEquals(personalized.title, 'Happy New Year, Ada! 🎉');
+  assertEquals(personalized.tag, 'new-year-2027');
+  assertEquals(personalized.kind, 'system');
+  assertEquals(personalized.url, '/');
+  assertEquals(/[—–]|\s-\s/.test(`${personalized.title} ${personalized.body}`), false);
+  assertEquals(isCheckInNotification(personalized), false);
+  assertEquals(isRetiredCheckIn(personalized), false);
+
+  const fallback = newYearGreetingPayload(null);
+  assertEquals(fallback.title, 'Happy New Year, Warrior! 🎉');
+});
