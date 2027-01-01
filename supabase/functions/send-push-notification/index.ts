@@ -936,7 +936,7 @@ async function handleRequest(req: Request): Promise<Response> {
           sent++;
           sentSubIds.add(sub.id);
           if (sub.user_id) sentUserIds.add(sub.user_id);
-          await logNotification(supabase, sub.id, sub.user_id, 'new_year_2027');
+          await logNotification(supabase, sub.id, sub.user_id ?? null, 'new_year_2027');
         } else {
           failed++;
           if (result.error === 'subscription_expired') {
